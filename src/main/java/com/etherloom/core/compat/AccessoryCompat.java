@@ -78,4 +78,12 @@ public final class AccessoryCompat {
         }
         return results;
     }
+
+    public static List<EquippedSlot> findAllEquippedSlots(LivingEntity entity, Predicate<ItemStack> predicate) {
+        List<EquippedSlot> results = new ArrayList<>();
+        for (AccessoryProvider provider : PROVIDERS) {
+            results.addAll(provider.findEquippedSlots(entity, predicate));
+        }
+        return results;
+    }
 }

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "amount": 1,
+  "operation": "set",
+  "order": 220,
+  "icon": "etherloom:slot/empty_lantern_slot"
+}

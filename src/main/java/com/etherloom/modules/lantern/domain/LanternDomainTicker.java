@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.domain;
 
 import com.etherloom.core.compat.AccessoryCompat;
+import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -55,6 +56,33 @@ public final class LanternDomainTicker {
     }
 
     /**
+     * Returns all distinct equipped Domain Lantern slots on a player in priority order
+     * (Curios -> Accessories -> Offhand -> Mainhand), deduplicated by stack object identity.
+     */
+    public static List<EquippedSlot> findAllEquippedLanternSlots(ServerPlayer player) {
+        return findAllEquippedLanternSlotsInternal(player);
+    }
+
+    public static List<EquippedSlot> findAllEquippedLanternSlotsInternal(net.minecraft.world.entity.LivingEntity entity) {
+        List<EquippedSlot> raw = AccessoryCompat.findAllEquippedSlots(
+                entity,
+                stack -> stack.getItem() instanceof DomainLanternItem
+        );
+        if (raw.size() <= 1) {
+            return raw;
+        }
+        Set<ItemStack> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<EquippedSlot> unique = new ArrayList<>(raw.size());
+        for (EquippedSlot slot : raw) {
+            ItemStack stack = slot.get();
+            if (!stack.isEmpty() && seen.add(stack)) {
+                unique.add(slot);
+            }
+        }
+        return unique;
+    }
+
+    /**
      * Returns all distinct equipped Domain Lantern stacks on a player in priority order
      * (Curios -> Accessories -> Offhand -> Mainhand), deduplicated by object identity.
      */
@@ -63,21 +91,15 @@ public final class LanternDomainTicker {
     }
 
     public static List<ItemStack> findAllEquippedLanternsInternal(net.minecraft.world.entity.LivingEntity entity) {
-        List<ItemStack> raw = AccessoryCompat.findAllEquipped(
-                entity,
-                stack -> stack.getItem() instanceof DomainLanternItem
-        );
-        if (raw.size() <= 1) {
-            return raw;
-        }
-        Set<ItemStack> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        List<ItemStack> unique = new ArrayList<>(raw.size());
-        for (ItemStack stack : raw) {
-            if (seen.add(stack)) {
-                unique.add(stack);
+        List<EquippedSlot> slots = findAllEquippedLanternSlotsInternal(entity);
+        List<ItemStack> stacks = new ArrayList<>(slots.size());
+        for (EquippedSlot slot : slots) {
+            ItemStack stack = slot.get();
+            if (!stack.isEmpty()) {
+                stacks.add(stack);
             }
         }
-        return unique;
+        return stacks;
     }
 
     private static void onPlayerTick(ServerPlayer player, long serverTick) {

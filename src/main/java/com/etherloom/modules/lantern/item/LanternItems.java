@@ -92,6 +92,20 @@ public final class LanternItems {
     private LanternItems() {
     }
 
+    /**
+     * Resolves the normal attuned Domain Lantern item corresponding to a base fuel ID.
+     * Deliberately excludes {@code omni} to forbid normal &lt;-&gt; Omni lantern conversion.
+     */
+    public static java.util.Optional<DomainLanternItem> findNormalLanternByFuelId(String fuelId) {
+        return switch (fuelId) {
+            case "soul" -> java.util.Optional.of(SOUL_DOMAIN_LANTERN.get());
+            case "amethyst" -> java.util.Optional.of(AMETHYST_DOMAIN_LANTERN.get());
+            case "blaze" -> java.util.Optional.of(BLAZE_DOMAIN_LANTERN.get());
+            case "night_vision" -> java.util.Optional.of(NIGHT_VISION_DOMAIN_LANTERN.get());
+            default -> java.util.Optional.empty();
+        };
+    }
+
     public static void register(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
     }

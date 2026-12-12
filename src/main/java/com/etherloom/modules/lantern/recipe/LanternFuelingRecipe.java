@@ -6,6 +6,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
+import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -20,6 +21,9 @@ import java.util.Optional;
 /**
  * Custom crafting recipe allowing players to refuel any attuned Domain Lantern
  * (including Omni-Domain Lantern with custom Ether Amalgam) directly in the crafting grid.
+ * <p>
+ * An empty normal Domain Lantern may also be converted into another normal lantern type
+ * by combining it with that base fuel; Omni &lt;-&gt; Normal conversion remains strictly forbidden.
  */
 public class LanternFuelingRecipe extends CustomRecipe {
 
@@ -39,7 +43,9 @@ public class LanternFuelingRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
 
-        ItemStack result = match.lanternStack().copyWithCount(1);
+        ItemStack result = match.targetLanternItem() != null
+                ? match.lanternStack().transmuteCopy(match.targetLanternItem(), 1)
+                : match.lanternStack().copyWithCount(1);
         LanternFuelComponent current = DomainLanternItem.getFuelData(result);
         LanternFuelType fuel = match.fuelType();
 
@@ -134,18 +140,36 @@ public class LanternFuelingRecipe extends CustomRecipe {
             if (!lanternItem.canAcceptOmniFuel(current, combinedAmalgam, detectedFuel.maxFuelTicks())) {
                 return null;
             }
-            return new FuelingMatch(lanternStack, detectedFuel, cappedAddedTicks, omniEffects);
+            return new FuelingMatch(lanternStack, null, detectedFuel, cappedAddedTicks, omniEffects);
         }
 
-        if (!lanternItem.canAcceptFuel(current, detectedFuel)) {
+        // Normal lantern: forbid Omni fuel
+        if (detectedFuel.isOmniOnly()) {
             return null;
         }
 
-        return new FuelingMatch(lanternStack, detectedFuel, cappedAddedTicks, null);
+        // Same fuel type: normal refueling
+        if (lanternItem.supportsFuel(detectedFuel)) {
+            if (!lanternItem.canAcceptFuel(current, detectedFuel)) {
+                return null;
+            }
+            return new FuelingMatch(lanternStack, null, detectedFuel, cappedAddedTicks, null);
+        }
+
+        // Different normal fuel: allowed ONLY when emptied, converting the lantern into that fuel's type
+        if (current.hasFuel()) {
+            return null;
+        }
+        Optional<DomainLanternItem> targetItemOpt = LanternItems.findNormalLanternByFuelId(detectedFuel.id());
+        if (targetItemOpt.isEmpty()) {
+            return null;
+        }
+        return new FuelingMatch(lanternStack, targetItemOpt.get(), detectedFuel, cappedAddedTicks, null);
     }
 
     private record FuelingMatch(
             ItemStack lanternStack,
+            DomainLanternItem targetLanternItem,
             LanternFuelType fuelType,
             int totalAddedTicks,
             List<String> omniEffects

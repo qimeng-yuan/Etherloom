@@ -1,0 +1,8 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "etherloom:slot/empty_lantern_slot"
+    }
+  ]
+}

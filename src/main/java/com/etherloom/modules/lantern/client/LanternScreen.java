@@ -19,50 +19,72 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * Pure standalone bright frosted-glass rounded Lantern Control Screen (extends {@link Screen},
+ * Pure standalone clean daylight Lantern Control Screen (extends {@link Screen},
  * never triggers JEI/REI overlays).
  * <p>
- * Features true pixel-crisp rounded panels/pills, smooth open/close scale+fade transitions,
- * sliding tab indicator, lerped fuel gauge, ambient particle toggle, full scrollable effect
- * descriptions, direct inventory fuel picker, and Omni-exclusive upgrade &amp; tuning panels.
+ * Visual architecture: soft cool-gray canvas with rounded outer frame, crisp pure-white left
+ * sidebar with ice-blue active pill &amp; vertical royal-blue indicator, floating pure-white
+ * rounded row cards, smooth animated iOS-style blue toggle switches, circular {@code (i)} info
+ * tooltips, slim blue scrollbar, and live rounded search bar for ore filtering.
  */
 public class LanternScreen extends Screen {
 
-    private static final int PANEL_W = 352;
-    private static final int PANEL_H = 252;
+    private static final int PANEL_W = 388;
+    private static final int PANEL_H = 256;
+    private static final int TOP_BAR_H = 32;
+    private static final int SIDEBAR_W = 94;
 
-    // Bright frosted daylight glass palette
-    private static final int BG_MAIN = 0xF7F6F9FE;
-    private static final int BG_CARD = 0xFFFFFFFF;
-    private static final int BG_ELEVATED = 0xFFEAF2FF;
-    private static final int BG_INSET = 0xFFEEF3FA;
-    private static final int BORDER_BASE = 0xFFD4DFEE;
-    private static final int BORDER_SOFT = 0xFFE2EAF5;
+    // Clean Daylight Settings Palette
+    private static final int COL_TOP_BAR = 0xFFF0F3F8;
+    private static final int COL_CANVAS = 0xFFF4F6FA;
+    private static final int COL_WHITE = 0xFFFFFFFF;
+    private static final int COL_DIVIDER = 0xFFE6EBF3;
+    private static final int COL_CARD_BORDER = 0xFFE3E8F2;
+    private static final int COL_CARD_SHADOW = 0x181E293B;
+    private static final int COL_SOFT_BTN = 0xFFF2F5FA;
+    private static final int COL_SOFT_BTN_HOVER = 0xFFE8EEF7;
 
-    private static final int TEXT_PRIMARY = 0xFF182235;
-    private static final int TEXT_SECONDARY = 0xFF4F607D;
-    private static final int TEXT_MUTED = 0xFF7D8DA8;
+    private static final int COL_BLUE = 0xFF3478F6;
+    private static final int COL_BLUE_HOVER = 0xFF2563EB;
+    private static final int COL_BLUE_SOFT = 0xFFEBF3FF;
+    private static final int COL_BLUE_TEXT = 0xFF2563EB;
+    private static final int COL_SCROLL_THUMB = 0xFF8AB4F8;
+
+    private static final int COL_TEXT_PRIMARY = 0xFF1E293B;
+    private static final int COL_TEXT_SECONDARY = 0xFF526075;
+    private static final int COL_TEXT_MUTED = 0xFF8A97AB;
+
+    private static final int COL_SWITCH_OFF = 0xFFCFD6E2;
+    private static final int COL_INFO_BADGE = 0xFFC5CDD9;
+    private static final int COL_DANGER_TEXT = 0xFFC83737;
+    private static final int COL_DANGER_BG_HOVER = 0xFFFEECEC;
+    private static final int COL_DANGER_BORDER_HOVER = 0xFFF5B8B8;
 
     private static final int TAB_OVERVIEW = 0;
-    private static final int TAB_AMETHYST = 1;
-    private static final int TAB_BLAZE = 2;
-    private static final int TAB_SOUL = 3;
+    private static final int TAB_EFFECTS = 1;
+    private static final int TAB_AMETHYST = 2;
+    private static final int TAB_BLAZE = 3;
+    private static final int TAB_SOUL = 4;
 
     private static final int[] COLOR_PRESETS = {
             0x8B5CF6, // Amethyst
-            0x06B6D4, // Diamond Cyan
+            0x06B6D4, // Cyan
             0x10B981, // Emerald
             0xEAB308, // Gold
-            0xF97316, // Blaze Orange
-            0xEF4444, // Redstone Red
-            0x3B82F6, // Lapis Blue
-            0x475569  // Crisp Slate
+            0xF97316, // Blaze
+            0xEF4444, // Redstone
+            0x3B82F6, // Lapis
+            0x475569  // Slate
     };
 
     private static final String[] ROMAN = {"I", "I", "II", "III", "IV", "V"};
@@ -75,23 +97,31 @@ public class LanternScreen extends Screen {
     // Smooth animation state
     private float openAnim = 0.0f;
     private boolean closing = false;
-    private float tabAnim = 1.0f;
-    private float tabUnderlineX = 0.0f;
-    private float tabUnderlineW = 76.0f;
+    private float tabFade = 1.0f;
     private float displayedFuelRatio = 0.0f;
+    private final Map<String, Float> switchAnims = new HashMap<>();
     private long lastFrameNanos = 0L;
     private long lastPollMs = 0L;
 
     // Scroll & interactive state
-    private double effectsScroll = 0.0;
-    private double oreScroll = 0.0;
+    private double contentScroll = 0.0;
+    private int contentMaxScroll = 0;
+    private boolean draggingScrollbar = false;
+    private int scrollbarTrackY = 0;
+    private int scrollbarTrackH = 1;
     private int draggingColorChannel = -1;
+    private int activeSliderId = -1; // 1=amethystR, 2=blazeR, 3=soulR, 4=soulS
+
+    // Live ore search bar (styled after reference top-right search pill)
+    private String oreSearchQuery = "";
+    private boolean searchFocused = false;
 
     private List<OreTrackingHelper.OreOption> oreOptions = List.of();
     private String feedbackKey = "";
     private long feedbackTimeMs = 0L;
 
     private final List<InteractiveRegion> regions = new ArrayList<>();
+    private final List<SliderTrack> sliderTracks = new ArrayList<>();
     private final List<TooltipRequest> deferredTooltips = new ArrayList<>();
 
     private int panelX;
@@ -112,8 +142,6 @@ public class LanternScreen extends Screen {
         this.panelY = (this.height - PANEL_H) / 2;
         this.lastFrameNanos = System.nanoTime();
         this.oreOptions = OreTrackingHelper.collectAvailableOreOptions();
-        this.tabUnderlineX = panelX + 14;
-        this.tabUnderlineW = 76;
     }
 
     public void applyServerSync(int newIndex, List<ItemStack> updatedLanterns, String newFeedbackKey) {
@@ -123,8 +151,10 @@ public class LanternScreen extends Screen {
             return;
         }
         this.selectedIndex = Mth.clamp(newIndex, 0, this.equippedLanterns.size() - 1);
-        if (!isSelectedLanternOmni()) {
+        if (!isSelectedLanternOmni() && activeTab >= TAB_AMETHYST) {
             this.activeTab = TAB_OVERVIEW;
+            this.contentScroll = 0.0;
+            this.searchFocused = false;
         }
         if (newFeedbackKey != null && !newFeedbackKey.isEmpty()) {
             this.feedbackKey = newFeedbackKey;
@@ -152,14 +182,16 @@ public class LanternScreen extends Screen {
     }
 
     private void switchTab(int targetTab) {
-        if (targetTab != TAB_OVERVIEW && !isSelectedLanternOmni()) {
+        if (targetTab >= TAB_AMETHYST && !isSelectedLanternOmni()) {
             return;
         }
         if (this.activeTab != targetTab) {
             this.activeTab = targetTab;
-            this.tabAnim = 0.0f;
-            this.effectsScroll = 0.0;
-            this.oreScroll = 0.0;
+            this.tabFade = 0.0f;
+            this.contentScroll = 0.0;
+            this.searchFocused = false;
+            this.draggingColorChannel = -1;
+            this.activeSliderId = -1;
         }
     }
 
@@ -172,6 +204,7 @@ public class LanternScreen extends Screen {
     public void onClose() {
         if (!closing) {
             closing = true;
+            searchFocused = false;
         }
     }
 
@@ -182,15 +215,15 @@ public class LanternScreen extends Screen {
         lastFrameNanos = now;
 
         if (closing) {
-            openAnim = Math.max(0.0f, openAnim - dt * 7.5f);
+            openAnim = Math.max(0.0f, openAnim - dt * 8.0f);
             if (openAnim <= 0.01f) {
                 super.onClose();
                 return;
             }
         } else {
-            openAnim = Math.min(1.0f, openAnim + dt * 5.4f);
+            openAnim = Math.min(1.0f, openAnim + dt * 6.0f);
         }
-        tabAnim = Math.min(1.0f, tabAnim + dt * 6.8f);
+        tabFade = Math.min(1.0f, tabFade + dt * 7.5f);
 
         long nowMs = System.currentTimeMillis();
         if (!closing && nowMs - lastPollMs > 700L) {
@@ -206,27 +239,24 @@ public class LanternScreen extends Screen {
                 : Optional.empty();
 
         float targetRatio = fuelData.fuelRatio();
-        float lerpSpeed = 1.0f - (float) Math.exp(-12.0 * dt);
-        displayedFuelRatio = Mth.lerp(lerpSpeed, displayedFuelRatio, targetRatio);
+        float lerpFactor = 1.0f - (float) Math.exp(-13.0 * dt);
+        displayedFuelRatio = Mth.lerp(lerpFactor, displayedFuelRatio, targetRatio);
         if (Math.abs(displayedFuelRatio - targetRatio) < 0.001f) {
             displayedFuelRatio = targetRatio;
         }
 
-        int accentRgb = resolveDaylightAccent(fuelOpt);
-        int accentOpaque = 0xFF000000 | accentRgb;
-
         float eased = 1.0f - (float) Math.pow(1.0f - openAnim, 3.0);
 
-        // Airy soft veil behind the bright rounded card
-        int scrimAlpha = (int) (eased * 102.0f);
+        // Airy light backdrop scrim
+        int scrimAlpha = (int) (eased * 86.0f);
         graphics.fill(0, 0, this.width, this.height, (scrimAlpha << 24) | 0x0F172A);
 
         regions.clear();
+        sliderTracks.clear();
         deferredTooltips.clear();
 
-        // Smooth scale + vertical glide transition
-        float scale = Mth.lerp(eased, 0.93f, 1.0f);
-        float liftY = (1.0f - eased) * 10.0f;
+        float scale = Mth.lerp(eased, 0.94f, 1.0f);
+        float liftY = (1.0f - eased) * 8.0f;
         float cx = panelX + PANEL_W / 2.0f;
         float cy = panelY + PANEL_H / 2.0f;
 
@@ -235,907 +265,1369 @@ public class LanternScreen extends Screen {
         graphics.pose().scale(scale, scale, 1.0f);
         graphics.pose().translate(-cx, -cy, 0.0f);
 
-        // Soft multi-layer rounded drop shadow
-        fillRoundedRect(graphics, panelX - 4, panelY - 2, PANEL_W + 8, PANEL_H + 8, 10, 0x1E0F172A);
-        fillRoundedRect(graphics, panelX - 2, panelY - 1, PANEL_W + 4, PANEL_H + 5, 9, 0x260F172A);
+        // Soft multi-layer ambient drop shadow
+        fillRoundedRect(graphics, panelX - 5, panelY - 2, PANEL_W + 10, PANEL_H + 10, 12, 0x160F172A);
+        fillRoundedRect(graphics, panelX - 2, panelY, PANEL_W + 4, PANEL_H + 5, 11, 0x200F172A);
 
-        // Main rounded frosted ivory panel with subtle accent border tint
-        int outerBorder = blendColor(BORDER_BASE, accentOpaque, fuelData.isActive() ? 0.38f : 0.14f);
-        drawRoundedCard(graphics, panelX, panelY, PANEL_W, PANEL_H, 8, BG_MAIN, outerBorder);
+        // Unified rounded window canvas (cool light gray)
+        fillRoundedRect(graphics, panelX, panelY, PANEL_W, PANEL_H, 10, COL_CANVAS);
 
-        // Tucked top rounded accent highlight strip expanding from center
-        int stripMaxW = PANEL_W - 24;
-        int stripHalf = Math.round((stripMaxW / 2.0f) * eased);
-        if (stripHalf > 2) {
-            fillRoundedRect(graphics, (int) cx - stripHalf, panelY + 2, stripHalf * 2, 2, 1, accentOpaque);
-        }
+        // Subtle top chrome strip (rounded top corners)
+        fillTopRoundedRect(graphics, panelX, panelY, PANEL_W, TOP_BAR_H, 10, COL_TOP_BAR);
 
-        renderHeader(graphics, mouseX, mouseY, lantern, fuelData, accentRgb, accentOpaque);
-        renderTabBar(graphics, mouseX, mouseY, dt, upgrades, accentOpaque);
+        // Pure white left sidebar (rounded bottom-left corner)
+        int sideY = panelY + TOP_BAR_H;
+        int sideH = PANEL_H - TOP_BAR_H;
+        fillBottomLeftRoundedRect(graphics, panelX, sideY, SIDEBAR_W, sideH, 10, COL_WHITE);
 
-        float tabEased = 1.0f - (float) Math.pow(1.0f - tabAnim, 3.0);
-        int tabSlide = Math.round((1.0f - tabEased) * 5.0f);
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0f, tabSlide, 0.0f);
-        switch (activeTab) {
-            case TAB_AMETHYST -> renderAmethystTab(graphics, mouseX, mouseY, upgrades);
-            case TAB_BLAZE -> renderBlazeTab(graphics, mouseX, mouseY, upgrades);
-            case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, upgrades);
-            default -> renderOverviewTab(graphics, mouseX, mouseY, lantern, fuelData, upgrades, fuelOpt, accentRgb, accentOpaque);
-        }
+        // Subtle outer border hairline and crisp inner dividers
+        graphics.fill(panelX + SIDEBAR_W, sideY, panelX + SIDEBAR_W + 1, panelY + PANEL_H, COL_DIVIDER);
+        graphics.fill(panelX, sideY, panelX + PANEL_W, sideY + 1, COL_DIVIDER);
+
+        // Top bar: equipped lantern pill tabs + close button
+        renderTopBar(graphics, mouseX, mouseY, fuelData);
+
+        // Left sidebar: vertical nav items + bottom red "清空返还" pill
+        renderLeftSidebar(graphics, mouseX, mouseY, lantern, fuelData, upgrades);
+
+        // Right content pane: header + optional search bar + scrollable pure-white floating cards
+        renderRightContent(graphics, mouseX, mouseY, dt, lantern, fuelData, upgrades, fuelOpt);
+
+        // Floating toast feedback banner
+        renderFeedbackToast(graphics, nowMs);
+
         graphics.pose().popPose();
 
-        renderFeedbackToast(graphics);
+        // Render crisp deferred tooltips on top of everything
+        if (!deferredTooltips.isEmpty() && !closing) {
+            TooltipRequest tip = deferredTooltips.getLast();
+            graphics.renderTooltip(this.font, tip.lines(), Optional.empty(), mouseX, mouseY);
+        }
+    }
 
-        graphics.pose().popPose();
+    private void renderTopBar(GuiGraphics graphics, int mouseX, int mouseY, LanternFuelComponent fuelData) {
+        int tx = panelX + 8;
+        int ty = panelY + 5;
+        int pillH = 22;
 
-        if (!closing && openAnim > 0.7f) {
-            for (TooltipRequest req : deferredTooltips) {
-                if (req.itemStack != null) {
-                    graphics.renderTooltip(this.font, req.itemStack, mouseX, mouseY);
-                } else if (req.lines != null && !req.lines.isEmpty()) {
-                    graphics.renderComponentTooltip(this.font, req.lines, mouseX, mouseY);
-                }
+        // Equipped lantern switcher tabs in top-left (like "永爱之刃 | 模组配置" in reference)
+        int maxTabAreaRight = panelX + PANEL_W - (fuelData.autoRefuel() ? 86 : 34);
+        for (int i = 0; i < equippedLanterns.size(); i++) {
+            ItemStack stack = equippedLanterns.get(i);
+            boolean active = (i == selectedIndex);
+            String label = shortLanternTabName(stack);
+            int labelW = this.font.width(label);
+            int pillW = Math.min(118, 26 + labelW);
+            if (tx + pillW > maxTabAreaRight && i > 0) {
                 break;
             }
-        }
-    }
-
-    private int resolveDaylightAccent(Optional<LanternFuelType> fuelOpt) {
-        return switch (activeTab) {
-            case TAB_AMETHYST -> 0x7C3AED;
-            case TAB_BLAZE -> 0xEA580C;
-            case TAB_SOUL -> 0x0D9488;
-            default -> fuelOpt.map(LanternScreen::daylightColorForFuel).orElse(0x3B82F6);
-        };
-    }
-
-    private static int daylightColorForFuel(LanternFuelType fuel) {
-        return switch (fuel.id()) {
-            case "soul" -> 0x0D9488;
-            case "amethyst" -> 0x7C3AED;
-            case "blaze" -> 0xEA580C;
-            case "night_vision" -> 0xBE123C;
-            case "omni" -> 0xD97706;
-            default -> fuel.colorRgb();
-        };
-    }
-
-    private void renderHeader(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            ItemStack lantern, LanternFuelComponent fuelData,
-            int accentRgb, int accentOpaque
-    ) {
-        int x = panelX;
-        int y = panelY;
-
-        // Soft pastel halo behind icon badge when lit
-        int iconX = x + 14;
-        int iconY = y + 10;
-        if (fuelData.isActive()) {
-            float pulse = 0.5f + 0.5f * Mth.sin((System.currentTimeMillis() % 2400L) / 2400.0f * Mth.TWO_PI);
-            int glowA = (int) (36 + pulse * 36);
-            fillRoundedRect(graphics, iconX - 2, iconY - 2, 26, 26, 7, (glowA << 24) | accentRgb);
-        }
-        drawRoundedCard(graphics, iconX, iconY, 22, 22, 5, BG_CARD, blendColor(BORDER_BASE, accentOpaque, 0.45f));
-        if (!lantern.isEmpty()) {
-            graphics.renderItem(lantern, iconX + 3, iconY + 3);
-        }
-
-        // Title & Auto-Refuel subtitle
-        Component nameComp = lantern.isEmpty() ? this.title : lantern.getHoverName();
-        graphics.drawString(this.font, nameComp, x + 42, y + 11, TEXT_PRIMARY, false);
-
-        Component autoComp = fuelData.autoRefuel()
-                ? Component.translatable("gui.etherloom.lantern.auto_on")
-                : Component.translatable("gui.etherloom.lantern.auto_off");
-        graphics.drawString(this.font, autoComp, x + 42, y + 23, fuelData.autoRefuel() ? 0xFFB45309 : TEXT_MUTED, false);
-
-        // Multi-lantern switcher chips (when >1 equipped)
-        if (equippedLanterns.size() > 1) {
-            int maxShow = Math.min(3, equippedLanterns.size());
-            int startX = x + 216 - maxShow * 24;
-            for (int i = 0; i < maxShow; i++) {
-                int bx = startX + i * 24;
-                int by = y + 11;
-                ItemStack eq = equippedLanterns.get(i);
-                boolean isCur = (i == selectedIndex);
-                boolean hovered = isInside(mouseX, mouseY, bx, by, 20, 20);
-                int fill = isCur ? BG_ELEVATED : (hovered ? 0xFFF0F5FC : BG_CARD);
-                int border = isCur ? accentOpaque : (hovered ? 0xFF94A3B8 : BORDER_BASE);
-                drawRoundedCard(graphics, bx, by, 20, 20, 5, fill, border);
-                graphics.renderItem(eq, bx + 2, by + 2);
-                if (DomainLanternItem.isActiveLantern(eq)) {
-                    fillRoundedRect(graphics, bx + 14, by + 2, 4, 4, 2, 0xFF10B981);
-                }
-                final int targetIdx = i;
-                addRegion(bx, by, 20, 20, () -> {
-                    this.selectedIndex = targetIdx;
-                    this.selectedFuelInvSlot = -1;
-                    if (!isSelectedLanternOmni()) {
-                        this.activeTab = TAB_OVERVIEW;
-                    }
-                    this.tabAnim = 0.0f;
-                }, eq, null);
-            }
-        }
-
-        // Ambient Particles Toggle Pill (available on ALL lanterns!)
-        int ambX = x + 218;
-        int ambY = y + 11;
-        int ambW = 42;
-        int ambH = 20;
-        boolean ambOn = fuelData.ambientParticles();
-        boolean ambHover = isInside(mouseX, mouseY, ambX, ambY, ambW, ambH);
-        int ambFill = ambOn
-                ? (ambHover ? 0xFFDBEAFE : 0xFFEFF6FF)
-                : (ambHover ? 0xFFE2E8F0 : 0xFFF1F5F9);
-        int ambBorder = ambOn ? 0xFF60A5FA : BORDER_BASE;
-        int ambText = ambOn ? 0xFF1D4ED8 : TEXT_MUTED;
-        drawRoundedPill(graphics, ambX, ambY, ambW, ambH, 5,
-                Component.translatable(ambOn ? "gui.etherloom.lantern.btn.ambient_on" : "gui.etherloom.lantern.btn.ambient_off"),
-                ambFill, ambBorder, ambText);
-        addRegion(ambX, ambY, ambW, ambH,
-                () -> sendControl(LanternGuiController.Action.TOGGLE_AMBIENT_PARTICLES),
-                null, List.of(Component.translatable("gui.etherloom.lantern.tip.ambient")));
-
-        // Power Toggle Pill
-        int pwrX = x + 264;
-        int pwrY = y + 11;
-        int pwrW = 54;
-        int pwrH = 20;
-        boolean pwrHover = isInside(mouseX, mouseY, pwrX, pwrY, pwrW, pwrH);
-        int pwrFill = fuelData.isActive()
-                ? (pwrHover ? 0xFF059669 : 0xFF10B981)
-                : (pwrHover ? 0xFFE2E8F0 : 0xFFF1F5F9);
-        int pwrBorder = fuelData.isActive() ? 0xFF059669 : (pwrHover ? 0xFF94A3B8 : BORDER_BASE);
-        int pwrText = fuelData.isActive() ? 0xFFFFFFFF : TEXT_SECONDARY;
-        drawRoundedPill(graphics, pwrX, pwrY, pwrW, pwrH, 5,
-                Component.translatable(fuelData.isActive() ? "gui.etherloom.lantern.btn.on" : "gui.etherloom.lantern.btn.off"),
-                pwrFill, pwrBorder, pwrText);
-        addRegion(pwrX, pwrY, pwrW, pwrH,
-                () -> sendControl(LanternGuiController.Action.TOGGLE_POWER),
-                null, List.of(Component.translatable("gui.etherloom.lantern.tip.toggle")));
-
-        // Close Button (X)
-        int clsX = x + PANEL_W - 30;
-        int clsY = y + 11;
-        boolean clsHover = isInside(mouseX, mouseY, clsX, clsY, 18, 20);
-        drawRoundedPill(graphics, clsX, clsY, 18, 20, 5,
-                Component.literal("✕"),
-                clsHover ? 0xFFFEE2E2 : 0xFFF1F5F9,
-                clsHover ? 0xFFEF4444 : BORDER_BASE,
-                clsHover ? 0xFFDC2626 : TEXT_SECONDARY);
-        addRegion(clsX, clsY, 18, 20, this::onClose, null, null);
-    }
-
-    private void renderTabBar(GuiGraphics graphics, int mouseX, int mouseY, float dt, LanternUpgradeComponent upgrades, int accentOpaque) {
-        int x = panelX + 14;
-        int y = panelY + 39;
-        int fullW = PANEL_W - 28;
-
-        graphics.fill(x, y + 19, x + fullW, y + 20, BORDER_SOFT);
-
-        if (!isSelectedLanternOmni()) {
-            Component label = Component.translatable("gui.etherloom.lantern.tab.overview");
-            graphics.drawString(this.font, label, x + 2, y + 5, TEXT_PRIMARY, false);
-            fillRoundedRect(graphics, x, y + 18, this.font.width(label) + 4, 2, 1, accentOpaque);
-            return;
-        }
-
-        record TabSpec(int id, Component label, int rgb) {}
-        List<TabSpec> tabs = List.of(
-                new TabSpec(TAB_OVERVIEW, Component.translatable("gui.etherloom.lantern.tab.overview"), 0xD97706),
-                new TabSpec(TAB_AMETHYST, Component.translatable("gui.etherloom.lantern.tab.amethyst", upgrades.amethystLevel()), 0x7C3AED),
-                new TabSpec(TAB_BLAZE, Component.translatable("gui.etherloom.lantern.tab.blaze", upgrades.blazeLevel()), 0xEA580C),
-                new TabSpec(TAB_SOUL, Component.translatable("gui.etherloom.lantern.tab.soul", upgrades.soulLevel()), 0x0D9488)
-        );
-
-        int cursorX = x;
-        float targetUnderlineX = x;
-        float targetUnderlineW = 72;
-
-        for (TabSpec tab : tabs) {
-            int tw = this.font.width(tab.label) + 16;
-            boolean active = (activeTab == tab.id);
-            boolean hover = isInside(mouseX, mouseY, cursorX, y, tw, 18);
-
-            if (active || hover) {
-                fillRoundedRect(graphics, cursorX, y, tw, 17, 4, active ? 0xFFEAF0FB : 0xFFF1F5FB);
-            }
-            int textColor = active ? (0xFF000000 | tab.rgb) : (hover ? TEXT_PRIMARY : TEXT_SECONDARY);
-            graphics.drawString(this.font, tab.label, cursorX + 8, y + 5, textColor, false);
+            boolean hover = isHover(mouseX, mouseY, tx, ty, pillW, pillH);
 
             if (active) {
-                targetUnderlineX = cursorX;
-                targetUnderlineW = tw;
+                fillRoundedRect(graphics, tx, ty + 1, pillW, pillH, 6, 0x140F172A);
+                drawRoundedCard(graphics, tx, ty, pillW, pillH, 6, COL_WHITE, COL_CARD_BORDER);
+            } else if (hover) {
+                fillRoundedRect(graphics, tx, ty, pillW, pillH, 6, 0xFFE5EAF3);
             }
-            final int id = tab.id;
-            addRegion(cursorX, y, tw, 19, () -> switchTab(id), null, null);
-            cursorX += tw + 4;
+
+            // Render crisp 12x12 lantern icon inside tab
+            graphics.pose().pushPose();
+            graphics.pose().translate(tx + 5, ty + 5, 0);
+            graphics.pose().scale(0.75f, 0.75f, 1.0f);
+            graphics.renderItem(stack, 0, 0);
+            graphics.pose().popPose();
+
+            int textColor = active ? COL_TEXT_PRIMARY : COL_TEXT_SECONDARY;
+            String trimmed = this.font.plainSubstrByWidth(label, pillW - 24);
+            graphics.drawString(this.font, trimmed, tx + 20, ty + 7, textColor, false);
+
+            final int targetIdx = i;
+            regions.add(new InteractiveRegion(tx, ty, pillW, pillH, () -> {
+                if (this.selectedIndex != targetIdx) {
+                    this.selectedIndex = targetIdx;
+                    this.selectedFuelInvSlot = -1;
+                    this.contentScroll = 0.0;
+                    if (!isSelectedLanternOmni() && this.activeTab >= TAB_AMETHYST) {
+                        this.activeTab = TAB_OVERVIEW;
+                    }
+                    this.tabFade = 0.0f;
+                    sendControl(LanternGuiController.Action.SYNC_POLL);
+                }
+            }));
+
+            tx += pillW + 4;
         }
 
-        float speed = 1.0f - (float) Math.exp(-18.0 * dt);
-        tabUnderlineX = Mth.lerp(speed, tabUnderlineX, targetUnderlineX);
-        tabUnderlineW = Mth.lerp(speed, tabUnderlineW, targetUnderlineW);
-        fillRoundedRect(graphics, Math.round(tabUnderlineX), y + 18, Math.round(tabUnderlineW), 2, 1, accentOpaque);
+        // Subtle auto-refuel pill badge on top-right when installed
+        if (fuelData.autoRefuel()) {
+            Component autoComp = Component.translatable("tooltip.etherloom.lantern.compact_auto");
+            int badgeW = this.font.width(autoComp) + 12;
+            int bx = panelX + PANEL_W - 28 - badgeW;
+            int by = panelY + 8;
+            drawRoundedCard(graphics, bx, by, badgeW, 16, 8, COL_BLUE_SOFT, 0xFFC5DCFD);
+            graphics.drawString(this.font, autoComp, bx + 6, by + 4, COL_BLUE_TEXT, false);
+        }
+
+        // Clean circular close button on far top-right
+        int closeX = panelX + PANEL_W - 23;
+        int closeY = panelY + 8;
+        boolean closeHover = isHover(mouseX, mouseY, closeX, closeY, 16, 16);
+        fillRoundedRect(graphics, closeX, closeY, 16, 16, 8, closeHover ? COL_DANGER_BG_HOVER : 0xFFE5EAF3);
+        graphics.drawCenteredString(this.font, "×", closeX + 8, closeY + 4, closeHover ? COL_DANGER_TEXT : COL_TEXT_SECONDARY);
+        regions.add(new InteractiveRegion(closeX, closeY, 16, 16, this::onClose));
     }
 
-    private void renderOverviewTab(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            ItemStack lantern, LanternFuelComponent data, LanternUpgradeComponent upgrades,
-            Optional<LanternFuelType> fuelOpt, int accentRgb, int accentOpaque
+    private void renderLeftSidebar(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            ItemStack lantern,
+            LanternFuelComponent fuelData,
+            LanternUpgradeComponent upgrades
     ) {
-        int x = panelX + 14;
-        int w = PANEL_W - 28;
+        int sx = panelX + 6;
+        int sy = panelY + TOP_BAR_H + 10;
+        int itemW = SIDEBAR_W - 12;
+        int itemH = 24;
 
-        // 1. Fuel Gauge Card (y = 65..96)
-        int gaugeY = panelY + 65;
-        drawRoundedCard(graphics, x, gaugeY, w, 31, 6, BG_CARD, BORDER_BASE);
+        boolean isOmni = isSelectedLanternOmni();
 
-        Component fuelTitle = fuelOpt
-                .map(f -> Component.translatable("gui.etherloom.lantern.fuel_label", f.displayName()))
-                .orElse(Component.translatable("gui.etherloom.lantern.fuel_label_plain"));
-        graphics.drawString(this.font, fuelTitle, x + 9, gaugeY + 5, TEXT_SECONDARY, false);
-
-        int maxTicks = fuelOpt.map(LanternFuelType::maxFuelTicks).orElse(data.maxFuelTicks());
-        String timeText = DomainLanternItem.formatTicks(data.fuelTicks()) + " / " + DomainLanternItem.formatTicks(maxTicks);
-        graphics.drawString(this.font, timeText, x + w - 9 - this.font.width(timeText), gaugeY + 5, TEXT_PRIMARY, false);
-
-        int barX = x + 9;
-        int barY = gaugeY + 17;
-        int barW = w - 18;
-        int barH = 9;
-        drawRoundedCard(graphics, barX, barY, barW, barH, 4, BG_INSET, BORDER_SOFT);
-        int fillW = Math.round((barW - 2) * Mth.clamp(displayedFuelRatio, 0.0f, 1.0f));
-        if (fillW > 2) {
-            fillRoundedRect(graphics, barX + 1, barY + 1, fillW, barH - 2, 3, accentOpaque);
-            // Soft top gloss sheen inside the rounded fuel bar
-            fillRoundedRect(graphics, barX + 2, barY + 1, Math.max(1, fillW - 2), 2, 1, 0x44FFFFFF);
-            if (data.isActive() && fillW > 16) {
-                float sweep = (System.currentTimeMillis() % 2200L) / 2200.0f;
-                int sx = barX + 1 + Math.round(sweep * (fillW - 14));
-                fillRoundedRect(graphics, sx, barY + 1, 14, barH - 2, 2, 0x55FFFFFF);
-            }
+        List<NavEntry> navEntries = new ArrayList<>();
+        navEntries.add(new NavEntry(TAB_OVERVIEW, Component.translatable("gui.etherloom.lantern.nav.overview"), null));
+        navEntries.add(new NavEntry(TAB_EFFECTS, Component.translatable("gui.etherloom.lantern.nav.effects"), null));
+        if (isOmni) {
+            navEntries.add(new NavEntry(TAB_AMETHYST, Component.translatable("gui.etherloom.lantern.nav.amethyst"), "Lv." + upgrades.amethystLevel()));
+            navEntries.add(new NavEntry(TAB_BLAZE, Component.translatable("gui.etherloom.lantern.nav.blaze"), "Lv." + upgrades.blazeLevel()));
+            navEntries.add(new NavEntry(TAB_SOUL, Component.translatable("gui.etherloom.lantern.nav.soul"), "Lv." + upgrades.soulLevel()));
         }
 
-        // 2. Full Unclipped Scrollable Effects Card (y = 101..171, height = 70px)
-        int effY = panelY + 101;
-        int effH = 70;
-        drawRoundedCard(graphics, x, effY, w, effH, 6, BG_CARD, BORDER_BASE);
-        renderFullEffectsList(graphics, x, effY, w, effH, data, upgrades, fuelOpt);
+        for (NavEntry entry : navEntries) {
+            boolean active = (activeTab == entry.tabId);
+            boolean hover = isHover(mouseX, mouseY, sx, sy, itemW, itemH);
 
-        // 3. Compatible Inventory Fuels Picker Strip (y = 176..207)
-        int pickY = panelY + 176;
-        drawRoundedCard(graphics, x, pickY, w, 31, 6, BG_CARD, BORDER_BASE);
-        renderInventoryFuelPicker(graphics, mouseX, mouseY, x, pickY, w, lantern, fuelOpt, accentOpaque);
+            if (active) {
+                fillRoundedRect(graphics, sx, sy, itemW, itemH, 6, COL_BLUE_SOFT);
+                // Signature royal-blue vertical rounded indicator bar on left edge (exact reference style)
+                fillRoundedRect(graphics, sx + 2, sy + 5, 2, itemH - 10, 1, COL_BLUE);
+            } else if (hover) {
+                fillRoundedRect(graphics, sx, sy, itemW, itemH, 6, COL_SOFT_BTN);
+            }
 
-        // 4. Rounded Action Pills Row (y = 212..233)
-        int btnY = panelY + 212;
-        int btnH = 21;
-        int gap = 5;
-        int bw = (w - gap * 4) / 5;
+            int labelColor = active ? COL_BLUE_TEXT : COL_TEXT_SECONDARY;
+            graphics.drawString(this.font, entry.label, sx + 10, sy + 8, labelColor, false);
 
-        renderActionPill(graphics, mouseX, mouseY, x, btnY, bw, btnH,
-                Component.translatable("gui.etherloom.lantern.btn.add"),
-                Component.translatable("gui.etherloom.lantern.tip.add"),
-                0xFFEFF6FF, 0xFFDBEAFE, 0xFF93C5FD, 0xFF1D4ED8,
-                () -> sendControl(LanternGuiController.Action.ADD_ONE, selectedFuelInvSlot, ""));
+            if (entry.badge != null) {
+                int bw = this.font.width(entry.badge);
+                int badgeColor = active ? COL_BLUE_TEXT : COL_TEXT_MUTED;
+                graphics.drawString(this.font, entry.badge, sx + itemW - bw - 5, sy + 8, badgeColor, false);
+            }
 
-        renderActionPill(graphics, mouseX, mouseY, x + (bw + gap), btnY, bw, btnH,
-                Component.translatable("gui.etherloom.lantern.btn.fill"),
-                Component.translatable("gui.etherloom.lantern.tip.fill"),
-                0xFFEFF6FF, 0xFFDBEAFE, 0xFF93C5FD, 0xFF1D4ED8,
-                () -> sendControl(LanternGuiController.Action.FILL_MAX, selectedFuelInvSlot, ""));
+            final int tid = entry.tabId;
+            regions.add(new InteractiveRegion(sx, sy, itemW, itemH, () -> switchTab(tid)));
+            sy += itemH + 3;
+        }
 
-        renderActionPill(graphics, mouseX, mouseY, x + (bw + gap) * 2, btnY, bw, btnH,
-                Component.translatable("gui.etherloom.lantern.btn.extract"),
-                Component.translatable("gui.etherloom.lantern.tip.extract"),
-                0xFFF1F5F9, 0xFFE2E8F0, 0xFFCBD5E1, TEXT_PRIMARY,
-                () -> sendControl(LanternGuiController.Action.EXTRACT_ONE));
+        // Bottom left destructive action button ("清空返还" matching "重置设置" in reference image)
+        int btnW = SIDEBAR_W - 14;
+        int btnH = 22;
+        int btnX = panelX + 7;
+        int btnY = panelY + PANEL_H - btnH - 8;
+        boolean canClear = fuelData.hasFuel();
+        boolean clearHover = isHover(mouseX, mouseY, btnX, btnY, btnW, btnH);
 
-        renderActionPill(graphics, mouseX, mouseY, x + (bw + gap) * 3, btnY, bw, btnH,
-                Component.translatable("gui.etherloom.lantern.btn.replace"),
-                Component.translatable("gui.etherloom.lantern.tip.replace"),
-                0xFFF5F3FF, 0xFFEDE9FE, 0xFFC4B5FD, 0xFF6D28D9,
-                () -> sendControl(LanternGuiController.Action.REPLACE_FUEL, selectedFuelInvSlot, ""));
+        int bg = !canClear
+                ? 0xFFF5F7FA
+                : (clearHover ? COL_DANGER_BG_HOVER : COL_SOFT_BTN);
+        int border = !canClear
+                ? 0xFFECEFF5
+                : (clearHover ? COL_DANGER_BORDER_HOVER : COL_DIVIDER);
+        int txtCol = !canClear ? COL_TEXT_MUTED : COL_DANGER_TEXT;
 
-        renderActionPill(graphics, mouseX, mouseY, x + (bw + gap) * 4, btnY, w - (bw + gap) * 4, btnH,
-                Component.translatable("gui.etherloom.lantern.btn.clear"),
-                Component.translatable("gui.etherloom.lantern.tip.clear"),
-                0xFFFEF2F2, 0xFFFEE2E2, 0xFFFCA5A5, 0xFFDC2626,
-                () -> sendControl(LanternGuiController.Action.CLEAR_FUEL));
+        drawRoundedCard(graphics, btnX, btnY, btnW, btnH, 6, bg, border);
+        Component clearLabel = Component.translatable("gui.etherloom.lantern.btn.clear");
+        graphics.drawCenteredString(this.font, clearLabel, btnX + btnW / 2, btnY + 7, txtCol);
+
+        if (clearHover) {
+            queueTooltip(List.of(Component.translatable("gui.etherloom.lantern.tip.clear")));
+        }
+        regions.add(new InteractiveRegion(btnX, btnY, btnW, btnH, () -> sendControl(LanternGuiController.Action.CLEAR_FUEL)));
     }
 
-    private void renderFullEffectsList(
-            GuiGraphics graphics, int cardX, int cardY, int cardW, int cardH,
-            LanternFuelComponent data, LanternUpgradeComponent upgrades,
+    private void renderRightContent(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            ItemStack lantern,
+            LanternFuelComponent fuelData,
+            LanternUpgradeComponent upgrades,
             Optional<LanternFuelType> fuelOpt
     ) {
-        if (fuelOpt.isEmpty()) {
-            return;
+        int areaX = panelX + SIDEBAR_W + 1;
+        int areaY = panelY + TOP_BAR_H + 1;
+        int areaW = PANEL_W - SIDEBAR_W - 1;
+        int areaH = PANEL_H - TOP_BAR_H - 1;
+
+        int padX = 12;
+        int headerY = areaY + 10;
+
+        // Section Heading (bold dark title at top-left of right pane, exact reference style)
+        Component sectionTitle = switch (activeTab) {
+            case TAB_EFFECTS -> Component.translatable("gui.etherloom.lantern.nav.effects");
+            case TAB_AMETHYST -> Component.translatable("gui.etherloom.lantern.nav.amethyst");
+            case TAB_BLAZE -> Component.translatable("gui.etherloom.lantern.nav.blaze");
+            case TAB_SOUL -> Component.translatable("gui.etherloom.lantern.nav.soul");
+            default -> Component.translatable("gui.etherloom.lantern.nav.overview");
+        };
+        graphics.drawString(this.font, sectionTitle, areaX + padX, headerY + 4, COL_TEXT_PRIMARY, false);
+
+        // Top-right contextual control: search bar on Amethyst tab (matching "Q 搜索配置..."), status pill elsewhere
+        if (activeTab == TAB_AMETHYST) {
+            renderOreSearchPill(graphics, mouseX, mouseY, areaX + areaW - padX - 118, headerY, 118, 17);
+        } else {
+            renderLanternStatusPill(graphics, areaX + areaW - padX, headerY + 1, fuelData);
         }
+
+        // Scrollable card viewport
+        int viewX = areaX + padX;
+        int viewY = headerY + 23;
+        int viewW = areaW - padX * 2 - 6; // reserve 6px on right for slim blue scrollbar
+        int viewH = (areaY + areaH) - viewY - 8;
+
+        // Scissor transformed to match panel animation cleanly
+        float eased = 1.0f - (float) Math.pow(1.0f - openAnim, 3.0);
+        float scale = Mth.lerp(eased, 0.94f, 1.0f);
+        float liftY = (1.0f - eased) * 8.0f;
+        float cx = panelX + PANEL_W / 2.0f;
+        float cy = panelY + PANEL_H / 2.0f;
+
+        int sx1 = Math.round(cx + (viewX - 2 - cx) * scale);
+        int sy1 = Math.round(cy + liftY + (viewY - 1 - cy) * scale);
+        int sx2 = Math.round(cx + (viewX + viewW + 2 - cx) * scale);
+        int sy2 = Math.round(cy + liftY + (viewY + viewH + 1 - cy) * scale);
+
+        graphics.enableScissor(sx1, sy1, Math.max(sx1 + 1, sx2), Math.max(sy1 + 1, sy2));
+
+        int startY = viewY - (int) Math.round(contentScroll);
+        int endY = switch (activeTab) {
+            case TAB_EFFECTS -> renderEffectsTab(graphics, mouseX, mouseY, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
+            case TAB_AMETHYST -> renderAmethystTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
+            case TAB_BLAZE -> renderBlazeTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
+            case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
+            default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, fuelOpt);
+        };
+
+        graphics.disableScissor();
+
+        int totalContentH = Math.max(0, endY - startY);
+        this.contentMaxScroll = Math.max(0, totalContentH - viewH);
+        this.contentScroll = Mth.clamp(this.contentScroll, 0.0, this.contentMaxScroll);
+
+        // Signature ultra-thin rounded periwinkle-blue scrollbar on far right (exact reference style)
+        int sbX = areaX + areaW - 7;
+        this.scrollbarTrackY = viewY;
+        this.scrollbarTrackH = viewH;
+        if (contentMaxScroll > 0) {
+            fillRoundedRect(graphics, sbX, viewY, 3, viewH, 1, 0xFFE3EAF4);
+            int thumbH = Math.max(22, (int) ((viewH / (float) totalContentH) * viewH));
+            int thumbY = viewY + (int) ((contentScroll / contentMaxScroll) * (viewH - thumbH));
+            fillRoundedRect(graphics, sbX, thumbY, 3, thumbH, 1, draggingScrollbar ? COL_BLUE : COL_SCROLL_THUMB);
+        } else {
+            // Subtle decorative hairline accent bar even when short
+            fillRoundedRect(graphics, sbX, viewY, 2, Math.min(viewH, 60), 1, 0xFFD8E4F8);
+        }
+    }
+
+    private void renderOreSearchPill(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int h) {
+        boolean hover = isHover(mouseX, mouseY, x, y, w, h);
+        int border = searchFocused ? COL_BLUE : (hover ? 0xFFB8C7DC : 0xFFD5DDE9);
+        drawRoundedCard(graphics, x, y, w, h, 8, COL_WHITE, border);
+
+        // Minimalist magnifying glass glyph (circle + handle)
+        int gx = x + 7;
+        int gy = y + 5;
+        drawCircleOutline(graphics, gx + 2, gy + 2, 2, COL_TEXT_MUTED);
+        graphics.fill(gx + 4, gy + 4, gx + 6, gy + 6, COL_TEXT_MUTED);
+
+        int textX = x + 17;
+        int textMaxW = w - (oreSearchQuery.isEmpty() ? 22 : 32);
+        if (oreSearchQuery.isEmpty() && !searchFocused) {
+            Component ph = Component.translatable("gui.etherloom.lantern.search_placeholder");
+            graphics.drawString(this.font, ph, textX, y + 5, COL_TEXT_MUTED, false);
+        } else {
+            String visible = this.font.plainSubstrByWidth(oreSearchQuery, textMaxW);
+            graphics.drawString(this.font, visible, textX, y + 5, COL_TEXT_PRIMARY, false);
+            if (searchFocused && (System.currentTimeMillis() / 500L) % 2 == 0) {
+                int cursorX = textX + this.font.width(visible);
+                graphics.fill(cursorX, y + 4, cursorX + 1, y + h - 4, COL_BLUE);
+            }
+        }
+
+        if (!oreSearchQuery.isEmpty()) {
+            int cx = x + w - 13;
+            int cy = y + 3;
+            boolean cHover = isHover(mouseX, mouseY, cx, cy, 11, 11);
+            graphics.drawCenteredString(this.font, "×", cx + 5, cy + 2, cHover ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+            regions.add(new InteractiveRegion(cx, cy, 11, 11, () -> {
+                oreSearchQuery = "";
+                contentScroll = 0.0;
+            }));
+        }
+
+        regions.add(new InteractiveRegion(x, y, oreSearchQuery.isEmpty() ? w : w - 14, h, () -> searchFocused = true));
+    }
+
+    private void renderLanternStatusPill(GuiGraphics graphics, int rightX, int y, LanternFuelComponent fuelData) {
+        Component label;
+        int bg;
+        int fg;
+        if (!fuelData.hasFuel()) {
+            label = Component.translatable("tooltip.etherloom.lantern.compact_empty");
+            bg = 0xFFE9EEF5;
+            fg = COL_TEXT_MUTED;
+        } else if (fuelData.enabled()) {
+            label = Component.translatable("gui.etherloom.lantern.btn.on");
+            bg = COL_BLUE_SOFT;
+            fg = COL_BLUE_TEXT;
+        } else {
+            label = Component.translatable("gui.etherloom.lantern.btn.off");
+            bg = 0xFFE9EEF5;
+            fg = COL_TEXT_SECONDARY;
+        }
+        int w = this.font.width(label) + 14;
+        fillRoundedRect(graphics, rightX - w, y, w, 15, 7, bg);
+        graphics.drawString(this.font, label, rightX - w + 7, y + 4, fg, false);
+    }
+
+    // ==================== TAB 0: OVERVIEW & FUEL ====================
+
+    private int renderOverviewTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            ItemStack lantern,
+            LanternFuelComponent fuelData,
+            Optional<LanternFuelType> fuelOpt
+    ) {
+        // Card 1: Lantern Power Toggle (exact iOS setting-row card)
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt,
+                x, y, w, clipTop, clipBottom,
+                "power",
+                Component.translatable("gui.etherloom.lantern.row.power"),
+                Component.translatable("gui.etherloom.lantern.tip.toggle"),
+                fuelData.hasFuel() && fuelData.enabled(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_POWER)
+        );
+        y += 6;
+
+        // Card 2: Ambient Idle Particles Toggle (exact iOS setting-row card)
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt,
+                x, y, w, clipTop, clipBottom,
+                "ambient",
+                Component.translatable("gui.etherloom.lantern.row.ambient"),
+                Component.translatable("gui.etherloom.lantern.tip.ambient"),
+                fuelData.ambientParticles(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_AMBIENT_PARTICLES)
+        );
+        y += 6;
+
+        // Card 3: Fuel Gauge & Controls Card
+        int tankH = 66;
+        drawFloatingCard(graphics, x, y, w, tankH, 8);
+
+        Component fuelTitle = fuelOpt
+                .map(ft -> Component.translatable("gui.etherloom.lantern.fuel_label", ft.displayName()))
+                .orElse(Component.translatable("gui.etherloom.lantern.fuel_label_plain"));
+        graphics.drawString(this.font, fuelTitle, x + 11, y + 9, COL_TEXT_PRIMARY, false);
+
+        int maxTicks = fuelOpt.map(LanternFuelType::maxFuelTicks).orElse(Math.max(1, fuelData.maxFuelTicks()));
+        String timeStr = DomainLanternItem.formatTicks(fuelData.fuelTicks()) + " / " + DomainLanternItem.formatTicks(maxTicks);
+        int timeW = this.font.width(timeStr);
+        graphics.drawString(this.font, timeStr, x + w - timeW - 11, y + 9, COL_TEXT_SECONDARY, false);
+
+        // Smooth animated pill fuel bar
+        int barX = x + 11;
+        int barY = y + 24;
+        int barW = w - 22;
+        int barH = 7;
+        fillRoundedRect(graphics, barX, barY, barW, barH, 3, 0xFFEAEEF6);
+        int fillW = Math.round(barW * displayedFuelRatio);
+        if (fillW >= 4) {
+            fillRoundedRect(graphics, barX, barY, fillW, barH, 3, COL_BLUE);
+        } else if (fillW > 0) {
+            graphics.fill(barX, barY + 1, barX + fillW, barY + barH - 1, COL_BLUE);
+        }
+
+        // 4 sleek rounded fuel action buttons inside card
+        int btnY = y + 39;
+        int btnH = 19;
+        int gap = 5;
+        int btnW = (barW - gap * 3) / 4;
+
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX, btnY, btnW, btnH,
+                Component.translatable("gui.etherloom.lantern.btn.add"),
+                Component.translatable("gui.etherloom.lantern.tip.add"),
+                PillStyle.SOFT_BLUE,
+                () -> sendControl(LanternGuiController.Action.ADD_ONE, selectedFuelInvSlot, ""));
+
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX + (btnW + gap), btnY, btnW, btnH,
+                Component.translatable("gui.etherloom.lantern.btn.fill"),
+                Component.translatable("gui.etherloom.lantern.tip.fill"),
+                PillStyle.PRIMARY_BLUE,
+                () -> sendControl(LanternGuiController.Action.FILL_MAX, selectedFuelInvSlot, ""));
+
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX + (btnW + gap) * 2, btnY, btnW, btnH,
+                Component.translatable("gui.etherloom.lantern.btn.extract"),
+                Component.translatable("gui.etherloom.lantern.tip.extract"),
+                PillStyle.NEUTRAL,
+                () -> sendControl(LanternGuiController.Action.EXTRACT_ONE));
+
         boolean isOmni = isSelectedLanternOmni();
-        List<LanternFuelType> activeFuels = new ArrayList<>();
+        Component replaceTip = Component.translatable(
+                isOmni ? "gui.etherloom.lantern.tip.replace" : "gui.etherloom.lantern.tip.replace_normal"
+        );
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX + (btnW + gap) * 3, btnY, btnW, btnH,
+                Component.translatable("gui.etherloom.lantern.btn.replace"),
+                replaceTip,
+                PillStyle.NEUTRAL_BLUE,
+                () -> sendControl(LanternGuiController.Action.REPLACE_FUEL, selectedFuelInvSlot, ""));
+
+        y += tankH + 6;
+
+        // Card 4: Inventory Fuel Picker Card
+        List<InvFuelEntry> invFuels = collectInventoryFuels(lantern, fuelOpt);
+        if (selectedFuelInvSlot >= 0) {
+            boolean stillValid = invFuels.stream().anyMatch(e -> e.invSlot == selectedFuelInvSlot);
+            if (!stillValid) {
+                selectedFuelInvSlot = invFuels.isEmpty() ? -1 : invFuels.getFirst().invSlot;
+            }
+        } else if (!invFuels.isEmpty()) {
+            selectedFuelInvSlot = invFuels.getFirst().invSlot;
+        }
+
+        int slotSize = 24;
+        int slotGap = 5;
+        int perRow = Math.max(1, (w - 22 + slotGap) / (slotSize + slotGap));
+        int rows = invFuels.isEmpty() ? 1 : (int) Math.ceil(invFuels.size() / (double) perRow);
+        int invCardH = 28 + rows * (slotSize + slotGap) + 6;
+        drawFloatingCard(graphics, x, y, w, invCardH, 8);
+
+        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.inv_fuels"), x + 11, y + 9, COL_TEXT_PRIMARY, false);
+        Component invHint = Component.translatable(
+                isOmni ? "gui.etherloom.lantern.inv_hint_omni" : "gui.etherloom.lantern.inv_hint_normal"
+        );
+        int hintW = this.font.width(invHint);
+        graphics.drawString(this.font, invHint, x + w - hintW - 11, y + 9, COL_TEXT_MUTED, false);
+
+        if (invFuels.isEmpty()) {
+            graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.no_inv_fuel"), x + 11, y + 29, COL_TEXT_MUTED, false);
+        } else {
+            String currentBoundId = (lantern.getItem() instanceof DomainLanternItem dl) ? dl.getBoundFuelId() : "";
+            for (int i = 0; i < invFuels.size(); i++) {
+                InvFuelEntry entry = invFuels.get(i);
+                int col = i % perRow;
+                int row = i / perRow;
+                int sx = x + 11 + col * (slotSize + slotGap);
+                int sy = y + 25 + row * (slotSize + slotGap);
+
+                boolean selected = (entry.invSlot == selectedFuelInvSlot);
+                boolean inView = sy + slotSize > clipTop && sy < clipBottom;
+                boolean hover = inView && isHover(mouseX, mouseY, sx, sy, slotSize, slotSize);
+
+                int sBg = selected ? COL_BLUE_SOFT : (hover ? COL_SOFT_BTN_HOVER : COL_SOFT_BTN);
+                int sBorder = selected ? COL_BLUE : (hover ? 0xFFB8C7DC : COL_DIVIDER);
+                drawRoundedCard(graphics, sx, sy, slotSize, slotSize, 6, sBg, sBorder);
+
+                graphics.renderItem(entry.stack, sx + 4, sy + 4);
+                graphics.renderItemDecorations(this.font, entry.stack, sx + 4, sy + 4);
+
+                // Subtle color indicator dot when a normal fuel would convert the lantern to another type
+                Optional<LanternFuelType> entryNormalFuel = isOmni ? Optional.empty() : LanternGuiController.findMatchingNormalFuel(entry.stack);
+                boolean switchesType = entryNormalFuel.isPresent() && !entryNormalFuel.get().id().equals(currentBoundId);
+                if (switchesType) {
+                    fillCircle(graphics, sx + slotSize - 4, sy + 4, 2, 0xFF000000 | entryNormalFuel.get().colorRgb());
+                }
+
+                if (hover) {
+                    List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack));
+                    if (switchesType) {
+                        lines.add(Component.translatable(
+                                "gui.etherloom.lantern.tip.switch_to_type",
+                                entryNormalFuel.get().shortName()
+                        ).withStyle(ChatFormatting.AQUA));
+                    }
+                    queueTooltip(lines);
+                }
+
+                if (inView) {
+                    final int invSlot = entry.invSlot;
+                    regions.add(new InteractiveRegion(sx, sy, slotSize, slotSize, () -> this.selectedFuelInvSlot = invSlot));
+                }
+            }
+        }
+
+        return y + invCardH + 4;
+    }
+
+    // ==================== TAB 1: DOMAIN EFFECTS ====================
+
+    private int renderEffectsTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            ItemStack lantern,
+            LanternFuelComponent fuelData,
+            LanternUpgradeComponent upgrades,
+            Optional<LanternFuelType> fuelOpt
+    ) {
+        boolean isOmni = isSelectedLanternOmni();
+        List<LanternFuelType> activeDomains = new ArrayList<>();
+
         if (isOmni) {
-            for (String id : data.activeEffects()) {
-                LanternFuelRegistry.findById(id).ifPresent(activeFuels::add);
+            if (fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) {
+                for (String effectId : fuelData.activeEffects()) {
+                    LanternFuelRegistry.findById(effectId).ifPresent(activeDomains::add);
+                }
             }
         } else {
-            activeFuels.add(fuelOpt.get());
+            fuelOpt.ifPresent(activeDomains::add);
         }
 
-        if (isOmni && (!data.hasFuel() || activeFuels.isEmpty())) {
-            List<FormattedCharSequence> hintLines = this.font.split(
-                    Component.translatable("tooltip.etherloom.omni_lantern.dynamic_hint"), cardW - 20);
-            int ly = cardY + 18;
-            for (FormattedCharSequence line : hintLines) {
-                graphics.drawString(this.font, line, cardX + 10, ly, TEXT_MUTED, false);
+        if (activeDomains.isEmpty()) {
+            int cardH = 54;
+            drawFloatingCard(graphics, x, y, w, cardH, 8);
+            Component emptyHint = Component.translatable("tooltip.etherloom.omni_lantern.dynamic_hint");
+            List<FormattedCharSequence> lines = this.font.split(emptyHint, w - 24);
+            int ly = y + 12;
+            for (FormattedCharSequence line : lines) {
+                graphics.drawString(this.font, line, x + 12, ly, COL_TEXT_SECONDARY, false);
                 ly += 11;
             }
-            return;
+            return y + cardH + 6;
         }
 
-        int contentW = cardW - 24;
-        record EffectBlock(LanternFuelType fuel, String statsTag, List<FormattedCharSequence> descLines, int height) {}
-        List<EffectBlock> blocks = new ArrayList<>();
-        int totalHeight = 0;
+        for (LanternFuelType domain : activeDomains) {
+            String statBadge = buildDomainStatSummary(domain, isOmni, upgrades);
+            List<FormattedCharSequence> descLines = this.font.split(domain.effectSummary(), w - 24);
+            int cardH = 26 + descLines.size() * 11 + 8;
 
-        for (LanternFuelType f : activeFuels) {
-            String stats = buildLiveStatsTag(f, isOmni, upgrades);
-            List<FormattedCharSequence> wrapped = this.font.split(f.effectSummary(), contentW - 8);
-            int bh = 12 + wrapped.size() * 10 + 5;
-            blocks.add(new EffectBlock(f, stats, wrapped, bh));
-            totalHeight += bh;
-        }
+            drawFloatingCard(graphics, x, y, w, cardH, 8);
 
-        int viewportH = cardH - 8;
-        int maxScroll = Math.max(0, totalHeight - viewportH);
-        effectsScroll = Mth.clamp(effectsScroll, 0.0, maxScroll);
+            // Soft color dot + domain name
+            fillCircle(graphics, x + 14, y + 13, 3, 0xFF000000 | domain.colorRgb());
+            graphics.drawString(this.font, domain.shortName(), x + 23, y + 9, COL_TEXT_PRIMARY, false);
 
-        graphics.enableScissor(cardX + 3, cardY + 4, cardX + cardW - 3, cardY + cardH - 4);
-        int cursorY = cardY + 5 - (int) Math.round(effectsScroll);
+            // Right-aligned subtle summary pill
+            int statW = this.font.width(statBadge) + 12;
+            fillRoundedRect(graphics, x + w - statW - 10, y + 7, statW, 13, 6, COL_BLUE_SOFT);
+            graphics.drawString(this.font, statBadge, x + w - statW - 4, y + 10, COL_BLUE_TEXT, false);
 
-        for (EffectBlock block : blocks) {
-            int accent = 0xFF000000 | daylightColorForFuel(block.fuel());
-            fillRoundedRect(graphics, cardX + 7, cursorY + 1, 3, block.height() - 6, 1, accent);
-            graphics.drawString(this.font, block.fuel().displayName(), cardX + 14, cursorY, accent, false);
-            if (!block.statsTag().isEmpty()) {
-                int sw = this.font.width(block.statsTag());
-                graphics.drawString(this.font, block.statsTag(), cardX + cardW - 12 - sw, cursorY, TEXT_SECONDARY, false);
+            int ly = y + 26;
+            for (FormattedCharSequence line : descLines) {
+                graphics.drawString(this.font, line, x + 12, ly, COL_TEXT_SECONDARY, false);
+                ly += 11;
             }
-            int ly = cursorY + 11;
-            for (FormattedCharSequence line : block.descLines()) {
-                graphics.drawString(this.font, line, cardX + 14, ly, TEXT_PRIMARY, false);
-                ly += 10;
-            }
-            cursorY += block.height();
+            y += cardH + 6;
         }
-        graphics.disableScissor();
 
-        if (maxScroll > 0) {
-            int trackH = cardH - 12;
-            int thumbH = Math.max(14, Math.round(trackH * ((float) viewportH / totalHeight)));
-            int thumbY = cardY + 6 + Math.round((trackH - thumbH) * (float) (effectsScroll / maxScroll));
-            fillRoundedRect(graphics, cardX + cardW - 6, cardY + 6, 3, trackH, 1, 0xFFE2E8F0);
-            fillRoundedRect(graphics, cardX + cardW - 6, thumbY, 3, thumbH, 1, 0xFF94A3B8);
-        }
+        return y;
     }
 
-    private String buildLiveStatsTag(LanternFuelType fuel, boolean isOmni, LanternUpgradeComponent u) {
-        return switch (fuel.id()) {
-            case "amethyst" -> {
-                int r = isOmni ? u.amethystRadius() : (int) Math.round(fuel.domainRadius());
-                String oreStr = (isOmni && !u.trackedOres().isEmpty())
-                        ? Component.translatable("gui.etherloom.lantern.stat.ores_filtered", u.trackedOres().size()).getString()
-                        : Component.translatable("gui.etherloom.lantern.stat.ores_all").getString();
-                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + oreStr;
-            }
-            case "blaze" -> {
-                int r = isOmni ? u.blazeRadius() : (int) Math.round(fuel.domainRadius());
-                String dropStr = (isOmni && u.blazeDropString())
-                        ? Component.translatable("gui.etherloom.lantern.stat.drop_on").getString()
-                        : Component.translatable("gui.etherloom.lantern.stat.drop_off").getString();
-                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + dropStr;
-            }
-            case "soul" -> {
-                int r = isOmni ? u.soulRadius() : (int) Math.round(fuel.domainRadius());
-                int str = isOmni ? u.soulStrength() : 2;
-                yield Component.translatable("gui.etherloom.lantern.radius", r).getString()
-                        + " · " + Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 5)]).getString();
-            }
-            default -> "";
-        };
-    }
+    // ==================== TAB 2: AMETHYST TUNING (OMNI) ====================
 
-    private void renderInventoryFuelPicker(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            int cardX, int cardY, int cardW,
-            ItemStack lantern, Optional<LanternFuelType> fuelOpt, int accentOpaque
+    private int renderAmethystTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            LanternUpgradeComponent upgrades
     ) {
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.inv_fuels"), cardX + 9, cardY + 11, TEXT_SECONDARY, false);
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || fuelOpt.isEmpty() || !(lantern.getItem() instanceof DomainLanternItem lanternItem)) {
-            return;
-        }
-
-        LanternFuelType fuelType = fuelOpt.get();
-        Inventory inv = mc.player.getInventory();
-        record SlotEntry(int invSlot, ItemStack stack) {}
-        List<SlotEntry> compatible = new ArrayList<>();
-
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack st = inv.getItem(i);
-            if (LanternGuiController.isStrictlyCompatibleFuel(st, lanternItem, fuelType)) {
-                compatible.add(new SlotEntry(i, st));
-            }
-        }
-
-        int listStartX = cardX + 78;
-        if (compatible.isEmpty()) {
-            selectedFuelInvSlot = -1;
-            graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.no_inv_fuel"),
-                    listStartX, cardY + 11, TEXT_MUTED, false);
-            return;
-        }
-
-        boolean stillValid = compatible.stream().anyMatch(e -> e.invSlot() == selectedFuelInvSlot);
-        if (!stillValid) {
-            selectedFuelInvSlot = compatible.getFirst().invSlot();
-        }
-
-        int maxVisible = Math.min(compatible.size(), (cardW - 86) / 24);
-        for (int i = 0; i < maxVisible; i++) {
-            SlotEntry entry = compatible.get(i);
-            int sx = listStartX + i * 24;
-            int sy = cardY + 4;
-            boolean selected = (entry.invSlot() == selectedFuelInvSlot);
-            boolean hover = isInside(mouseX, mouseY, sx, sy, 22, 22);
-            int fill = selected ? BG_ELEVATED : (hover ? 0xFFF1F5FB : BG_INSET);
-            int border = selected ? accentOpaque : (hover ? 0xFF94A3B8 : BORDER_BASE);
-            drawRoundedCard(graphics, sx, sy, 22, 22, 5, fill, border);
-            graphics.renderItem(entry.stack(), sx + 3, sy + 3);
-            graphics.renderItemDecorations(this.font, entry.stack(), sx + 3, sy + 3);
-
-            final int slotIdx = entry.invSlot();
-            addRegion(sx, sy, 22, 22, () -> this.selectedFuelInvSlot = slotIdx, entry.stack(), null);
-        }
-    }
-
-    private void renderAmethystTab(GuiGraphics graphics, int mouseX, int mouseY, LanternUpgradeComponent u) {
-        int x = panelX + 14;
-        int w = PANEL_W - 28;
-        int accent = 0xFF7C3AED;
-
-        renderUpgradeHeaderCard(graphics, mouseX, mouseY, x, panelY + 65, w,
-                LanternGuiController.DOMAIN_AMETHYST, u.amethystLevel(), accent,
+        int maxAmethystR = LanternUpgradeComponent.maxAmethystRadius(upgrades.amethystLevel());
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_AMETHYST,
+                upgrades.amethystLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.amethyst_title"),
-                Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap",
-                        LanternUpgradeComponent.maxAmethystRadius(u.amethystLevel())));
+                Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap", maxAmethystR)
+        );
+        y += 6;
 
-        int midY = panelY + 101;
-        int leftW = 152;
-        int rightX = x + leftW + 6;
-        int rightW = w - leftW - 6;
-
-        drawRoundedCard(graphics, x, midY, leftW, 53, 6, BG_CARD, BORDER_BASE);
-        int maxR = LanternUpgradeComponent.maxAmethystRadius(u.amethystLevel());
-        renderStepperControl(graphics, mouseX, mouseY, x + 9, midY + 6, leftW - 18,
+        // Radius slider + stepper card
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                1,
                 Component.translatable("gui.etherloom.lantern.ctrl.amethyst_radius"),
-                u.amethystRadius() + " / " + maxR,
-                u.amethystRadius(), 4, maxR, accent,
-                val -> sendControl(LanternGuiController.Action.SET_AMETHYST_RADIUS, val, ""));
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.beam_note"),
-                x + 9, midY + 39, TEXT_MUTED, false);
+                Component.translatable("gui.etherloom.lantern.radius", upgrades.amethystRadius()).getString(),
+                Component.translatable("gui.etherloom.lantern.ctrl.beam_note"),
+                4,
+                maxAmethystR,
+                upgrades.amethystRadius(),
+                val -> sendControl(LanternGuiController.Action.SET_AMETHYST_RADIUS, val, "")
+        );
+        y += 6;
 
-        drawRoundedCard(graphics, rightX, midY, rightW, 53, 6, BG_CARD, BORDER_BASE);
-        boolean isAuto = u.customParticleColor() < 0;
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.particle_color"),
-                rightX + 9, midY + 6, TEXT_SECONDARY, false);
+        // Particle Color Card (iOS toggle for Auto Color + presets & RGB sliders when custom)
+        boolean autoColor = upgrades.customParticleColor() < 0;
+        int curColor = autoColor ? 0x8B5CF6 : upgrades.customParticleColor();
+        int colorCardH = autoColor ? 34 : 104;
+        drawFloatingCard(graphics, x, y, w, colorCardH, 8);
 
-        int autoW = 48;
-        int autoX = rightX + rightW - 9 - autoW;
-        renderActionPill(graphics, mouseX, mouseY, autoX, midY + 4, autoW, 13,
-                Component.translatable(isAuto ? "gui.etherloom.lantern.color.auto" : "gui.etherloom.lantern.color.custom"),
-                Component.translatable("gui.etherloom.lantern.tip.color_mode"),
-                isAuto ? 0xFFEFF6FF : 0xFFF5F3FF,
-                isAuto ? 0xFFDBEAFE : 0xFFEDE9FE,
-                isAuto ? 0xFF93C5FD : 0xFFC4B5FD,
-                isAuto ? 0xFF1D4ED8 : 0xFF6D28D9,
+        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.particle_color"), x + 11, y + 13, COL_TEXT_PRIMARY, false);
+
+        int toggleX = x + w - 41;
+        int toggleY = y + 9;
+        renderInfoBadge(graphics, mouseX, mouseY, clipTop, clipBottom, toggleX - 18, y + 11,
+                Component.translatable("gui.etherloom.lantern.tip.color_mode"));
+        renderIosSwitch(graphics, mouseX, mouseY, dt, clipTop, clipBottom, "auto_color", toggleX, toggleY, !autoColor,
                 () -> sendControl(LanternGuiController.Action.SET_PARTICLE_COLOR,
-                        isAuto ? 0x8B5CF6 : LanternUpgradeComponent.AUTO_PARTICLE_COLOR, ""));
+                        autoColor ? 0x8B5CF6 : LanternUpgradeComponent.AUTO_PARTICLE_COLOR, ""));
 
-        int swX = rightX + 9;
-        int swY = midY + 21;
-        for (int i = 0; i < COLOR_PRESETS.length; i++) {
-            int rgb = COLOR_PRESETS[i];
-            int bx = swX + i * 17;
-            boolean sel = !isAuto && (u.customParticleColor() == rgb);
-            boolean hov = isInside(mouseX, mouseY, bx, swY, 13, 10);
-            drawRoundedCard(graphics, bx, swY, 13, 10, 3, 0xFF000000 | rgb, sel ? TEXT_PRIMARY : (hov ? 0xFF64748B : BORDER_BASE));
-            addRegion(bx, swY, 13, 10,
-                    () -> sendControl(LanternGuiController.Action.SET_PARTICLE_COLOR, rgb, ""),
-                    null, null);
+        if (!autoColor) {
+            // Color swatch + 8 circular preset dots
+            int py = y + 36;
+            fillRoundedRect(graphics, x + 11, py, 24, 14, 7, 0xFF000000 | curColor);
+            drawRoundedOutline(graphics, x + 11, py, 24, 14, 7, COL_CARD_BORDER);
+
+            int dotX = x + 44;
+            for (int preset : COLOR_PRESETS) {
+                boolean selected = (preset == curColor);
+                boolean inView = py + 14 > clipTop && py < clipBottom;
+                boolean hover = inView && isHover(mouseX, mouseY, dotX, py, 14, 14);
+                if (selected || hover) {
+                    fillCircle(graphics, dotX + 7, py + 7, 7, selected ? COL_BLUE : 0xFFC5D5EE);
+                }
+                fillCircle(graphics, dotX + 7, py + 7, 5, 0xFF000000 | preset);
+                if (inView) {
+                    final int col = preset;
+                    regions.add(new InteractiveRegion(dotX, py, 14, 14,
+                            () -> sendControl(LanternGuiController.Action.SET_PARTICLE_COLOR, col, "")));
+                }
+                dotX += 18;
+            }
+
+            // R / G / B smooth interactive pill sliders
+            int r = (curColor >> 16) & 0xFF;
+            int g = (curColor >> 8) & 0xFF;
+            int b = curColor & 0xFF;
+            int slX = x + 28;
+            int slW = w - 66;
+            renderRgbSlider(graphics, mouseX, mouseY, clipTop, clipBottom, 0, "R", r, x + 11, y + 57, slX, slW, 0xFFEF4444, curColor);
+            renderRgbSlider(graphics, mouseX, mouseY, clipTop, clipBottom, 1, "G", g, x + 11, y + 71, slX, slW, 0xFF10B981, curColor);
+            renderRgbSlider(graphics, mouseX, mouseY, clipTop, clipBottom, 2, "B", b, x + 11, y + 85, slX, slW, 0xFF3B82F6, curColor);
         }
+        y += colorCardH + 6;
 
-        int curRgb = isAuto ? 0x8B5CF6 : u.customParticleColor();
-        int r = (curRgb >> 16) & 0xFF;
-        int g = (curRgb >> 8) & 0xFF;
-        int b = curRgb & 0xFF;
-        int sliderW = (rightW - 44) / 3;
-        renderColorMiniBar(graphics, rightX + 9, midY + 37, sliderW, "R", r, 0xFFEF4444, 0, curRgb);
-        renderColorMiniBar(graphics, rightX + 13 + sliderW, midY + 37, sliderW, "G", g, 0xFF10B981, 1, curRgb);
-        renderColorMiniBar(graphics, rightX + 17 + sliderW * 2, midY + 37, sliderW, "B", b, 0xFF3B82F6, 2, curRgb);
+        // Ore Tracking Card (filtered live by top-right search bar!)
+        List<String> tracked = upgrades.trackedOres();
+        List<OreTrackingHelper.OreOption> filteredOres = filterOreOptions();
 
-        drawRoundedCard(graphics, rightX + rightW - 23, midY + 35, 14, 13, 3, 0xFF000000 | curRgb, BORDER_BASE);
+        int cols = 2;
+        int chipGap = 5;
+        int chipW = (w - 22 - chipGap) / cols;
+        int chipH = 20;
+        int oreRows = filteredOres.isEmpty() ? 1 : (int) Math.ceil(filteredOres.size() / (double) cols);
+        int oreCardH = 30 + oreRows * (chipH + 4) + 6;
+        drawFloatingCard(graphics, x, y, w, oreCardH, 8);
 
-        int oreY = panelY + 159;
-        int oreH = 74;
-        drawRoundedCard(graphics, x, oreY, w, oreH, 6, BG_CARD, BORDER_BASE);
-        renderOreTrackerGrid(graphics, mouseX, mouseY, x, oreY, w, oreH, u, accent);
-    }
-
-    private void renderColorMiniBar(GuiGraphics graphics, int x, int y, int w, String label, int val, int color, int channel, int curRgb) {
-        graphics.drawString(this.font, label, x, y + 1, TEXT_MUTED, false);
-        int bx = x + 9;
-        int bw = Math.max(16, w - 10);
-        drawRoundedCard(graphics, bx, y + 2, bw, 7, 3, BG_INSET, BORDER_SOFT);
-        int fw = Math.round((bw - 2) * (val / 255.0f));
-        if (fw > 1) {
-            fillRoundedRect(graphics, bx + 1, y + 3, fw, 5, 2, color);
-        }
-        addRegion(bx, y, bw, 11, () -> {
-            this.draggingColorChannel = channel;
-            applyColorBarClick(bx, bw, channel, curRgb);
-        }, null, null);
-    }
-
-    private void applyColorBarClick(int barX, int barW, int channel, int baseRgb) {
-        Minecraft mc = Minecraft.getInstance();
-        double mx = mc.mouseHandler.xpos() * this.width / mc.getWindow().getScreenWidth();
-        float frac = Mth.clamp((float) (mx - barX) / Math.max(1, barW), 0.0f, 1.0f);
-        int byteVal = Math.round(frac * 255.0f);
-        int r = (baseRgb >> 16) & 0xFF;
-        int g = (baseRgb >> 8) & 0xFF;
-        int b = baseRgb & 0xFF;
-        if (channel == 0) r = byteVal;
-        else if (channel == 1) g = byteVal;
-        else b = byteVal;
-        sendControl(LanternGuiController.Action.SET_PARTICLE_COLOR, (r << 16) | (g << 8) | b, "");
-    }
-
-    private void renderOreTrackerGrid(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            int x, int y, int w, int h,
-            LanternUpgradeComponent u, int accent
-    ) {
-        boolean trackingAll = u.trackedOres().isEmpty();
-        Component header = trackingAll
+        Component oreHeader = tracked.isEmpty()
                 ? Component.translatable("gui.etherloom.lantern.ores.header_all", oreOptions.size())
-                : Component.translatable("gui.etherloom.lantern.ores.header_selected", u.trackedOres().size());
-        graphics.drawString(this.font, header, x + 9, y + 5, TEXT_SECONDARY, false);
+                : Component.translatable("gui.etherloom.lantern.ores.header_selected", tracked.size());
+        graphics.drawString(this.font, oreHeader, x + 11, y + 10, COL_TEXT_PRIMARY, false);
 
-        renderActionPill(graphics, mouseX, mouseY, x + w - 59, y + 3, 50, 13,
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, x + w - 66, y + 6, 56, 16,
                 Component.translatable("gui.etherloom.lantern.ores.all_btn"),
                 Component.translatable("gui.etherloom.lantern.tip.ores_all"),
-                trackingAll ? 0xFFF5F3FF : 0xFFF1F5F9,
-                0xFFEDE9FE,
-                trackingAll ? 0xFFC4B5FD : BORDER_BASE,
-                trackingAll ? 0xFF6D28D9 : TEXT_SECONDARY,
-                () -> sendControl(LanternGuiController.Action.TOGGLE_TRACKED_ORE, 0, "ALL"));
+                tracked.isEmpty() ? PillStyle.PRIMARY_BLUE : PillStyle.SOFT_BLUE,
+                () -> sendControl(LanternGuiController.Action.TOGGLE_TRACKED_ORE, 0, ""));
 
-        int cols = 3;
-        int chipW = (w - 24 - (cols - 1) * 4) / cols;
-        int chipH = 18;
-        int rowStep = 21;
-        int rows = (oreOptions.size() + cols - 1) / cols;
-        int totalH = rows * rowStep;
-        int viewY = y + 20;
-        int viewH = h - 24;
-        int maxScroll = Math.max(0, totalH - viewH);
-        oreScroll = Mth.clamp(oreScroll, 0.0, maxScroll);
+        if (filteredOres.isEmpty()) {
+            graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ores.no_match"), x + 11, y + 32, COL_TEXT_MUTED, false);
+        } else {
+            for (int i = 0; i < filteredOres.size(); i++) {
+                OreTrackingHelper.OreOption opt = filteredOres.get(i);
+                int col = i % cols;
+                int row = i / cols;
+                int ox = x + 11 + col * (chipW + chipGap);
+                int oy = y + 28 + row * (chipH + 4);
+                boolean inView = oy + chipH > clipTop && oy < clipBottom;
+                if (!inView) {
+                    continue;
+                }
 
-        graphics.enableScissor(x + 4, viewY, x + w - 4, viewY + viewH);
-        for (int i = 0; i < oreOptions.size(); i++) {
-            int row = i / cols;
-            int col = i % cols;
-            int cx = x + 8 + col * (chipW + 4);
-            int cy = viewY + row * rowStep - (int) Math.round(oreScroll);
-            if (cy + chipH < viewY || cy > viewY + viewH) {
-                continue;
-            }
-            OreTrackingHelper.OreOption opt = oreOptions.get(i);
-            boolean selected = u.trackedOres().contains(opt.key());
-            boolean hover = isInside(mouseX, mouseY, cx, cy, chipW, chipH) && mouseY >= viewY && mouseY <= viewY + viewH;
-            int fill = selected ? 0xFFEDE9FE : (hover ? 0xFFF1F5FB : BG_INSET);
-            int border = selected ? accent : (hover ? 0xFF94A3B8 : BORDER_SOFT);
-            drawRoundedCard(graphics, cx, cy, chipW, chipH, 4, fill, border);
+                boolean selected = tracked.contains(opt.key());
+                boolean hover = isHover(mouseX, mouseY, ox, oy, chipW, chipH);
 
-            graphics.renderItem(opt.icon(), cx + 2, cy + 1);
-            String label = this.font.plainSubstrByWidth(opt.displayName().getString(), chipW - 23);
-            graphics.drawString(this.font, label, cx + 20, cy + 5, selected ? 0xFF5B21B6 : TEXT_PRIMARY, false);
+                int cBg = selected ? COL_BLUE_SOFT : (hover ? COL_SOFT_BTN_HOVER : COL_SOFT_BTN);
+                int cBorder = selected ? COL_BLUE : (hover ? 0xFFB8C7DC : COL_DIVIDER);
+                drawRoundedCard(graphics, ox, oy, chipW, chipH, 6, cBg, cBorder);
 
-            if (mouseY >= viewY && mouseY <= viewY + viewH) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(ox + 4, oy + 3, 0);
+                graphics.pose().scale(0.82f, 0.82f, 1.0f);
+                graphics.renderItem(opt.icon(), 0, 0);
+                graphics.pose().popPose();
+
+                String trimmed = this.font.plainSubstrByWidth(opt.displayName().getString(), chipW - 34);
+                graphics.drawString(this.font, trimmed, ox + 20, oy + 6, selected ? COL_BLUE_TEXT : COL_TEXT_PRIMARY, false);
+
+                if (selected) {
+                    fillCircle(graphics, ox + chipW - 8, oy + chipH / 2, 3, COL_BLUE);
+                }
+
+                if (hover) {
+                    queueTooltip(List.of(opt.displayName(), Component.literal(opt.key()).withStyle(ChatFormatting.GRAY)));
+                }
                 final String key = opt.key();
-                addRegion(cx, cy, chipW, chipH,
-                        () -> sendControl(LanternGuiController.Action.TOGGLE_TRACKED_ORE, 0, key),
-                        null, List.of(opt.displayName(), Component.literal(opt.key()).withStyle(ChatFormatting.GRAY)));
+                regions.add(new InteractiveRegion(ox, oy, chipW, chipH,
+                        () -> sendControl(LanternGuiController.Action.TOGGLE_TRACKED_ORE, 0, key)));
             }
         }
-        graphics.disableScissor();
 
-        if (maxScroll > 0) {
-            int trackH = viewH - 2;
-            int thumbH = Math.max(12, Math.round(trackH * ((float) viewH / totalH)));
-            int thumbY = viewY + 1 + Math.round((trackH - thumbH) * (float) (oreScroll / maxScroll));
-            fillRoundedRect(graphics, x + w - 6, viewY + 1, 3, trackH, 1, 0xFFE2E8F0);
-            fillRoundedRect(graphics, x + w - 6, thumbY, 3, thumbH, 1, 0xFF8B5CF6);
-        }
+        return y + oreCardH + 4;
     }
 
-    private void renderBlazeTab(GuiGraphics graphics, int mouseX, int mouseY, LanternUpgradeComponent u) {
-        int x = panelX + 14;
-        int w = PANEL_W - 28;
-        int accent = 0xFFEA580C;
+    // ==================== TAB 3: BLAZE TUNING (OMNI) ====================
 
-        renderUpgradeHeaderCard(graphics, mouseX, mouseY, x, panelY + 65, w,
-                LanternGuiController.DOMAIN_BLAZE, u.blazeLevel(), accent,
+    private int renderBlazeTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            LanternUpgradeComponent upgrades
+    ) {
+        int maxBlazeR = LanternUpgradeComponent.maxBlazeRadius(upgrades.blazeLevel());
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_BLAZE,
+                upgrades.blazeLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.blaze_title"),
-                Component.translatable("gui.etherloom.lantern.upgrade.blaze_cap",
-                        LanternUpgradeComponent.maxBlazeRadius(u.blazeLevel())));
+                Component.translatable("gui.etherloom.lantern.upgrade.blaze_cap", maxBlazeR)
+        );
+        y += 6;
 
-        int radY = panelY + 102;
-        drawRoundedCard(graphics, x, radY, w, 56, 6, BG_CARD, BORDER_BASE);
-        int maxR = LanternUpgradeComponent.maxBlazeRadius(u.blazeLevel());
-        renderStepperControl(graphics, mouseX, mouseY, x + 10, radY + 8, w - 20,
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                2,
                 Component.translatable("gui.etherloom.lantern.ctrl.blaze_radius"),
-                u.blazeRadius() + " / " + maxR,
-                u.blazeRadius(), 2, maxR, accent,
-                val -> sendControl(LanternGuiController.Action.SET_BLAZE_RADIUS, val, ""));
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.blaze_desc"),
-                x + 10, radY + 41, TEXT_MUTED, false);
+                Component.translatable("gui.etherloom.lantern.radius", upgrades.blazeRadius()).getString(),
+                Component.translatable("gui.etherloom.lantern.ctrl.blaze_desc"),
+                2,
+                maxBlazeR,
+                upgrades.blazeRadius(),
+                val -> sendControl(LanternGuiController.Action.SET_BLAZE_RADIUS, val, "")
+        );
+        y += 6;
 
-        int dropY = panelY + 164;
-        drawRoundedCard(graphics, x, dropY, w, 58, 6, BG_CARD, BORDER_BASE);
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.blaze_drop_title"),
-                x + 10, dropY + 10, TEXT_PRIMARY, false);
-        List<FormattedCharSequence> desc = this.font.split(
-                Component.translatable("gui.etherloom.lantern.ctrl.blaze_drop_desc"), w - 94);
-        for (int i = 0; i < Math.min(2, desc.size()); i++) {
-            graphics.drawString(this.font, desc.get(i), x + 10, dropY + 25 + i * 11, TEXT_MUTED, false);
-        }
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt,
+                x, y, w, clipTop, clipBottom,
+                "blaze_drop",
+                Component.translatable("gui.etherloom.lantern.ctrl.blaze_drop_title"),
+                Component.translatable("gui.etherloom.lantern.ctrl.blaze_drop_desc"),
+                upgrades.blazeDropString(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_BLAZE_DROP_STRING)
+        );
 
-        boolean dropOn = u.blazeDropString();
-        renderActionPill(graphics, mouseX, mouseY, x + w - 76, dropY + 18, 66, 22,
-                Component.translatable(dropOn ? "gui.etherloom.lantern.toggle.on" : "gui.etherloom.lantern.toggle.off"),
-                Component.translatable("gui.etherloom.lantern.tip.blaze_drop"),
-                dropOn ? 0xFF10B981 : 0xFFF1F5F9,
-                dropOn ? 0xFF059669 : 0xFFE2E8F0,
-                dropOn ? 0xFF059669 : BORDER_BASE,
-                dropOn ? 0xFFFFFFFF : TEXT_SECONDARY,
-                () -> sendControl(LanternGuiController.Action.TOGGLE_BLAZE_DROP_STRING));
+        return y + 6;
     }
 
-    private void renderSoulTab(GuiGraphics graphics, int mouseX, int mouseY, LanternUpgradeComponent u) {
-        int x = panelX + 14;
-        int w = PANEL_W - 28;
-        int accent = 0xFF0D9488;
+    // ==================== TAB 4: SOUL TUNING (OMNI) ====================
 
-        renderUpgradeHeaderCard(graphics, mouseX, mouseY, x, panelY + 65, w,
-                LanternGuiController.DOMAIN_SOUL, u.soulLevel(), accent,
+    private int renderSoulTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            LanternUpgradeComponent upgrades
+    ) {
+        int maxSoulR = LanternUpgradeComponent.maxSoulRadius(upgrades.soulLevel());
+        int maxSoulS = LanternUpgradeComponent.maxSoulStrength(upgrades.soulLevel());
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_SOUL,
+                upgrades.soulLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_title"),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_cap",
-                        LanternUpgradeComponent.maxSoulRadius(u.soulLevel()),
-                        ROMAN[LanternUpgradeComponent.maxSoulStrength(u.soulLevel())]));
+                        maxSoulR, ROMAN[Mth.clamp(maxSoulS, 1, 5)])
+        );
+        y += 6;
 
-        int radY = panelY + 102;
-        drawRoundedCard(graphics, x, radY, w, 56, 6, BG_CARD, BORDER_BASE);
-        int maxR = LanternUpgradeComponent.maxSoulRadius(u.soulLevel());
-        renderStepperControl(graphics, mouseX, mouseY, x + 10, radY + 8, w - 20,
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                3,
                 Component.translatable("gui.etherloom.lantern.ctrl.soul_radius"),
-                u.soulRadius() + " / " + maxR,
-                u.soulRadius(), 4, maxR, accent,
-                val -> sendControl(LanternGuiController.Action.SET_SOUL_RADIUS, val, ""));
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.soul_radius_desc"),
-                x + 10, radY + 41, TEXT_MUTED, false);
+                Component.translatable("gui.etherloom.lantern.radius", upgrades.soulRadius()).getString(),
+                Component.translatable("gui.etherloom.lantern.ctrl.soul_radius_desc"),
+                4,
+                maxSoulR,
+                upgrades.soulRadius(),
+                val -> sendControl(LanternGuiController.Action.SET_SOUL_RADIUS, val, "")
+        );
+        y += 6;
 
-        int strY = panelY + 164;
-        drawRoundedCard(graphics, x, strY, w, 58, 6, BG_CARD, BORDER_BASE);
-        int maxStr = LanternUpgradeComponent.maxSoulStrength(u.soulLevel());
-        String strengthText = Component.translatable("gui.etherloom.lantern.stat.slow_tier",
-                ROMAN[Mth.clamp(u.soulStrength(), 1, 5)]).getString();
-        renderStepperControl(graphics, mouseX, mouseY, x + 10, strY + 8, w - 20,
+        String tierLabel = Component.translatable(
+                "gui.etherloom.lantern.stat.slow_tier",
+                ROMAN[Mth.clamp(upgrades.soulStrength(), 1, 5)]
+        ).getString();
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                4,
                 Component.translatable("gui.etherloom.lantern.ctrl.soul_strength"),
-                strengthText + " (" + u.soulStrength() + "/" + maxStr + ")",
-                u.soulStrength(), 1, maxStr, accent,
-                val -> sendControl(LanternGuiController.Action.SET_SOUL_STRENGTH, val, ""));
-        graphics.drawString(this.font, Component.translatable("gui.etherloom.lantern.ctrl.soul_strength_desc"),
-                x + 10, strY + 41, TEXT_MUTED, false);
+                tierLabel,
+                Component.translatable("gui.etherloom.lantern.ctrl.soul_strength_desc"),
+                1,
+                maxSoulS,
+                upgrades.soulStrength(),
+                val -> sendControl(LanternGuiController.Action.SET_SOUL_STRENGTH, val, "")
+        );
+
+        return y + 6;
     }
 
-    private void renderUpgradeHeaderCard(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            int x, int y, int w,
-            int domainId, int level, int accentOpaque,
-            Component title, Component capInfo
-    ) {
-        drawRoundedCard(graphics, x, y, w, 31, 6, BG_CARD, blendColor(BORDER_BASE, accentOpaque, 0.35f));
-        graphics.drawString(this.font, title, x + 9, y + 5, accentOpaque, false);
-        graphics.drawString(this.font, capInfo, x + 9, y + 17, TEXT_SECONDARY, false);
+    // ==================== REUSABLE REFERENCE-STYLE WIDGETS ====================
 
-        // 3 rounded level pips
-        int pipX = x + 148;
-        for (int i = 0; i < LanternUpgradeComponent.MAX_LEVEL; i++) {
-            boolean filled = i < level;
-            drawRoundedCard(graphics, pipX + i * 13, y + 11, 9, 9, 3,
-                    filled ? accentOpaque : BG_INSET,
-                    filled ? accentOpaque : BORDER_BASE);
+    /**
+     * Floating white rounded row card with crisp title on the left, circular {@code (i)} info
+     * tooltip badge and animated iOS blue toggle switch on the right (1:1 reference style).
+     */
+    private int renderToggleSettingRow(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int x,
+            int y,
+            int w,
+            int clipTop,
+            int clipBottom,
+            String switchKey,
+            Component title,
+            Component infoTooltip,
+            boolean state,
+            Runnable onToggle
+    ) {
+        int h = 34;
+        drawFloatingCard(graphics, x, y, w, h, 8);
+        graphics.drawString(this.font, title, x + 12, y + 13, COL_TEXT_PRIMARY, false);
+
+        int toggleX = x + w - 42;
+        int toggleY = y + 9;
+        renderInfoBadge(graphics, mouseX, mouseY, clipTop, clipBottom, toggleX - 18, y + 11, infoTooltip);
+        renderIosSwitch(graphics, mouseX, mouseY, dt, clipTop, clipBottom, switchKey, toggleX, toggleY, state, onToggle);
+
+        return y + h;
+    }
+
+    /**
+     * Floating white rounded row card with interactive pill slider and +/- micro steppers.
+     */
+    private int renderSliderSettingRow(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int clipTop,
+            int clipBottom,
+            int x,
+            int y,
+            int w,
+            int sliderId,
+            Component title,
+            String valueText,
+            Component infoTooltip,
+            int minVal,
+            int maxVal,
+            int currentVal,
+            java.util.function.IntConsumer onValueChange
+    ) {
+        int h = 50;
+        drawFloatingCard(graphics, x, y, w, h, 8);
+
+        graphics.drawString(this.font, title, x + 12, y + 9, COL_TEXT_PRIMARY, false);
+
+        int valW = this.font.width(valueText) + 12;
+        int valX = x + w - valW - 11;
+        fillRoundedRect(graphics, valX, y + 6, valW, 14, 7, COL_BLUE_SOFT);
+        graphics.drawString(this.font, valueText, valX + 6, y + 9, COL_BLUE_TEXT, false);
+
+        renderInfoBadge(graphics, mouseX, mouseY, clipTop, clipBottom, valX - 16, y + 7, infoTooltip);
+
+        // Stepper buttons & interactive pill slider
+        int rowY = y + 27;
+        int minusX = x + 11;
+        int plusX = x + w - 27;
+        int trackX = minusX + 22;
+        int trackW = plusX - trackX - 6;
+
+        boolean canDec = currentVal > minVal;
+        boolean canInc = currentVal < maxVal;
+        boolean inView = rowY + 16 > clipTop && rowY < clipBottom;
+
+        drawMiniStepBtn(graphics, mouseX, mouseY, inView, minusX, rowY, "-", canDec,
+                () -> onValueChange.accept(Math.max(minVal, currentVal - 1)));
+        drawMiniStepBtn(graphics, mouseX, mouseY, inView, plusX, rowY, "+", canInc,
+                () -> onValueChange.accept(Math.min(maxVal, currentVal + 1)));
+
+        int trackY = rowY + 5;
+        fillRoundedRect(graphics, trackX, trackY, trackW, 6, 3, 0xFFE5EAF3);
+        float ratio = maxVal > minVal ? (currentVal - minVal) / (float) (maxVal - minVal) : 1.0f;
+        int fillW = Math.round(trackW * ratio);
+        if (fillW >= 4) {
+            fillRoundedRect(graphics, trackX, trackY, fillW, 6, 3, COL_BLUE);
+        }
+        int knobCx = trackX + Mth.clamp(fillW, 4, trackW - 4);
+        fillCircle(graphics, knobCx, trackY + 3, 6, COL_BLUE);
+        fillCircle(graphics, knobCx, trackY + 3, 4, COL_WHITE);
+
+        if (inView && maxVal > minVal) {
+            sliderTracks.add(new SliderTrack(sliderId, trackX, rowY, trackW, 16, minVal, maxVal, onValueChange));
         }
 
-        // Processed upgrade core icon + escalating cost counter (owned/cost) + Upgrade pill
-        Item mat = LanternGuiController.getUpgradeItem(domainId);
-        int owned = countItemInInventory(mat);
-        boolean max = level >= LanternUpgradeComponent.MAX_LEVEL;
+        return y + h;
+    }
+
+    private int renderUpgradeCard(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int clipTop,
+            int clipBottom,
+            int x,
+            int y,
+            int w,
+            int domainId,
+            int level,
+            Component title,
+            Component capText
+    ) {
+        int h = 44;
+        drawFloatingCard(graphics, x, y, w, h, 8);
+
+        Item matItem = LanternGuiController.getUpgradeItem(domainId);
+        ItemStack matStack = new ItemStack(matItem);
+        int owned = countClientInventory(matItem);
         int cost = LanternGuiController.getUpgradeCost(level);
-        boolean enough = owned >= cost;
+        boolean maxed = level >= LanternUpgradeComponent.MAX_LEVEL;
+        boolean creative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild;
+        boolean canUpgrade = !maxed && (creative || owned >= cost);
 
-        ItemStack matStack = new ItemStack(mat);
-        int matX = x + w - 122;
-        graphics.renderItem(matStack, matX, y + 7);
-        String costStr = max ? "MAX" : (owned + "/" + cost);
-        int countColor = max ? TEXT_MUTED : (enough ? 0xFF059669 : 0xFFDC2626);
-        graphics.drawString(this.font, costStr, matX + 18, y + 11, countColor, false);
+        // Soft rounded icon tile
+        drawRoundedCard(graphics, x + 10, y + 10, 24, 24, 6, COL_BLUE_SOFT, 0xFFD2E3FD);
+        graphics.renderItem(matStack, x + 14, y + 14);
 
-        Component tip = max
+        String header = title.getString() + "  Lv." + level + "/" + LanternUpgradeComponent.MAX_LEVEL;
+        graphics.drawString(this.font, header, x + 40, y + 10, COL_TEXT_PRIMARY, false);
+        graphics.drawString(this.font, capText, x + 40, y + 24, COL_TEXT_SECONDARY, false);
+
+        int btnW = 54;
+        int btnH = 20;
+        int btnX = x + w - btnW - 10;
+        int btnY = y + 12;
+
+        if (!maxed) {
+            String countStr = owned + "/" + cost;
+            int cw = this.font.width(countStr);
+            int cCol = canUpgrade ? COL_BLUE_TEXT : COL_DANGER_TEXT;
+            graphics.drawString(this.font, countStr, btnX - cw - 7, y + 18, cCol, false);
+        }
+
+        Component btnLabel = maxed
+                ? Component.translatable("gui.etherloom.lantern.btn.maxed")
+                : Component.translatable("gui.etherloom.lantern.btn.upgrade");
+        Component btnTip = maxed
                 ? Component.translatable("gui.etherloom.lantern.feedback.max_level")
                 : Component.translatable("gui.etherloom.lantern.tip.upgrade_cost", cost, matStack.getHoverName(), level + 1);
 
-        renderActionPill(graphics, mouseX, mouseY, x + w - 62, y + 5, 54, 21,
-                Component.translatable(max ? "gui.etherloom.lantern.btn.maxed" : "gui.etherloom.lantern.btn.upgrade"),
-                tip,
-                max ? 0xFFF1F5F9 : (enough ? 0xFFEFF6FF : 0xFFF8FAFC),
-                max ? 0xFFF1F5F9 : (enough ? 0xFFDBEAFE : 0xFFF1F5F9),
-                max ? BORDER_SOFT : (enough ? accentOpaque : BORDER_BASE),
-                max ? TEXT_MUTED : (enough ? accentOpaque : TEXT_SECONDARY),
-                () -> {
-                    if (!max) {
-                        sendControl(LanternGuiController.Action.UPGRADE_DOMAIN, domainId, "");
-                    }
-                });
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, btnX, btnY, btnW, btnH,
+                btnLabel, btnTip,
+                maxed ? PillStyle.DISABLED : (canUpgrade ? PillStyle.PRIMARY_BLUE : PillStyle.NEUTRAL),
+                () -> sendControl(LanternGuiController.Action.UPGRADE_DOMAIN, domainId, ""));
+
+        return y + h;
     }
 
-    private void renderStepperControl(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            int x, int y, int w,
-            Component label, String valueText,
-            int current, int min, int max, int accentOpaque,
-            java.util.function.IntConsumer onChange
+    /**
+     * Exact iOS-style animated toggle switch matching the reference screenshot:
+     * 30x16 rounded pill track (#CFD6E2 OFF -> #3478F6 ON) + sliding white circular knob.
+     */
+    private void renderIosSwitch(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            int clipTop,
+            int clipBottom,
+            String key,
+            int x,
+            int y,
+            boolean isOn,
+            Runnable onClick
     ) {
-        graphics.drawString(this.font, label, x, y, TEXT_SECONDARY, false);
-        graphics.drawString(this.font, valueText, x + w - this.font.width(valueText), y, TEXT_PRIMARY, false);
-
-        int barY = y + 14;
-        int btnW = 20;
-        int btnH = 14;
-
-        renderActionPill(graphics, mouseX, mouseY, x, barY, btnW, btnH,
-                Component.literal("-"), null, 0xFFF1F5F9, 0xFFE2E8F0, BORDER_BASE, TEXT_PRIMARY,
-                () -> {
-                    if (current > min) onChange.accept(current - 1);
-                });
-
-        renderActionPill(graphics, mouseX, mouseY, x + w - btnW, barY, btnW, btnH,
-                Component.literal("+"), null, 0xFFF1F5F9, 0xFFE2E8F0, BORDER_BASE, TEXT_PRIMARY,
-                () -> {
-                    if (current < max) onChange.accept(current + 1);
-                });
-
-        int trackX = x + btnW + 5;
-        int trackW = w - btnW * 2 - 10;
-        drawRoundedCard(graphics, trackX, barY + 3, trackW, 8, 4, BG_INSET, BORDER_SOFT);
-        float ratio = max <= min ? 1.0f : (float) (current - min) / (float) (max - min);
-        int fw = Math.round((trackW - 2) * Mth.clamp(ratio, 0.0f, 1.0f));
-        if (fw > 2) {
-            fillRoundedRect(graphics, trackX + 1, barY + 4, fw, 6, 3, accentOpaque);
+        int sw = 30;
+        int sh = 16;
+        float target = isOn ? 1.0f : 0.0f;
+        float current = switchAnims.getOrDefault(key, target);
+        float speed = 1.0f - (float) Math.exp(-16.0 * dt);
+        current = Mth.lerp(speed, current, target);
+        if (Math.abs(current - target) < 0.005f) {
+            current = target;
         }
+        switchAnims.put(key, current);
 
-        addRegion(trackX, barY, trackW, btnH, () -> {
-            Minecraft mc = Minecraft.getInstance();
-            double mx = mc.mouseHandler.xpos() * this.width / mc.getWindow().getScreenWidth();
-            float frac = Mth.clamp((float) (mx - trackX) / Math.max(1, trackW), 0.0f, 1.0f);
-            int target = min + Math.round(frac * (max - min));
-            if (target != current) {
-                onChange.accept(target);
-            }
-        }, null, null);
+        int trackColor = blendColor(COL_SWITCH_OFF, COL_BLUE, current);
+        fillRoundedRect(graphics, x, y, sw, sh, 8, trackColor);
+
+        // Sliding white circular knob with delicate drop shadow
+        int knobCx = Math.round(Mth.lerp(current, x + 8.0f, x + sw - 8.0f));
+        int knobCy = y + sh / 2;
+        fillCircle(graphics, knobCx, knobCy + 1, 6, 0x260F172A);
+        fillCircle(graphics, knobCx, knobCy, 6, COL_WHITE);
+
+        boolean inView = y + sh > clipTop && y < clipBottom;
+        if (inView) {
+            regions.add(new InteractiveRegion(x, y, sw, sh, onClick));
+        }
+    }
+
+    /**
+     * Circular {@code (i)} info icon matching the reference screenshot's subtle gray info dot.
+     */
+    private void renderInfoBadge(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int clipTop,
+            int clipBottom,
+            int x,
+            int y,
+            Component tooltip
+    ) {
+        boolean inView = y + 12 > clipTop && y < clipBottom;
+        boolean hover = inView && isHover(mouseX, mouseY, x, y, 12, 12);
+        fillCircle(graphics, x + 6, y + 6, 6, hover ? COL_BLUE : COL_INFO_BADGE);
+        graphics.drawCenteredString(this.font, "i", x + 6, y + 2, COL_WHITE);
+        if (hover && tooltip != null) {
+            queueTooltip(List.of(tooltip));
+        }
+    }
+
+    private void drawMiniStepBtn(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            boolean inView,
+            int x,
+            int y,
+            String symbol,
+            boolean enabled,
+            Runnable onClick
+    ) {
+        boolean hover = inView && enabled && isHover(mouseX, mouseY, x, y, 16, 16);
+        int bg = !enabled ? 0xFFF5F7FA : (hover ? COL_BLUE_SOFT : COL_SOFT_BTN);
+        int border = !enabled ? 0xFFECEFF5 : (hover ? COL_BLUE : COL_DIVIDER);
+        int fg = !enabled ? COL_TEXT_MUTED : (hover ? COL_BLUE_TEXT : COL_TEXT_PRIMARY);
+        drawRoundedCard(graphics, x, y, 16, 16, 5, bg, border);
+        graphics.drawCenteredString(this.font, symbol, x + 8, y + 4, fg);
+        if (inView && enabled) {
+            regions.add(new InteractiveRegion(x, y, 16, 16, onClick));
+        }
+    }
+
+    private void renderRgbSlider(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int clipTop,
+            int clipBottom,
+            int channel,
+            String label,
+            int value,
+            int labelX,
+            int y,
+            int sliderX,
+            int sliderW,
+            int barColor,
+            int curColor
+    ) {
+        graphics.drawString(this.font, label, labelX, y + 2, COL_TEXT_SECONDARY, false);
+        fillRoundedRect(graphics, sliderX, y + 3, sliderW, 5, 2, 0xFFE5EAF3);
+        int fillW = Math.round((value / 255.0f) * sliderW);
+        if (fillW >= 4) {
+            fillRoundedRect(graphics, sliderX, y + 3, fillW, 5, 2, barColor);
+        }
+        int knobX = sliderX + Mth.clamp(fillW, 3, sliderW - 3);
+        fillCircle(graphics, knobX, y + 5, 4, barColor);
+        fillCircle(graphics, knobX, y + 5, 2, COL_WHITE);
+        graphics.drawString(this.font, String.valueOf(value), sliderX + sliderW + 6, y + 2, COL_TEXT_MUTED, false);
+
+        boolean inView = y + 11 > clipTop && y < clipBottom;
+        if (inView) {
+            regions.add(new InteractiveRegion(sliderX - 3, y, sliderW + 6, 11, () -> {
+                draggingColorChannel = channel;
+                applyColorDrag(channel, mouseX, sliderX, sliderW, curColor);
+            }));
+        }
+    }
+
+    private void applyColorDrag(int channel, double mouseX, int sliderX, int sliderW, int curColor) {
+        int val = Mth.clamp((int) Math.round(((mouseX - sliderX) / (double) sliderW) * 255.0), 0, 255);
+        int r = (curColor >> 16) & 0xFF;
+        int g = (curColor >> 8) & 0xFF;
+        int b = curColor & 0xFF;
+        if (channel == 0) r = val;
+        else if (channel == 1) g = val;
+        else if (channel == 2) b = val;
+        sendControl(LanternGuiController.Action.SET_PARTICLE_COLOR, (r << 16) | (g << 8) | b, "");
+    }
+
+    private enum PillStyle {
+        PRIMARY_BLUE, SOFT_BLUE, NEUTRAL, NEUTRAL_BLUE, DISABLED
     }
 
     private void renderActionPill(
-            GuiGraphics graphics, int mouseX, int mouseY,
-            int x, int y, int w, int h,
-            Component label, Component tooltip,
-            int baseFill, int hoverFill, int borderColor, int textColor,
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            int clipTop,
+            int clipBottom,
+            int x,
+            int y,
+            int w,
+            int h,
+            Component label,
+            Component tooltip,
+            PillStyle style,
             Runnable onClick
     ) {
-        boolean hovered = isInside(mouseX, mouseY, x, y, w, h);
-        int fill = hovered ? hoverFill : baseFill;
-        int border = hovered ? darkenColor(borderColor, 0.85f) : borderColor;
-        drawRoundedPill(graphics, x, y, w, h, 5, label, fill, border, textColor);
-        addRegion(x, y, w, h, onClick, null, tooltip == null ? null : List.of(tooltip));
+        boolean inView = y + h > clipTop && y < clipBottom;
+        boolean hover = inView && isHover(mouseX, mouseY, x, y, w, h);
+
+        int bg;
+        int border;
+        int fg;
+        switch (style) {
+            case PRIMARY_BLUE -> {
+                bg = hover ? COL_BLUE_HOVER : COL_BLUE;
+                border = bg;
+                fg = COL_WHITE;
+            }
+            case SOFT_BLUE -> {
+                bg = hover ? 0xFFDCEBFF : COL_BLUE_SOFT;
+                border = hover ? 0xFFAECDFC : 0xFFD3E4FE;
+                fg = COL_BLUE_TEXT;
+            }
+            case NEUTRAL_BLUE -> {
+                bg = hover ? COL_BLUE_SOFT : COL_SOFT_BTN;
+                border = hover ? 0xFFB5D1FC : COL_DIVIDER;
+                fg = COL_BLUE_TEXT;
+            }
+            case DISABLED -> {
+                bg = 0xFFF4F6FA;
+                border = 0xFFEAEEF5;
+                fg = COL_TEXT_MUTED;
+            }
+            default -> {
+                bg = hover ? COL_SOFT_BTN_HOVER : COL_SOFT_BTN;
+                border = hover ? 0xFFC5D2E3 : COL_DIVIDER;
+                fg = COL_TEXT_PRIMARY;
+            }
+        }
+
+        drawRoundedCard(graphics, x, y, w, h, 6, bg, border);
+        graphics.drawCenteredString(this.font, label, x + w / 2, y + (h - 8) / 2, fg);
+
+        if (hover && tooltip != null) {
+            queueTooltip(List.of(tooltip));
+        }
+        if (inView && style != PillStyle.DISABLED) {
+            regions.add(new InteractiveRegion(x, y, w, h, onClick));
+        }
     }
 
-    private void renderFeedbackToast(GuiGraphics graphics) {
-        if (feedbackKey == null || feedbackKey.isEmpty()) {
+    private void renderFeedbackToast(GuiGraphics graphics, long nowMs) {
+        if (feedbackKey.isEmpty()) {
             return;
         }
-        long elapsed = System.currentTimeMillis() - feedbackTimeMs;
-        if (elapsed > 2800L) {
+        long age = nowMs - feedbackTimeMs;
+        if (age > 2800L) {
+            feedbackKey = "";
             return;
         }
-        float alpha = elapsed < 2100L ? 1.0f : Math.max(0.0f, 1.0f - (elapsed - 2100L) / 700.0f);
-        int a = (int) (alpha * 255.0f);
-        if (a < 18) {
+        float alpha = age > 2200L ? 1.0f - (age - 2200L) / 600.0f : 1.0f;
+        int a = Mth.clamp((int) (alpha * 245.0f), 0, 245);
+        if (a <= 10) {
             return;
         }
-        Component text = Component.translatable(feedbackKey);
-        int tw = this.font.width(text);
-        graphics.drawString(this.font, text, panelX + (PANEL_W - tw) / 2, panelY + PANEL_H - 13, (a << 24) | 0xB45309, false);
+
+        Component msg = Component.translatable(feedbackKey);
+        int tw = this.font.width(msg) + 20;
+        int th = 18;
+        int tx = panelX + SIDEBAR_W + ((PANEL_W - SIDEBAR_W) - tw) / 2;
+        int ty = panelY + PANEL_H - th - 10;
+
+        int shadowCol = ((a / 6) << 24) | 0x0F172A;
+        int bgCol = (a << 24) | 0x1E293B;
+        int txtCol = (a << 24) | 0xFFFFFF;
+        fillRoundedRect(graphics, tx, ty + 1, tw, th, 9, shadowCol);
+        fillRoundedRect(graphics, tx, ty, tw, th, 9, bgCol);
+        graphics.drawCenteredString(this.font, msg, tx + tw / 2, ty + 5, txtCol);
     }
+
+    // ==================== INPUT HANDLING ====================
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (closing || button != 0) {
+        if (button != 0 || closing) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
-        for (int i = regions.size() - 1; i >= 0; i--) {
-            InteractiveRegion region = regions.get(i);
-            if (region.contains(mouseX, mouseY)) {
-                region.onClick().run();
+
+        // Unfocus search box if clicking outside search region (search click handler re-focuses it)
+        boolean wasSearchFocused = this.searchFocused;
+        this.searchFocused = false;
+
+        // Check slim scrollbar drag
+        int sbX = panelX + PANEL_W - 10;
+        if (contentMaxScroll > 0 && mouseX >= sbX && mouseX <= panelX + PANEL_W
+                && mouseY >= scrollbarTrackY && mouseY <= scrollbarTrackY + scrollbarTrackH) {
+            draggingScrollbar = true;
+            updateScrollbarFromMouse(mouseY);
+            return true;
+        }
+
+        // Check slider tracks first
+        for (SliderTrack track : sliderTracks) {
+            if (mouseX >= track.x - 4 && mouseX <= track.x + track.w + 4
+                    && mouseY >= track.y && mouseY <= track.y + track.h) {
+                activeSliderId = track.id;
+                applySliderTrack(track, mouseX);
                 return true;
             }
+        }
+
+        // Check interactive regions in reverse order (topmost first)
+        for (int i = regions.size() - 1; i >= 0; i--) {
+            InteractiveRegion r = regions.get(i);
+            if (mouseX >= r.x && mouseX < r.x + r.w && mouseY >= r.y && mouseY < r.y + r.h) {
+                r.action.run();
+                return true;
+            }
+        }
+
+        // Clicking outside panel closes smoothly (unless user was just dismissing search focus)
+        if (mouseX < panelX || mouseX > panelX + PANEL_W || mouseY < panelY || mouseY > panelY + PANEL_H) {
+            if (!wasSearchFocused) {
+                this.onClose();
+            }
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (draggingColorChannel >= 0 && activeTab == TAB_AMETHYST && button == 0) {
-            ItemStack lantern = currentLantern();
-            LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(lantern);
-            int curRgb = u.customParticleColor() < 0 ? 0x8B5CF6 : u.customParticleColor();
-            int rightX = panelX + 14 + 152 + 6;
-            int rightW = (PANEL_W - 28) - 152 - 6;
-            int sliderW = (rightW - 44) / 3;
-            int bx = (draggingColorChannel == 0 ? rightX + 9 : (draggingColorChannel == 1 ? rightX + 13 + sliderW : rightX + 17 + sliderW * 2)) + 9;
-            int bw = Math.max(16, sliderW - 10);
-            applyColorBarClick(bx, bw, draggingColorChannel, curRgb);
-            return true;
+        if (button == 0) {
+            if (draggingScrollbar && contentMaxScroll > 0) {
+                updateScrollbarFromMouse(mouseY);
+                return true;
+            }
+            if (activeSliderId >= 0) {
+                for (SliderTrack track : sliderTracks) {
+                    if (track.id == activeSliderId) {
+                        applySliderTrack(track, mouseX);
+                        return true;
+                    }
+                }
+            }
+            if (draggingColorChannel >= 0 && activeTab == TAB_AMETHYST) {
+                LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(currentLantern());
+                int curColor = u.customParticleColor() < 0 ? 0x8B5CF6 : u.customParticleColor();
+                int viewX = panelX + SIDEBAR_W + 13;
+                int viewW = PANEL_W - SIDEBAR_W - 31;
+                applyColorDrag(draggingColorChannel, mouseX, viewX + 28, viewW - 66, curColor);
+                return true;
+            }
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        draggingScrollbar = false;
+        activeSliderId = -1;
         draggingColorChannel = -1;
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (activeTab == TAB_OVERVIEW && isInside(mouseX, mouseY, panelX + 14, panelY + 101, PANEL_W - 28, 70)) {
-            effectsScroll -= scrollY * 14.0;
-            return true;
-        }
-        if (activeTab == TAB_AMETHYST && isInside(mouseX, mouseY, panelX + 14, panelY + 159, PANEL_W - 28, 74)) {
-            oreScroll -= scrollY * 18.0;
+        if (contentMaxScroll > 0
+                && mouseX >= panelX + SIDEBAR_W && mouseX <= panelX + PANEL_W
+                && mouseY >= panelY + TOP_BAR_H && mouseY <= panelY + PANEL_H) {
+            contentScroll = Mth.clamp(contentScroll - scrollY * 18.0, 0.0, contentMaxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (searchFocused && activeTab == TAB_AMETHYST && codePoint >= 32 && oreSearchQuery.length() < 28) {
+            oreSearchQuery += codePoint;
+            contentScroll = 0.0;
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchFocused && activeTab == TAB_AMETHYST) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                searchFocused = false;
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+                if (!oreSearchQuery.isEmpty()) {
+                    oreSearchQuery = oreSearchQuery.substring(0, oreSearchQuery.length() - 1);
+                    contentScroll = 0.0;
+                }
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                searchFocused = false;
+                return true;
+            }
+            // Swallow normal keys so movement / inventory keybinds don't close screen while typing
+            return true;
+        }
+
         if (LanternClientSetup.OPEN_LANTERN_GUI_KEY.matches(keyCode, scanCode)) {
             this.onClose();
             return true;
@@ -1143,108 +1635,278 @@ public class LanternScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    private void addRegion(int x, int y, int w, int h, Runnable onClick, ItemStack tooltipItem, List<Component> tooltipLines) {
-        regions.add(new InteractiveRegion(x, y, w, h, onClick));
-        Minecraft mc = Minecraft.getInstance();
-        double mx = mc.mouseHandler.xpos() * this.width / mc.getWindow().getScreenWidth();
-        double my = mc.mouseHandler.ypos() * this.height / mc.getWindow().getScreenHeight();
-        if (isInside(mx, my, x, y, w, h) && (tooltipItem != null || tooltipLines != null)) {
-            deferredTooltips.add(new TooltipRequest(tooltipItem, tooltipLines));
-        }
+    private void updateScrollbarFromMouse(double mouseY) {
+        float ratio = Mth.clamp((float) ((mouseY - scrollbarTrackY) / (double) Math.max(1, scrollbarTrackH)), 0.0f, 1.0f);
+        contentScroll = ratio * contentMaxScroll;
     }
 
-    private int countItemInInventory(Item item) {
+    private void applySliderTrack(SliderTrack track, double mouseX) {
+        float ratio = Mth.clamp((float) ((mouseX - track.x) / (double) Math.max(1, track.w)), 0.0f, 1.0f);
+        int value = track.min + Math.round(ratio * (track.max - track.min));
+        track.onValueChange.accept(Mth.clamp(value, track.min, track.max));
+    }
+
+    // ==================== HELPERS ====================
+
+    private List<OreTrackingHelper.OreOption> filterOreOptions() {
+        if (oreSearchQuery.isBlank()) {
+            return oreOptions;
+        }
+        String needle = oreSearchQuery.trim().toLowerCase(Locale.ROOT);
+        List<OreTrackingHelper.OreOption> result = new ArrayList<>();
+        for (OreTrackingHelper.OreOption opt : oreOptions) {
+            if (opt.displayName().getString().toLowerCase(Locale.ROOT).contains(needle)
+                    || opt.key().toLowerCase(Locale.ROOT).contains(needle)) {
+                result.add(opt);
+            }
+        }
+        return result;
+    }
+
+    private String shortLanternTabName(ItemStack stack) {
+        if (stack.getItem() instanceof DomainLanternItem dl) {
+            return dl.getBoundFuelType()
+                    .map(ft -> Component.translatable("gui.etherloom.lantern.tab_prefix", ft.shortName()).getString())
+                    .orElse(stack.getHoverName().getString());
+        }
+        return stack.getHoverName().getString();
+    }
+
+    private String buildDomainStatSummary(LanternFuelType domain, boolean isOmni, LanternUpgradeComponent upgrades) {
+        return switch (domain.id()) {
+            case "amethyst" -> {
+                int r = isOmni ? upgrades.amethystRadius() : (int) Math.round(domain.domainRadius());
+                String oreMode = (isOmni && !upgrades.trackedOres().isEmpty())
+                        ? Component.translatable("gui.etherloom.lantern.stat.ores_filtered", upgrades.trackedOres().size()).getString()
+                        : Component.translatable("gui.etherloom.lantern.stat.ores_all").getString();
+                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + oreMode;
+            }
+            case "blaze" -> {
+                int r = isOmni ? upgrades.blazeRadius() : (int) Math.round(domain.domainRadius());
+                String drop = Component.translatable(
+                        (isOmni && upgrades.blazeDropString())
+                                ? "gui.etherloom.lantern.stat.drop_on"
+                                : "gui.etherloom.lantern.stat.drop_off"
+                ).getString();
+                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + drop;
+            }
+            case "soul" -> {
+                int r = isOmni ? upgrades.soulRadius() : (int) Math.round(domain.domainRadius());
+                int str = isOmni ? upgrades.soulStrength() : 2;
+                String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 5)]).getString();
+                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + tier;
+            }
+            default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();
+        };
+    }
+
+    private List<InvFuelEntry> collectInventoryFuels(ItemStack lantern, Optional<LanternFuelType> fuelOpt) {
+        List<InvFuelEntry> list = new ArrayList<>();
+        if (fuelOpt.isEmpty() || !(lantern.getItem() instanceof DomainLanternItem lanternItem)) {
+            return list;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return list;
+        }
+        Inventory inv = mc.player.getInventory();
+        LanternFuelType fuelType = fuelOpt.get();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && LanternGuiController.isStrictlyCompatibleFuel(stack, lanternItem, fuelType)) {
+                list.add(new InvFuelEntry(i, stack));
+            }
+        }
+        return list;
+    }
+
+    private int countClientInventory(Item item) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return 0;
         }
-        if (mc.player.getAbilities().instabuild) {
-            return 99;
-        }
-        int total = 0;
         Inventory inv = mc.player.getInventory();
+        int total = 0;
         for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack st = inv.getItem(i);
-            if (st.is(item)) {
-                total += st.getCount();
+            ItemStack stack = inv.getItem(i);
+            if (stack.is(item) && !stack.isEmpty()) {
+                total += stack.getCount();
             }
         }
         return total;
     }
 
-    private void drawRoundedPill(
-            GuiGraphics graphics, int x, int y, int w, int h, int radius,
-            Component label, int fill, int border, int textColor
-    ) {
-        drawRoundedCard(graphics, x, y, w, h, radius, fill, border);
-        int tw = this.font.width(label);
-        graphics.drawString(this.font, label, x + (w - tw) / 2, y + (h - this.font.lineHeight) / 2 + 1, textColor, false);
+    private void queueTooltip(List<Component> lines) {
+        deferredTooltips.add(new TooltipRequest(lines));
     }
 
-    /**
-     * Draws a crisp rounded card with a 1px smooth rounded border and inner fill.
-     */
-    private static void drawRoundedCard(GuiGraphics graphics, int x, int y, int w, int h, int radius, int fill, int border) {
-        fillRoundedRect(graphics, x, y, w, h, radius, border);
-        if (w > 2 && h > 2) {
-            fillRoundedRect(graphics, x + 1, y + 1, w - 2, h - 2, Math.max(1, radius - 1), fill);
+    private static boolean isHover(int mouseX, int mouseY, int x, int y, int w, int h) {
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+    }
+
+    // ==================== ANTI-ALIASED ROUNDED GEOMETRY PRIMITIVES ====================
+
+    private static void drawFloatingCard(GuiGraphics g, int x, int y, int w, int h, int radius) {
+        // Subtle floating drop shadow underneath each white card (exact reference feel)
+        fillRoundedRect(g, x, y + 1, w, h, radius, COL_CARD_SHADOW);
+        drawRoundedCard(g, x, y, w, h, radius, COL_WHITE, COL_CARD_BORDER);
+    }
+
+    private static void drawRoundedCard(GuiGraphics g, int x, int y, int w, int h, int radius, int fillColor, int borderColor) {
+        if (w <= 2 || h <= 2) {
+            return;
         }
+        int r = Math.min(radius, Math.min(w / 2, h / 2));
+        fillRoundedRect(g, x, y, w, h, r, borderColor);
+        fillRoundedRect(g, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), fillColor);
+    }
+
+    private static void drawRoundedOutline(GuiGraphics g, int x, int y, int w, int h, int radius, int borderColor) {
+        if (w <= 2 || h <= 2) {
+            return;
+        }
+        int r = Math.min(radius, Math.min(w / 2, h / 2));
+        g.fill(x + r, y, x + w - r, y + 1, borderColor);
+        g.fill(x + r, y + h - 1, x + w - r, y + h, borderColor);
+        g.fill(x, y + r, x + 1, y + h - r, borderColor);
+        g.fill(x + w - 1, y + r, x + w, y + h - r, borderColor);
     }
 
     /**
-     * Pixel-accurate rounded rectangle renderer using symmetric circular row insets.
+     * Sub-pixel anti-aliased rounded rectangle using fractional-alpha corner edge pixels
+     * for silky-smooth macOS / iOS style curves without custom shaders.
      */
-    private static void fillRoundedRect(GuiGraphics graphics, int x, int y, int w, int h, int radius, int color) {
+    private static void fillRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int argb) {
         if (w <= 0 || h <= 0) {
             return;
         }
         int r = Math.min(radius, Math.min(w / 2, h / 2));
         if (r <= 0) {
-            graphics.fill(x, y, x + w, y + h, color);
+            g.fill(x, y, x + w, y + h, argb);
             return;
         }
-        // Center solid band
-        graphics.fill(x, y + r, x + w, y + h - r, color);
-        // Symmetric top & bottom rounded corner rows
-        for (int row = 0; row < r; row++) {
-            double dy = (r - row) - 0.5;
-            int inset = r - (int) Math.floor(Math.sqrt(Math.max(0.0, r * r - dy * dy)) + 0.5);
-            int spanStart = x + inset;
-            int spanEnd = x + w - inset;
-            if (spanEnd > spanStart) {
-                graphics.fill(spanStart, y + row, spanEnd, y + row + 1, color);
-                graphics.fill(spanStart, y + h - 1 - row, spanEnd, y + h - row, color);
+        int baseAlpha = (argb >>> 24) & 0xFF;
+        int rgb = argb & 0x00FFFFFF;
+
+        // Solid middle band
+        if (h > r * 2) {
+            g.fill(x, y + r, x + w, y + h - r, argb);
+        }
+
+        // Top & bottom rounded corner rows with 1px smooth anti-aliasing
+        for (int dy = 0; dy < r; dy++) {
+            double distY = r - dy - 0.5;
+            double exactInset = r - Math.sqrt(Math.max(0.0, r * r - distY * distY));
+            int solidInset = (int) Math.ceil(exactInset);
+            double edgeCoverage = solidInset - exactInset;
+
+            int topRowY = y + dy;
+            int botRowY = y + h - 1 - dy;
+            int leftSolid = x + solidInset;
+            int rightSolid = x + w - solidInset;
+
+            if (rightSolid > leftSolid) {
+                g.fill(leftSolid, topRowY, rightSolid, topRowY + 1, argb);
+                if (botRowY != topRowY) {
+                    g.fill(leftSolid, botRowY, rightSolid, botRowY + 1, argb);
+                }
+            }
+
+            if (edgeCoverage > 0.05 && solidInset > 0) {
+                int edgeAlpha = Mth.clamp((int) Math.round(baseAlpha * edgeCoverage), 0, 255);
+                int edgeCol = (edgeAlpha << 24) | rgb;
+                g.fill(leftSolid - 1, topRowY, leftSolid, topRowY + 1, edgeCol);
+                g.fill(rightSolid, topRowY, rightSolid + 1, topRowY + 1, edgeCol);
+                if (botRowY != topRowY) {
+                    g.fill(leftSolid - 1, botRowY, leftSolid, botRowY + 1, edgeCol);
+                    g.fill(rightSolid, botRowY, rightSolid + 1, botRowY + 1, edgeCol);
+                }
             }
         }
     }
 
-    private static boolean isInside(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    private static int blendColor(int c1, int c2, float t) {
-        t = Mth.clamp(t, 0.0f, 1.0f);
-        int a = (int) Mth.lerp(t, (c1 >>> 24) & 0xFF, (c2 >>> 24) & 0xFF);
-        int r = (int) Mth.lerp(t, (c1 >>> 16) & 0xFF, (c2 >>> 16) & 0xFF);
-        int g = (int) Mth.lerp(t, (c1 >>> 8) & 0xFF, (c2 >>> 8) & 0xFF);
-        int b = (int) Mth.lerp(t, c1 & 0xFF, c2 & 0xFF);
-        return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
-    private static int darkenColor(int argb, float factor) {
-        int a = (argb >>> 24) & 0xFF;
-        int r = (int) (((argb >> 16) & 0xFF) * factor);
-        int g = (int) (((argb >> 8) & 0xFF) * factor);
-        int b = (int) ((argb & 0xFF) * factor);
-        return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
-    private record InteractiveRegion(int x, int y, int w, int h, Runnable onClick) {
-        boolean contains(double mx, double my) {
-            return mx >= x && mx < x + w && my >= y && my < y + h;
+    private static void fillTopRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int argb) {
+        int r = Math.min(radius, Math.min(w / 2, h));
+        if (h > r) {
+            g.fill(x, y + r, x + w, y + h, argb);
+        }
+        int baseAlpha = (argb >>> 24) & 0xFF;
+        int rgb = argb & 0x00FFFFFF;
+        for (int dy = 0; dy < r; dy++) {
+            double distY = r - dy - 0.5;
+            double exactInset = r - Math.sqrt(Math.max(0.0, r * r - distY * distY));
+            int solidInset = (int) Math.ceil(exactInset);
+            double edgeCoverage = solidInset - exactInset;
+            int rowY = y + dy;
+            int leftSolid = x + solidInset;
+            int rightSolid = x + w - solidInset;
+            if (rightSolid > leftSolid) {
+                g.fill(leftSolid, rowY, rightSolid, rowY + 1, argb);
+            }
+            if (edgeCoverage > 0.05 && solidInset > 0) {
+                int edgeCol = (Mth.clamp((int) Math.round(baseAlpha * edgeCoverage), 0, 255) << 24) | rgb;
+                g.fill(leftSolid - 1, rowY, leftSolid, rowY + 1, edgeCol);
+                g.fill(rightSolid, rowY, rightSolid + 1, rowY + 1, edgeCol);
+            }
         }
     }
 
-    private record TooltipRequest(ItemStack itemStack, List<Component> lines) {
+    private static void fillBottomLeftRoundedRect(GuiGraphics g, int x, int y, int w, int h, int radius, int argb) {
+        int r = Math.min(radius, Math.min(w, h));
+        if (h > r) {
+            g.fill(x, y, x + w, y + h - r, argb);
+        }
+        int baseAlpha = (argb >>> 24) & 0xFF;
+        int rgb = argb & 0x00FFFFFF;
+        for (int dy = 0; dy < r; dy++) {
+            double distY = r - dy - 0.5;
+            double exactInset = r - Math.sqrt(Math.max(0.0, r * r - distY * distY));
+            int solidInset = (int) Math.ceil(exactInset);
+            double edgeCoverage = solidInset - exactInset;
+            int rowY = y + h - 1 - dy;
+            int leftSolid = x + solidInset;
+            g.fill(leftSolid, rowY, x + w, rowY + 1, argb);
+            if (edgeCoverage > 0.05 && solidInset > 0) {
+                int edgeCol = (Mth.clamp((int) Math.round(baseAlpha * edgeCoverage), 0, 255) << 24) | rgb;
+                g.fill(leftSolid - 1, rowY, leftSolid, rowY + 1, edgeCol);
+            }
+        }
+    }
+
+    private static void fillCircle(GuiGraphics g, int cx, int cy, int radius, int argb) {
+        fillRoundedRect(g, cx - radius, cy - radius, radius * 2, radius * 2, radius, argb);
+    }
+
+    private static void drawCircleOutline(GuiGraphics g, int cx, int cy, int r, int argb) {
+        g.fill(cx - r + 1, cy - r, cx + r, cy - r + 1, argb);
+        g.fill(cx - r + 1, cy + r, cx + r, cy + r + 1, argb);
+        g.fill(cx - r, cy - r + 1, cx - r + 1, cy + r, argb);
+        g.fill(cx + r, cy - r + 1, cx + r + 1, cy + r, argb);
+    }
+
+    private static int blendColor(int c1, int c2, float t) {
+        float clamped = Mth.clamp(t, 0.0f, 1.0f);
+        int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
+        int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
+        int a = Math.round(Mth.lerp(clamped, a1, a2));
+        int r = Math.round(Mth.lerp(clamped, r1, r2));
+        int g = Math.round(Mth.lerp(clamped, g1, g2));
+        int b = Math.round(Mth.lerp(clamped, b1, b2));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private record NavEntry(int tabId, Component label, String badge) {
+    }
+
+    private record InvFuelEntry(int invSlot, ItemStack stack) {
+    }
+
+    private record InteractiveRegion(int x, int y, int w, int h, Runnable action) {
+    }
+
+    private record SliderTrack(int id, int x, int y, int w, int h, int min, int max, java.util.function.IntConsumer onValueChange) {
+    }
+
+    private record TooltipRequest(List<Component> lines) {
     }
 }
