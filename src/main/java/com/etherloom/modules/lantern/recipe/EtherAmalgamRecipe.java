@@ -1,9 +1,11 @@
 package com.etherloom.modules.lantern.recipe;
 
+import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.OmniDomainFuel;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
+import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,10 +24,13 @@ import java.util.Set;
 /**
  * Dynamic crafting recipe for {@code EtherAmalgamItem}.
  * <p>
- * Accepts ANY count (1..9) and ANY combination of base lantern fuel ingredients
- * (Soul Sand/Soil, Amethyst Shard, Blaze Powder, Spider Eye), preserving ONLY the
- * effects of the materials placed in the grid and summing their burn durations.
- * Explicitly yields to vanilla's 2x2 Amethyst Block recipe to avoid conflicts.
+ * Supports:
+ * <ul>
+ *   <li>Synthesizing a fresh amalgam from any count (1..9) and combination of base fuels</li>
+ *   <li>Upgrading an already-crafted {@code EtherAmalgamItem} by combining it with additional
+ *       base fuel(s) (or another amalgam) to add new effects and stack burn duration</li>
+ * </ul>
+ * Yields to vanilla's 2x2 Amethyst Block recipe to prevent conflicts.
  */
 public class EtherAmalgamRecipe extends CustomRecipe {
 
@@ -60,7 +65,9 @@ public class EtherAmalgamRecipe extends CustomRecipe {
     private static AmalgamMatch analyze(CraftingInput input) {
         Set<String> effects = new LinkedHashSet<>();
         long totalTicks = 0L;
-        int itemCount = 0;
+        int totalItems = 0;
+        int amalgamCount = 0;
+        int baseFuelCount = 0;
         boolean allAmethyst = true;
 
         for (int i = 0; i < input.size(); i++) {
@@ -69,27 +76,46 @@ public class EtherAmalgamRecipe extends CustomRecipe {
                 continue;
             }
 
+            if (stack.is(LanternItems.ETHER_AMALGAM.get())) {
+                EtherAmalgamComponent existing = EtherAmalgamItem.getAmalgamData(stack);
+                if (!existing.isValid()) {
+                    return null;
+                }
+                effects.addAll(existing.effects());
+                totalTicks += existing.burnTicks();
+                amalgamCount++;
+                totalItems++;
+                allAmethyst = false;
+                continue;
+            }
+
             Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findByIngredient(stack);
             if (fuelOpt.isEmpty() || fuelOpt.get().isOmniOnly()) {
-                return null; // Only base fuel ingredients are allowed
+                return null;
             }
 
             LanternFuelType fuel = fuelOpt.get();
             effects.add(fuel.id());
             totalTicks += fuel.ticksPerIngredient();
-            itemCount++;
+            baseFuelCount++;
+            totalItems++;
 
             if (!stack.is(Items.AMETHYST_SHARD)) {
                 allAmethyst = false;
             }
         }
 
-        if (itemCount == 0 || effects.isEmpty()) {
+        if (totalItems == 0 || effects.isEmpty()) {
+            return null;
+        }
+
+        // Prevent no-op recrafting a single amalgam by itself
+        if (amalgamCount == 1 && baseFuelCount == 0) {
             return null;
         }
 
         // Preserve vanilla 2x2 Amethyst Block crafting recipe
-        if (allAmethyst && itemCount == 4 && input.width() == 2 && input.height() == 2) {
+        if (allAmethyst && totalItems == 4 && input.width() == 2 && input.height() == 2) {
             return null;
         }
 

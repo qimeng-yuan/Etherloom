@@ -17,7 +17,7 @@ import java.util.Optional;
 
 /**
  * Dynamic composite fuel synthesized from any count and combination of base fuels
- * (Soul Sand/Soil, Amethyst Shard, Blaze Powder, Spider Eye) for powering the Omni-Domain Lantern.
+ * (and upgradeable with additional base fuels in a crafting table).
  */
 public class EtherAmalgamItem extends Item {
 
@@ -44,6 +44,9 @@ public class EtherAmalgamItem extends Item {
         return getAmalgamData(stack).isValid() || super.isFoil(stack);
     }
 
+    /**
+     * Minimal hover tooltip: only shows compact bound domain tags and burn duration.
+     */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         EtherAmalgamComponent data = getAmalgamData(stack);
@@ -69,17 +72,8 @@ public class EtherAmalgamItem extends Item {
                     .withStyle(ChatFormatting.GRAY));
             tooltip.add(Component.translatable("tooltip.etherloom.ether_amalgam.duration", DomainLanternItem.formatTicks(data.burnTicks()))
                     .withStyle(ChatFormatting.GRAY));
-
-            for (String effectId : data.effects()) {
-                LanternFuelRegistry.findById(effectId)
-                        .ifPresent(fuel -> tooltip.add(
-                                Component.literal("• ").withStyle(Style.EMPTY.withColor(fuel.colorRgb()))
-                                        .append(fuel.effectSummary().copy().withStyle(ChatFormatting.AQUA))
-                        ));
-            }
         }
 
-        tooltip.add(Component.translatable("tooltip.etherloom.ether_amalgam.desc").withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltip, flag);
     }
 }

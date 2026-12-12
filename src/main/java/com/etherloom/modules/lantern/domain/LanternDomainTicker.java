@@ -10,6 +10,7 @@ import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
@@ -21,12 +22,18 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Server-side tick processor and NeoForge event handler for active Domain Lanterns
- * equipped in Curios, Accessories, Offhand, or Mainhand.
+ * Server-side tick processor and NeoForge event handler supporting MULTIPLE
+ * simultaneously equipped active Domain Lanterns with strict per-effect deduplication
+ * (identical domain effects never stack).
  */
 public final class LanternDomainTicker {
 
@@ -47,35 +54,93 @@ public final class LanternDomainTicker {
         });
     }
 
+    /**
+     * Returns all distinct equipped Domain Lantern stacks on a player in priority order
+     * (Curios -> Accessories -> Offhand -> Mainhand), deduplicated by object identity.
+     */
+    public static List<ItemStack> findAllEquippedLanterns(ServerPlayer player) {
+        return findAllEquippedLanternsInternal(player);
+    }
+
+    public static List<ItemStack> findAllEquippedLanternsInternal(net.minecraft.world.entity.LivingEntity entity) {
+        List<ItemStack> raw = AccessoryCompat.findAllEquipped(
+                entity,
+                stack -> stack.getItem() instanceof DomainLanternItem
+        );
+        if (raw.size() <= 1) {
+            return raw;
+        }
+        Set<ItemStack> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<ItemStack> unique = new ArrayList<>(raw.size());
+        for (ItemStack stack : raw) {
+            if (seen.add(stack)) {
+                unique.add(stack);
+            }
+        }
+        return unique;
+    }
+
     private static void onPlayerTick(ServerPlayer player, long serverTick) {
         if (serverTick % TICK_INTERVAL != 0) {
             return;
         }
 
-        Optional<ItemStack> activeLanternOpt = AccessoryCompat.findFirstEquipped(
-                player,
-                DomainLanternItem::isActiveLantern
-        );
-        if (activeLanternOpt.isEmpty()) {
-            return;
-        }
-
-        ItemStack lanternStack = activeLanternOpt.get();
-        LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
-        Optional<LanternFuelType> fuelTypeOpt = LanternFuelRegistry.findById(fuelData.fuelId());
-        if (fuelTypeOpt.isEmpty()) {
-            DomainLanternItem.setFuelData(lanternStack, fuelData.emptyKeepingUpgrades());
+        List<ItemStack> equipped = findAllEquippedLanterns(player);
+        if (equipped.isEmpty()) {
             return;
         }
 
         ServerLevel level = player.serverLevel();
-        LanternFuelType fuelType = fuelTypeOpt.get();
+        Set<String> executedEffects = new HashSet<>();
+        boolean spawnedOmniShimmer = false;
 
-        fuelType.tickDomain(level, player, lanternStack, serverTick);
+        for (ItemStack lanternStack : equipped) {
+            if (!DomainLanternItem.isActiveLantern(lanternStack)) {
+                continue;
+            }
 
-        if (!player.getAbilities().instabuild) {
+            LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
+            Optional<LanternFuelType> fuelTypeOpt = LanternFuelRegistry.findById(fuelData.fuelId());
+            if (fuelTypeOpt.isEmpty()) {
+                DomainLanternItem.setFuelData(lanternStack, fuelData.emptyKeepingUpgrades());
+                continue;
+            }
+
+            LanternFuelType fuelType = fuelTypeOpt.get();
+            boolean contributedAnyEffect = false;
+
+            if (fuelType.isOmniOnly()) {
+                for (String effectId : fuelData.activeEffects()) {
+                    if ("omni".equals(effectId) || !executedEffects.add(effectId)) {
+                        continue; // Deduplicate identical effects across multiple lanterns
+                    }
+                    Optional<LanternFuelType> delegateOpt = LanternFuelRegistry.findById(effectId);
+                    if (delegateOpt.isPresent()) {
+                        delegateOpt.get().tickDomain(level, player, lanternStack, serverTick);
+                        contributedAnyEffect = true;
+                    }
+                }
+                if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0) {
+                    level.sendParticles(
+                            ParticleTypes.END_ROD,
+                            player.getX(), player.getY() + 1.1, player.getZ(),
+                            1, 0.45, 0.3, 0.45, 0.01
+                    );
+                    spawnedOmniShimmer = true;
+                }
+            } else {
+                if (executedEffects.add(fuelType.id())) {
+                    fuelType.tickDomain(level, player, lanternStack, serverTick);
+                    contributedAnyEffect = true;
+                }
+            }
+
+            // Only consume fuel from lanterns that actually contributed a non-duplicate effect
+            if (!contributedAnyEffect || player.getAbilities().instabuild) {
+                continue;
+            }
+
             LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL);
-
             if (fuelData.autoRefuel() && nextData.fuelTicks() <= AUTO_REFUEL_THRESHOLD_TICKS) {
                 LanternFuelComponent refueled = tryAutoRefuel(level, player, fuelData, nextData, fuelType);
                 if (refueled != null) {
@@ -145,7 +210,6 @@ public final class LanternDomainTicker {
         ItemStack fallbackStack = ItemStack.EMPTY;
         EtherAmalgamComponent fallbackAmalgam = null;
 
-        // First look for an amalgam with the exact same effect set; remember any valid amalgam as fallback
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack invStack = player.getInventory().getItem(i);
             if (!fuelType.matchesIngredient(invStack)) {
@@ -177,7 +241,6 @@ public final class LanternDomainTicker {
             }
         }
 
-        // Fallback to any valid Ether Amalgam when current fuel is depleted/nearly depleted
         if (!fallbackStack.isEmpty() && fallbackAmalgam != null) {
             fallbackStack.shrink(1);
             int updatedTicks = Math.min(fuelType.maxFuelTicks(), fallbackAmalgam.burnTicks());

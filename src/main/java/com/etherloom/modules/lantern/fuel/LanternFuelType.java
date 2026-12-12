@@ -25,6 +25,11 @@ public interface LanternFuelType {
 
     boolean matchesIngredient(ItemStack stack);
 
+    /**
+     * Returns a single representative fuel item for refunding/extracting unused fuel in the GUI.
+     */
+    ItemStack createRefundItem();
+
     default boolean isOmniOnly() {
         return false;
     }

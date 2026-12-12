@@ -54,6 +54,11 @@ public final class NightVisionDomainFuel implements LanternFuelType {
     }
 
     @Override
+    public ItemStack createRefundItem() {
+        return new ItemStack(Items.SPIDER_EYE);
+    }
+
+    @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         // Refresh Night Vision at 240 ticks (12s) every 10 ticks so it stays above the 200-tick flicker threshold
         if (serverTick % 10 == 0) {

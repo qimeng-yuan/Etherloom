@@ -81,6 +81,11 @@ public final class SoulDomainFuel implements LanternFuelType {
     }
 
     @Override
+    public ItemStack createRefundItem() {
+        return new ItemStack(Items.SOUL_SAND);
+    }
+
+    @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
             player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);

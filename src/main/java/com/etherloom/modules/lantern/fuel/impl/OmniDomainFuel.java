@@ -61,6 +61,11 @@ public final class OmniDomainFuel implements LanternFuelType {
     }
 
     @Override
+    public ItemStack createRefundItem() {
+        return ItemStack.EMPTY;
+    }
+
+    @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (serverTick % 10 == 0) {
             level.sendParticles(

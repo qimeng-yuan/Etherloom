@@ -8,6 +8,8 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.lantern.menu.LanternMenus;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.recipe.LanternRecipes;
 import net.neoforged.bus.api.IEventBus;
 
@@ -30,6 +32,8 @@ public final class LanternModule implements ModModule {
         LanternComponents.register(modEventBus);
         LanternItems.register(modEventBus);
         LanternRecipes.register(modEventBus);
+        LanternMenus.register(modEventBus);
+        LanternNetwork.register(modEventBus);
     }
 
     @Override

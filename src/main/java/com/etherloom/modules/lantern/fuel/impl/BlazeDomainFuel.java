@@ -57,6 +57,11 @@ public final class BlazeDomainFuel implements LanternFuelType {
     }
 
     @Override
+    public ItemStack createRefundItem() {
+        return new ItemStack(Items.BLAZE_POWDER);
+    }
+
+    @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (serverTick % 10 == 0) {
             level.sendParticles(
