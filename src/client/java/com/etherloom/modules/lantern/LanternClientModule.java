@@ -7,10 +7,11 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.client.item.ModelPredicateProviderRegistry;
+import net.minecraft.item.Item;
 
 /**
  * Client-side registrations for the Lantern &amp; Light Domain module.
- * Registers model predicates so the lantern visually reflects its loaded fuel type.
+ * Registers model predicates so both standard and Omni lanterns visually reflect their fuel state.
  */
 public final class LanternClientModule implements ClientModModule {
 
@@ -21,9 +22,14 @@ public final class LanternClientModule implements ClientModModule {
 
     @Override
     public void onInitializeClient() {
-        // Exposes fuel visual state in [0.0, 1.0]: 0.0 = empty, 0.1 = soul, 0.2 = amethyst, 0.3 = blaze
+        registerLanternPredicates(LanternItems.DOMAIN_LANTERN);
+        registerLanternPredicates(LanternItems.OMNI_DOMAIN_LANTERN);
+    }
+
+    private static void registerLanternPredicates(Item lanternItem) {
+        // Exposes fuel visual state in [0.0, 1.0]: 0.0 = empty, 0.1 = soul, 0.2 = amethyst, 0.3 = blaze, 0.4 = omni
         ModelPredicateProviderRegistry.register(
-                LanternItems.DOMAIN_LANTERN,
+                lanternItem,
                 ModConstants.id("fuel_type"),
                 (stack, world, entity, seed) -> {
                     LanternFuelComponent data = DomainLanternItem.getFuelData(stack);
@@ -38,7 +44,7 @@ public final class LanternClientModule implements ClientModModule {
 
         // Exposes active/lit state: 1.0 when active, 0.0 otherwise
         ModelPredicateProviderRegistry.register(
-                LanternItems.DOMAIN_LANTERN,
+                lanternItem,
                 ModConstants.id("lit"),
                 (stack, world, entity, seed) -> DomainLanternItem.isActiveLantern(stack) ? 1.0f : 0.0f
         );

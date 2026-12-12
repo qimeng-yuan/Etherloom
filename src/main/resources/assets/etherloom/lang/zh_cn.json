@@ -4,26 +4,48 @@
 
   "item.etherloom.prism_core": "棱镜核心",
   "item.etherloom.domain_lantern": "光域提灯",
+  "item.etherloom.domain_lantern.named": "光域提灯·%s",
+  "item.etherloom.omni_domain_lantern": "万象光域提灯",
+  "item.etherloom.omni_domain_lantern.named": "光域提灯·%s",
+  "item.etherloom.auto_refuel_core": "自动续燃核心",
+  "item.etherloom.ether_amalgam": "万象灵烬",
 
+  "lantern_fuel.etherloom.soul.short": "魂火",
   "lantern_fuel.etherloom.soul.name": "魂火（灵魂沙/灵魂土）",
-  "lantern_fuel.etherloom.soul.effect": "魂火庇护域：减速周围亡灵生物并散发魂火微光",
-  "lantern_fuel.etherloom.amethyst.name": "紫晶（紫水晶碎片）",
-  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：周期探测附近隐藏矿脉并释放共鸣粒子",
-  "lantern_fuel.etherloom.blaze.name": "炽焰（烈焰粉）",
-  "lantern_fuel.etherloom.blaze.effect": "炽焰暖域：抵御寒冷与缓慢，驱散身旁蜘蛛网与细雪",
+  "lantern_fuel.etherloom.soul.effect": "魂火庇护域：防减速（免疫缓慢/抵消灵魂沙减速）并减速周围亡灵",
 
-  "tooltip.etherloom.lantern.no_fuel": "未装填燃料（右键拖拽燃料至提灯或潜行右键装填）",
+  "lantern_fuel.etherloom.amethyst.short": "紫晶",
+  "lantern_fuel.etherloom.amethyst.name": "紫晶（紫水晶碎片）",
+  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：周期探测附近矿脉并释放与矿石同色的共鸣粒子",
+
+  "lantern_fuel.etherloom.blaze.short": "炽焰",
+  "lantern_fuel.etherloom.blaze.name": "炽焰（烈焰粉）",
+  "lantern_fuel.etherloom.blaze.effect": "炽焰暖域：抵御寒冷与缓慢，极速驱散周围蜘蛛网与细雪",
+
+  "lantern_fuel.etherloom.omni.short": "万象",
+  "lantern_fuel.etherloom.omni.name": "万象灵烬（复合燃料）",
+  "lantern_fuel.etherloom.omni.effect": "万象融合域：同时保留魂火防减速/庇护、紫晶矿脉同色探矿与炽焰极速暖域",
+
+  "tooltip.etherloom.lantern.no_fuel": "未装填燃料（可在合成台与燃料合成，或背包内右键拖拽/潜行右键装填）",
+  "tooltip.etherloom.omni_lantern.no_fuel": "未装填燃料（需使用「万象灵烬」装填，可保留全部光域效果）",
   "tooltip.etherloom.lantern.state": "状态：%s",
   "tooltip.etherloom.lantern.state_on": "已点亮",
   "tooltip.etherloom.lantern.state_off": "已熄灭",
   "tooltip.etherloom.lantern.fuel_type": "当前燃料：%s",
   "tooltip.etherloom.lantern.remaining": "剩余时间：%s",
-  "tooltip.etherloom.lantern.hint_use": "右键开关 | 潜行+右键快速加料 | 背包内右键拖拽燃料加料",
+  "tooltip.etherloom.lantern.auto_refuel_on": "✦ 自动续燃：已安装（将自动消耗背包中对应燃料）",
+  "tooltip.etherloom.lantern.hint_use": "右键开关 | 潜行+右键 / 背包右键拖拽 / 合成台均可加料",
   "tooltip.etherloom.lantern.hint_slot": "支持佩戴：副手 / 主手 / Curios 腰带槽 / Trinkets 腰带槽",
 
+  "tooltip.etherloom.auto_refuel_core.desc": "与任意光域提灯在合成台合成后，赋予自动续燃能力",
+  "tooltip.etherloom.auto_refuel_core.usage": "燃料即将耗尽时，自动消耗背包内匹配的燃料进行补充",
+  "tooltip.etherloom.ether_amalgam.desc": "由灵魂沙/灵魂土、紫水晶碎片与烈焰粉融合而成，用于驱动万象光域提灯",
+
   "message.etherloom.lantern.empty": "提灯燃料为空，请先装填灵魂沙、紫水晶碎片或烈焰粉。",
+  "message.etherloom.omni_lantern.empty": "万象光域提灯燃料为空，请先装填「万象灵烬」。",
   "message.etherloom.lantern.enabled": "光域提灯已点亮。",
   "message.etherloom.lantern.disabled": "光域提灯已熄灭。",
   "message.etherloom.lantern.refueled": "已装填燃料：%s",
+  "message.etherloom.lantern.auto_refueled": "自动续燃已补充燃料：%s",
   "message.etherloom.lantern.depleted": "光域提灯的燃料已耗尽。"
 }

@@ -14,12 +14,12 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 
 /**
- * Blaze Powder fuel: projects a Warmth Domain that negates freezing and slowness
- * while burning away nearby cobwebs and powder snow.
+ * Blaze Powder fuel: projects a rapid Warmth Domain that negates freezing and
+ * slowness while swiftly burning away nearby cobwebs and powder snow.
  */
 public final class BlazeDomainFuel implements LanternFuelType {
 
-    private static final int CLEAR_OBSTACLE_RADIUS = 3;
+    private static final int CLEAR_OBSTACLE_RADIUS = 4;
 
     @Override
     public String id() {
@@ -59,33 +59,29 @@ public final class BlazeDomainFuel implements LanternFuelType {
     @Override
     public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
         // Warm ember trail
-        world.spawnParticles(
-                ParticleTypes.SMALL_FLAME,
-                player.getX(), player.getY() + 0.9, player.getZ(),
-                2, 0.4, 0.25, 0.4, 0.01
-        );
+        if (serverTick % 10 == 0) {
+            world.spawnParticles(
+                    ParticleTypes.SMALL_FLAME,
+                    player.getX(), player.getY() + 0.9, player.getZ(),
+                    2, 0.4, 0.25, 0.4, 0.01
+            );
+        }
 
-        // Negate powder-snow freezing immediately
+        // Negate powder-snow freezing and slowness every 5 ticks
         if (player.getFrozenTicks() > 0) {
             player.setFrozenTicks(0);
         }
-
-        if (serverTick % 20 != 0) {
-            return;
-        }
-
-        // Dispel slowness on the bearer
         if (player.hasStatusEffect(StatusEffects.SLOWNESS)) {
             player.removeStatusEffect(StatusEffects.SLOWNESS);
         }
 
-        // Clear cobwebs and powder snow around the player
+        // Rapidly clear cobwebs and powder snow on every 5-tick pulse (4x/sec)
         BlockPos origin = player.getBlockPos();
         BlockPos.Mutable mutable = new BlockPos.Mutable();
         boolean clearedAny = false;
 
         for (int dx = -CLEAR_OBSTACLE_RADIUS; dx <= CLEAR_OBSTACLE_RADIUS; dx++) {
-            for (int dy = -1; dy <= 2; dy++) {
+            for (int dy = -1; dy <= 3; dy++) {
                 for (int dz = -CLEAR_OBSTACLE_RADIUS; dz <= CLEAR_OBSTACLE_RADIUS; dz++) {
                     mutable.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
                     BlockState state = world.getBlockState(mutable);
@@ -94,7 +90,7 @@ public final class BlazeDomainFuel implements LanternFuelType {
                         world.spawnParticles(
                                 ParticleTypes.FLAME,
                                 mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5,
-                                5, 0.25, 0.25, 0.25, 0.02
+                                4, 0.25, 0.25, 0.25, 0.02
                         );
                         clearedAny = true;
                     }
@@ -102,14 +98,14 @@ public final class BlazeDomainFuel implements LanternFuelType {
             }
         }
 
-        if (clearedAny) {
+        if (clearedAny && serverTick % 10 == 0) {
             world.playSound(
                     null,
                     player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BLOCK_FIRE_EXTINGUISH,
                     SoundCategory.PLAYERS,
-                    0.3f,
-                    1.3f
+                    0.25f,
+                    1.35f
             );
         }
     }

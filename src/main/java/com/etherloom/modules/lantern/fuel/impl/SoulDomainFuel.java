@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -15,8 +16,11 @@ import net.minecraft.util.math.Box;
 import java.util.List;
 
 /**
- * Soul Sand / Soul Soil fuel: projects a Soul Ward domain that chills and slows
- * nearby undead mobs while emitting ethereal soul-flame wisps.
+ * Soul Sand / Soul Soil fuel:
+ * <ul>
+ *   <li>Protects the bearer from Slowness and offsets Soul Sand drag</li>
+ *   <li>Projects a Soul Ward domain that slows nearby undead mobs</li>
+ * </ul>
  */
 public final class SoulDomainFuel implements LanternFuelType {
 
@@ -57,12 +61,24 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
-        // Gentle ambient soul particles around the player's belt height
-        world.spawnParticles(
-                ParticleTypes.SOUL_FIRE_FLAME,
-                player.getX(), player.getY() + 0.9, player.getZ(),
-                2, 0.45, 0.25, 0.45, 0.01
-        );
+        // Immediate anti-slowness protection on every 5-tick cycle
+        if (player.hasStatusEffect(StatusEffects.SLOWNESS)) {
+            player.removeStatusEffect(StatusEffects.SLOWNESS);
+        }
+
+        // Neutralize Soul Sand movement slowdown when walking across Soul Sand
+        if (world.getBlockState(player.getVelocityAffectingPos()).isOf(Blocks.SOUL_SAND)) {
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 15, 0, true, false, false));
+        }
+
+        // Gentle ambient soul particles every 10 ticks
+        if (serverTick % 10 == 0) {
+            world.spawnParticles(
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    player.getX(), player.getY() + 0.9, player.getZ(),
+                    2, 0.45, 0.25, 0.45, 0.01
+            );
+        }
 
         // Apply undead ward aura once per second
         if (serverTick % 20 != 0) {

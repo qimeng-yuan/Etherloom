@@ -28,9 +28,10 @@ import java.util.Optional;
  * <p>
  * Supports:
  * <ul>
- *   <li>Right-click to toggle the active light domain ON / OFF</li>
- *   <li>Sneak + Right-click to refuel from offhand or player inventory</li>
- *   <li>Bundle-style right-clicking in inventory with a fuel item on cursor to refuel</li>
+ *   <li>Dynamic naming when fueled (e.g. "光域提灯·魂火")</li>
+ *   <li>Suppressing first-person hand bobbing when fuel ticks update</li>
+ *   <li>Crafting table fueling, inventory right-click fueling, and Sneak + Right-click quick refueling</li>
+ *   <li>Auto-Refuel Core upgrade via crafting</li>
  *   <li>Equipping in Offhand, Mainhand, Curios {@code belt}, or Trinkets {@code legs/belt}</li>
  * </ul>
  */
@@ -53,17 +54,62 @@ public class DomainLanternItem extends Item {
     }
 
     /**
+     * Determines whether this lantern item accepts a given fuel type.
+     * Standard lanterns accept base fuels; {@link OmniDomainLanternItem} accepts omni fuel.
+     */
+    public boolean supportsFuel(LanternFuelType fuelType) {
+        return !fuelType.isOmniOnly();
+    }
+
+    /**
      * Helper to construct a fully fueled lantern stack (e.g. for Creative Mode tabs).
      */
-    public static ItemStack createPrefilledStack(LanternFuelType fuelType, boolean enabled) {
-        ItemStack stack = new ItemStack(LanternItems.DOMAIN_LANTERN);
+    public static ItemStack createPrefilledStack(Item lanternItem, LanternFuelType fuelType, boolean enabled, boolean autoRefuel) {
+        ItemStack stack = new ItemStack(lanternItem);
         setFuelData(stack, new LanternFuelComponent(
                 fuelType.id(),
                 fuelType.maxFuelTicks(),
                 fuelType.maxFuelTicks(),
-                enabled
+                enabled,
+                autoRefuel
         ));
         return stack;
+    }
+
+    public static ItemStack createPrefilledStack(LanternFuelType fuelType, boolean enabled) {
+        Item target = fuelType.isOmniOnly() ? LanternItems.OMNI_DOMAIN_LANTERN : LanternItems.DOMAIN_LANTERN;
+        return createPrefilledStack(target, fuelType, enabled, false);
+    }
+
+    /**
+     * Prevents vanilla's held-item re-equip bobbing animation whenever fuel ticks
+     * or enabled state update on the same lantern stack.
+     */
+    @Override
+    public boolean allowComponentsUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) {
+        if (oldStack.isOf(this) && newStack.isOf(this)) {
+            LanternFuelComponent oldData = getFuelData(oldStack);
+            LanternFuelComponent newData = getFuelData(newStack);
+            if (oldData.fuelId().equals(newData.fuelId())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Dynamically formats fueled lantern names as "光域提灯·xxx" (e.g. "光域提灯·魂火").
+     */
+    @Override
+    public Text getName(ItemStack stack) {
+        LanternFuelComponent data = getFuelData(stack);
+        if (data.hasFuel()) {
+            Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findById(data.fuelId());
+            if (fuelOpt.isPresent()) {
+                return Text.translatable(this.getTranslationKey() + ".named", fuelOpt.get().shortName());
+            }
+        }
+        return super.getName(stack);
     }
 
     @Override
@@ -80,7 +126,7 @@ public class DomainLanternItem extends Item {
         LanternFuelComponent data = getFuelData(stack);
         if (!data.hasFuel()) {
             if (!world.isClient()) {
-                user.sendMessage(Text.translatable("message.etherloom.lantern.empty").formatted(Formatting.GRAY), true);
+                user.sendMessage(Text.translatable(getEmptyMessageKey()).formatted(Formatting.GRAY), true);
                 world.playSound(null, user.getX(), user.getY(), user.getZ(),
                         SoundEvents.BLOCK_LANTERN_HIT, SoundCategory.PLAYERS, 0.5f, 0.7f);
             }
@@ -102,6 +148,10 @@ public class DomainLanternItem extends Item {
         }
 
         return TypedActionResult.success(stack, world.isClient());
+    }
+
+    protected String getEmptyMessageKey() {
+        return "message.etherloom.lantern.empty";
     }
 
     /**
@@ -152,7 +202,6 @@ public class DomainLanternItem extends Item {
     private boolean tryQuickRefuelFromInventory(World world, PlayerEntity player, ItemStack lanternStack, Hand hand) {
         LanternFuelComponent current = getFuelData(lanternStack);
 
-        // Prefer offhand fuel first when holding lantern in mainhand
         Hand otherHand = hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND;
         ItemStack otherHandStack = player.getStackInHand(otherHand);
         if (tryConsumeFuelStack(world, player, lanternStack, current, otherHandStack)) {
@@ -210,10 +259,13 @@ public class DomainLanternItem extends Item {
     }
 
     /**
-     * Allows topping up matching fuel if not full, or switching to a different fuel
-     * whenever the lantern is empty or turned off.
+     * Allows topping up matching supported fuel if not full, or switching to a different
+     * supported fuel whenever the lantern is empty or turned off.
      */
-    private static boolean canAcceptFuel(LanternFuelComponent current, LanternFuelType incoming) {
+    public boolean canAcceptFuel(LanternFuelComponent current, LanternFuelType incoming) {
+        if (!supportsFuel(incoming)) {
+            return false;
+        }
         if (!current.hasFuel()) {
             return true;
         }
@@ -252,7 +304,7 @@ public class DomainLanternItem extends Item {
         LanternFuelComponent data = getFuelData(stack);
 
         if (!data.hasFuel()) {
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.no_fuel").formatted(Formatting.DARK_GRAY));
+            tooltip.add(Text.translatable(getNoFuelTooltipKey()).formatted(Formatting.DARK_GRAY));
         } else {
             Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findById(data.fuelId());
             Text statusText = data.enabled()
@@ -270,10 +322,18 @@ public class DomainLanternItem extends Item {
             }
         }
 
+        if (data.autoRefuel()) {
+            tooltip.add(Text.translatable("tooltip.etherloom.lantern.auto_refuel_on").formatted(Formatting.GOLD));
+        }
+
         tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_use").formatted(Formatting.DARK_GRAY));
         tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_slot").formatted(Formatting.DARK_GRAY));
 
         super.appendTooltip(stack, context, tooltip, type);
+    }
+
+    protected String getNoFuelTooltipKey() {
+        return "tooltip.etherloom.lantern.no_fuel";
     }
 
     private static String formatTicks(int ticks) {

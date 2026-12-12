@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "etherloom:item/omni_domain_lantern"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "etherloom:fuel_type": 0.4
+      },
+      "model": "etherloom:item/omni_domain_lantern_lit"
+    }
+  ]
+}

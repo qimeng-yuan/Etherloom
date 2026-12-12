@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "etherloom:domain_lantern"
+    "etherloom:domain_lantern",
+    "etherloom:omni_domain_lantern"
   ]
 }

@@ -11,6 +11,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
@@ -18,11 +19,13 @@ import java.util.Optional;
 
 /**
  * Server-side tick processor for active Domain Lanterns equipped in Curios,
- * Trinkets, Offhand, or Mainhand.
+ * Trinkets, Offhand, or Mainhand. Handles domain execution, fuel consumption,
+ * and Auto-Refuel Core automatic inventory refueling.
  */
 public final class LanternDomainTicker {
 
-    private static final int TICK_INTERVAL = 10; // Twice per second
+    private static final int TICK_INTERVAL = 5; // 4 times per second for responsive clearing & protection
+    private static final int AUTO_REFUEL_THRESHOLD_TICKS = 100; // Auto-refuel when <= 5 seconds left
 
     private LanternDomainTicker() {
     }
@@ -48,7 +51,7 @@ public final class LanternDomainTicker {
         LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
         Optional<LanternFuelType> fuelTypeOpt = LanternFuelRegistry.findById(fuelData.fuelId());
         if (fuelTypeOpt.isEmpty()) {
-            DomainLanternItem.setFuelData(lanternStack, LanternFuelComponent.EMPTY);
+            DomainLanternItem.setFuelData(lanternStack, fuelData.emptyKeepingUpgrades());
             return;
         }
 
@@ -61,6 +64,15 @@ public final class LanternDomainTicker {
         // Drain fuel in survival/adventure modes
         if (!player.getAbilities().creativeMode) {
             LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL);
+
+            // Auto-Refuel Core: top up automatically from inventory before fuel runs out
+            if (fuelData.autoRefuel() && nextData.fuelTicks() <= AUTO_REFUEL_THRESHOLD_TICKS) {
+                LanternFuelComponent refueled = tryAutoRefuel(world, player, fuelData, nextData, fuelType);
+                if (refueled != null) {
+                    nextData = refueled;
+                }
+            }
+
             DomainLanternItem.setFuelData(lanternStack, nextData);
 
             if (!nextData.hasFuel()) {
@@ -77,5 +89,46 @@ public final class LanternDomainTicker {
                 );
             }
         }
+    }
+
+    private static LanternFuelComponent tryAutoRefuel(
+            ServerWorld world,
+            ServerPlayerEntity player,
+            LanternFuelComponent previousData,
+            LanternFuelComponent afterConsume,
+            LanternFuelType fuelType
+    ) {
+        for (int i = 0; i < player.getInventory().size(); i++) {
+            ItemStack invStack = player.getInventory().getStack(i);
+            if (!fuelType.matchesIngredient(invStack)) {
+                continue;
+            }
+
+            invStack.decrement(1);
+            int baseTicks = afterConsume.hasFuel() ? afterConsume.fuelTicks() : 0;
+            int updatedTicks = Math.min(fuelType.maxFuelTicks(), baseTicks + fuelType.ticksPerIngredient());
+
+            world.playSound(
+                    null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ITEM_BUNDLE_INSERT,
+                    SoundCategory.PLAYERS,
+                    0.45f,
+                    1.2f
+            );
+            player.sendMessage(
+                    Text.translatable("message.etherloom.lantern.auto_refueled", fuelType.shortName())
+                            .setStyle(Style.EMPTY.withColor(fuelType.colorRgb())),
+                    true
+            );
+
+            return new LanternFuelComponent(
+                    fuelType.id(),
+                    updatedTicks,
+                    fuelType.maxFuelTicks(),
+                    previousData.enabled(),
+                    true
+            );
+        }
+        return null;
     }
 }

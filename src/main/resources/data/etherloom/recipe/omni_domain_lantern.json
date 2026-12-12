@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GEG",
+    "PLP",
+    "GEG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "E": {
+      "item": "etherloom:ether_amalgam"
+    },
+    "P": {
+      "item": "etherloom:prism_core"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    }
+  },
+  "result": {
+    "id": "etherloom:omni_domain_lantern",
+    "count": 1
+  }
+}

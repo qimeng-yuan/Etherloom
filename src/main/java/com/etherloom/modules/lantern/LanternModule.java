@@ -8,6 +8,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.lantern.recipe.LanternRecipes;
 import net.minecraft.item.ItemStack;
 
 /**
@@ -28,22 +29,30 @@ public final class LanternModule implements ModModule {
         LanternComponents.initialize();
         LanternFuelRegistry.registerDefaults();
         LanternItems.initialize();
+        LanternRecipes.initialize();
         LanternDomainTicker.initialize();
     }
 
     @Override
     public void registerCreativeTabs(CreativeTabManager tabManager) {
-        // Use a pre-fueled Soul lantern as the tab icon so it visually stands out
+        // Use a pre-fueled Soul lantern as the tab icon
         tabManager.defineTab(TAB_ID, () -> LanternFuelRegistry.findById("soul")
                 .map(fuel -> DomainLanternItem.createPrefilledStack(fuel, true))
                 .orElseGet(() -> new ItemStack(LanternItems.DOMAIN_LANTERN)));
 
-        // Empty lantern first
+        // Standard Domain Lantern (empty + pre-filled base variants)
         tabManager.addItems(TAB_ID, LanternItems.DOMAIN_LANTERN);
-
-        // One pre-filled lantern for every registered fuel type for easy Creative testing
-        for (LanternFuelType fuel : LanternFuelRegistry.all()) {
+        for (LanternFuelType fuel : LanternFuelRegistry.standardFuels()) {
             tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(fuel, false));
         }
+
+        // Special Omni-Domain Lantern (empty + pre-filled omni variant)
+        tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
+        for (LanternFuelType fuel : LanternFuelRegistry.omniFuels()) {
+            tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(fuel, false));
+        }
+
+        // Lantern upgrade module & composite fuel
+        tabManager.addItems(TAB_ID, LanternItems.AUTO_REFUEL_CORE, LanternItems.ETHER_AMALGAM);
     }
 }
