@@ -13,8 +13,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -22,16 +20,17 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Amethyst Shard fuel: scans for matching ores (#c:ores, supporting vanilla &amp; modded ores)
  * and renders a crisp continuous colored particle beam connecting the player to each ore.
- * On an Omni-Domain Lantern, dynamically respects radius, tracked ore filters, and custom RGB color.
+ * On an Omni-Domain Lantern, dynamically respects radius, tracked ore filters,
+ * per-ore custom RGB colors, and global fallback RGB color.
  */
 public final class AmethystDomainFuel implements LanternFuelType {
 
     private static final int MAX_HIGHLIGHTED_ORES = 5;
-    private static final int DEFAULT_AMETHYST_RGB = 0xB366FF;
     private static final double LINE_STEP_BLOCKS = 0.45;
     private static final double LINE_START_OFFSET = 0.75;
 
@@ -47,7 +46,7 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
     @Override
     public int colorRgb() {
-        return DEFAULT_AMETHYST_RGB;
+        return OreTrackingHelper.DEFAULT_AMETHYST_RGB;
     }
 
     @Override
@@ -97,7 +96,8 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
         int radius = isOmni ? upgrades.amethystRadius() : (int) Math.round(domainRadius());
         List<String> trackedOres = isOmni ? upgrades.trackedOres() : List.of();
-        int customColor = isOmni ? upgrades.customParticleColor() : LanternUpgradeComponent.AUTO_PARTICLE_COLOR;
+        int globalCustomColor = isOmni ? upgrades.customParticleColor() : LanternUpgradeComponent.AUTO_PARTICLE_COLOR;
+        Map<String, Integer> oreColors = isOmni ? upgrades.oreColors() : Map.of();
 
         BlockPos origin = player.blockPosition();
         int radiusSq = radius * radius;
@@ -130,7 +130,14 @@ public final class AmethystDomainFuel implements LanternFuelType {
         for (int i = 0; i < count; i++) {
             DetectedOre ore = foundOres.get(i);
             Vec3 oreCenter = Vec3.atCenterOf(ore.pos());
-            int rgb = customColor >= 0 ? customColor : resolveOreColorRgb(level, ore.pos(), ore.state());
+
+            // Priority: 1. Per-ore custom color -> 2. Global custom color -> 3. Auto natural ore color
+            int perOreColor = isOmni ? OreTrackingHelper.resolveCustomOreColor(ore.state(), oreColors) : -1;
+            int rgb = perOreColor >= 0
+                    ? perOreColor
+                    : (globalCustomColor >= 0
+                            ? globalCustomColor
+                            : OreTrackingHelper.resolveDefaultOreColorRgb(level, ore.pos(), ore.state()));
             Vector3f colorVec = rgbToVector(rgb);
 
             DustParticleOptions lineDust = new DustParticleOptions(colorVec, 0.85f);
@@ -160,46 +167,6 @@ public final class AmethystDomainFuel implements LanternFuelType {
                 0.3f,
                 1.15f + level.getRandom().nextFloat() * 0.25f
         );
-    }
-
-    private static int resolveOreColorRgb(ServerLevel level, BlockPos pos, BlockState state) {
-        Block block = state.getBlock();
-        if (block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE) {
-            return 0x2E2E32;
-        }
-        if (block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE) {
-            return 0xDFB89B;
-        }
-        if (block == Blocks.COPPER_ORE || block == Blocks.DEEPSLATE_COPPER_ORE) {
-            return 0xE37C4C;
-        }
-        if (block == Blocks.GOLD_ORE || block == Blocks.DEEPSLATE_GOLD_ORE || block == Blocks.NETHER_GOLD_ORE) {
-            return 0xFCEE4B;
-        }
-        if (block == Blocks.REDSTONE_ORE || block == Blocks.DEEPSLATE_REDSTONE_ORE) {
-            return 0xFF2424;
-        }
-        if (block == Blocks.LAPIS_ORE || block == Blocks.DEEPSLATE_LAPIS_ORE) {
-            return 0x265BE6;
-        }
-        if (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE) {
-            return 0x4AEEDD;
-        }
-        if (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE) {
-            return 0x17DD62;
-        }
-        if (block == Blocks.NETHER_QUARTZ_ORE) {
-            return 0xF0ECE4;
-        }
-        if (block == Blocks.ANCIENT_DEBRIS) {
-            return 0x8C583A;
-        }
-
-        int mapColor = state.getMapColor(level, pos).col;
-        if (mapColor != 0 && mapColor != 0x707070 && mapColor != 0x646464) {
-            return mapColor;
-        }
-        return DEFAULT_AMETHYST_RGB;
     }
 
     private static Vector3f rgbToVector(int rgb) {

@@ -144,6 +144,7 @@ public final class LanternGuiController {
             case SET_AMETHYST_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withAmethystRadius(payload.arg1()));
             case TOGGLE_TRACKED_ORE -> handleTuneOmni(lanternStack, lanternItem, u -> u.toggleTrackedOre(payload.textArg()));
             case SET_PARTICLE_COLOR -> handleTuneOmni(lanternStack, lanternItem, u -> u.withCustomParticleColor(payload.arg1()));
+            case SET_ORE_COLOR -> handleTuneOmni(lanternStack, lanternItem, u -> u.withOreColor(payload.textArg(), payload.arg1()));
             case SET_BLAZE_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withBlazeRadius(payload.arg1()));
             case TOGGLE_BLAZE_DROP_STRING -> handleTuneOmni(lanternStack, lanternItem, u -> u.withBlazeDropString(!u.blazeDropString()));
             case SET_SOUL_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulRadius(payload.arg1()));
@@ -625,7 +626,8 @@ public final class LanternGuiController {
         SET_SOUL_RADIUS(12),
         SET_SOUL_STRENGTH(13),
         SYNC_POLL(14),
-        TOGGLE_AMBIENT_PARTICLES(15);
+        TOGGLE_AMBIENT_PARTICLES(15),
+        SET_ORE_COLOR(16);
 
         private final int id;
 

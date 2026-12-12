@@ -8,7 +8,10 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Permanent per-lantern upgrades and dynamic tuning parameters stored on a Domain Lantern.
@@ -19,6 +22,7 @@ public record LanternUpgradeComponent(
         int amethystRadius,
         List<String> trackedOres,
         int customParticleColor,
+        Map<String, Integer> oreColors,
         int blazeLevel,
         int blazeRadius,
         boolean blazeDropString,
@@ -30,7 +34,7 @@ public record LanternUpgradeComponent(
     public static final int AUTO_PARTICLE_COLOR = -1;
 
     public static final LanternUpgradeComponent DEFAULT = new LanternUpgradeComponent(
-            0, 7, List.of(), AUTO_PARTICLE_COLOR,
+            0, 7, List.of(), AUTO_PARTICLE_COLOR, Map.of(),
             0, 4, false,
             0, 9, 2
     );
@@ -40,6 +44,18 @@ public record LanternUpgradeComponent(
         amethystRadius = Mth.clamp(amethystRadius, 4, maxAmethystRadius(amethystLevel));
         trackedOres = trackedOres == null ? List.of() : List.copyOf(trackedOres.stream().distinct().toList());
         customParticleColor = customParticleColor < 0 ? AUTO_PARTICLE_COLOR : (customParticleColor & 0xFFFFFF);
+
+        if (oreColors == null || oreColors.isEmpty()) {
+            oreColors = Map.of();
+        } else {
+            Map<String, Integer> cleaned = new LinkedHashMap<>();
+            for (Map.Entry<String, Integer> entry : oreColors.entrySet()) {
+                if (entry.getKey() != null && !entry.getKey().isEmpty() && entry.getValue() != null && entry.getValue() >= 0) {
+                    cleaned.put(entry.getKey(), entry.getValue() & 0xFFFFFF);
+                }
+            }
+            oreColors = Collections.unmodifiableMap(cleaned);
+        }
 
         blazeLevel = Mth.clamp(blazeLevel, 0, MAX_LEVEL);
         blazeRadius = Mth.clamp(blazeRadius, 2, maxBlazeRadius(blazeLevel));
@@ -80,6 +96,7 @@ public record LanternUpgradeComponent(
             Codec.INT.optionalFieldOf("amethyst_radius", 7).forGetter(LanternUpgradeComponent::amethystRadius),
             Codec.STRING.listOf().optionalFieldOf("tracked_ores", List.of()).forGetter(LanternUpgradeComponent::trackedOres),
             Codec.INT.optionalFieldOf("custom_particle_color", AUTO_PARTICLE_COLOR).forGetter(LanternUpgradeComponent::customParticleColor),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("ore_colors", Map.of()).forGetter(LanternUpgradeComponent::oreColors),
             Codec.INT.optionalFieldOf("blaze_level", 0).forGetter(LanternUpgradeComponent::blazeLevel),
             Codec.INT.optionalFieldOf("blaze_radius", 4).forGetter(LanternUpgradeComponent::blazeRadius),
             Codec.BOOL.optionalFieldOf("blaze_drop_string", false).forGetter(LanternUpgradeComponent::blazeDropString),
@@ -100,13 +117,20 @@ public record LanternUpgradeComponent(
                 ores.add(fbuf.readUtf(128));
             }
             int color = fbuf.readInt();
+            int colorMapSize = fbuf.readVarInt();
+            Map<String, Integer> oreColorMap = new LinkedHashMap<>(Math.min(colorMapSize, 256));
+            for (int i = 0; i < colorMapSize; i++) {
+                String key = fbuf.readUtf(128);
+                int rgb = fbuf.readInt();
+                oreColorMap.put(key, rgb);
+            }
             int bLvl = fbuf.readVarInt();
             int bRad = fbuf.readVarInt();
             boolean bDrop = fbuf.readBoolean();
             int sLvl = fbuf.readVarInt();
             int sRad = fbuf.readVarInt();
             int sStr = fbuf.readVarInt();
-            return new LanternUpgradeComponent(aLvl, aRad, ores, color, bLvl, bRad, bDrop, sLvl, sRad, sStr);
+            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr);
         }
 
         @Override
@@ -119,6 +143,11 @@ public record LanternUpgradeComponent(
                 fbuf.writeUtf(ore, 128);
             }
             fbuf.writeInt(val.customParticleColor());
+            fbuf.writeVarInt(val.oreColors().size());
+            for (Map.Entry<String, Integer> entry : val.oreColors().entrySet()) {
+                fbuf.writeUtf(entry.getKey(), 128);
+                fbuf.writeInt(entry.getValue());
+            }
             fbuf.writeVarInt(val.blazeLevel());
             fbuf.writeVarInt(val.blazeRadius());
             fbuf.writeBoolean(val.blazeDropString());
@@ -134,7 +163,7 @@ public record LanternUpgradeComponent(
         }
         int nextLvl = amethystLevel + 1;
         return new LanternUpgradeComponent(
-                nextLvl, maxAmethystRadius(nextLvl), trackedOres, customParticleColor,
+                nextLvl, maxAmethystRadius(nextLvl), trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -142,7 +171,7 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withAmethystRadius(int newRadius) {
         return new LanternUpgradeComponent(
-                amethystLevel, newRadius, trackedOres, customParticleColor,
+                amethystLevel, newRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -151,7 +180,7 @@ public record LanternUpgradeComponent(
     public LanternUpgradeComponent toggleTrackedOre(String oreKey) {
         if ("ALL".equals(oreKey) || oreKey == null || oreKey.isEmpty()) {
             return new LanternUpgradeComponent(
-                    amethystLevel, amethystRadius, List.of(), customParticleColor,
+                    amethystLevel, amethystRadius, List.of(), customParticleColor, oreColors,
                     blazeLevel, blazeRadius, blazeDropString,
                     soulLevel, soulRadius, soulStrength
             );
@@ -163,7 +192,7 @@ public record LanternUpgradeComponent(
             updated.add(oreKey);
         }
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, updated, customParticleColor,
+                amethystLevel, amethystRadius, updated, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -171,7 +200,28 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withCustomParticleColor(int color) {
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, color,
+                amethystLevel, amethystRadius, trackedOres, color, oreColors,
+                blazeLevel, blazeRadius, blazeDropString,
+                soulLevel, soulRadius, soulStrength
+        );
+    }
+
+    /**
+     * Sets or clears a custom beam RGB color for a specific ore key (e.g. {@code #c:ores/diamond}
+     * or {@code modid:some_ore}). Passing a negative value resets that ore back to default/auto.
+     */
+    public LanternUpgradeComponent withOreColor(String oreKey, int rgb) {
+        if (oreKey == null || oreKey.isEmpty()) {
+            return this;
+        }
+        Map<String, Integer> updated = new LinkedHashMap<>(oreColors);
+        if (rgb < 0) {
+            updated.remove(oreKey);
+        } else {
+            updated.put(oreKey, rgb & 0xFFFFFF);
+        }
+        return new LanternUpgradeComponent(
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, updated,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -183,7 +233,7 @@ public record LanternUpgradeComponent(
         }
         int nextLvl = blazeLevel + 1;
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 nextLvl, maxBlazeRadius(nextLvl), blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -191,7 +241,7 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withBlazeRadius(int newRadius) {
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, newRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -199,7 +249,7 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withBlazeDropString(boolean dropString) {
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, dropString,
                 soulLevel, soulRadius, soulStrength
         );
@@ -211,7 +261,7 @@ public record LanternUpgradeComponent(
         }
         int nextLvl = soulLevel + 1;
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 nextLvl, maxSoulRadius(nextLvl), maxSoulStrength(nextLvl)
         );
@@ -219,7 +269,7 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withSoulRadius(int newRadius) {
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, newRadius, soulStrength
         );
@@ -227,7 +277,7 @@ public record LanternUpgradeComponent(
 
     public LanternUpgradeComponent withSoulStrength(int newStrength) {
         return new LanternUpgradeComponent(
-                amethystLevel, amethystRadius, trackedOres, customParticleColor,
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, newStrength
         );

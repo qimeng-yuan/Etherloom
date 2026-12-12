@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.domain;
 
+import com.etherloom.core.ModConstants;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.event.PlayerTickBus;
@@ -14,11 +15,15 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
@@ -40,6 +45,8 @@ public final class LanternDomainTicker {
 
     private static final int TICK_INTERVAL = 5; // 4 times per second
     private static final int AUTO_REFUEL_THRESHOLD_TICKS = 100; // Auto-refuel when <= 5 seconds left
+    private static final ResourceLocation LANTERN_ARMOR_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_armor");
 
     private LanternDomainTicker() {
     }
@@ -103,12 +110,18 @@ public final class LanternDomainTicker {
     }
 
     private static void onPlayerTick(ServerPlayer player, long serverTick) {
-        if (serverTick % TICK_INTERVAL != 0) {
+        boolean shouldSyncArmor = (serverTick % 2 == 0);
+        boolean shouldTickDomain = (serverTick % TICK_INTERVAL == 0);
+        if (!shouldSyncArmor && !shouldTickDomain) {
             return;
         }
 
         List<ItemStack> equipped = findAllEquippedLanterns(player);
-        if (equipped.isEmpty()) {
+        if (shouldSyncArmor) {
+            syncLanternArmor(player, equipped);
+        }
+
+        if (!shouldTickDomain || equipped.isEmpty()) {
             return;
         }
 
@@ -185,6 +198,36 @@ public final class LanternDomainTicker {
                         true
                 );
             }
+        }
+    }
+
+    private static void syncLanternArmor(ServerPlayer player, List<ItemStack> equipped) {
+        AttributeInstance armorAttr = player.getAttribute(Attributes.ARMOR);
+        if (armorAttr == null) {
+            return;
+        }
+
+        double totalArmor = 0.0;
+        for (ItemStack stack : equipped) {
+            if (stack.getItem() instanceof DomainLanternItem lanternItem) {
+                totalArmor += lanternItem.getArmorBonus();
+            }
+        }
+
+        AttributeModifier existing = armorAttr.getModifier(LANTERN_ARMOR_MODIFIER_ID);
+        if (totalArmor <= 0.0) {
+            if (existing != null) {
+                armorAttr.removeModifier(LANTERN_ARMOR_MODIFIER_ID);
+            }
+            return;
+        }
+
+        if (existing == null || Math.abs(existing.amount() - totalArmor) > 1.0e-4) {
+            armorAttr.addOrUpdateTransientModifier(new AttributeModifier(
+                    LANTERN_ARMOR_MODIFIER_ID,
+                    totalArmor,
+                    AttributeModifier.Operation.ADD_VALUE
+            ));
         }
     }
 

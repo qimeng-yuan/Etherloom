@@ -50,6 +50,14 @@ public class DomainLanternItem extends Item {
         return "omni".equals(boundFuelId);
     }
 
+    /**
+     * Passive armor granted while equipped in hand or any accessory slot:
+     * +1 Armor for normal attuned lanterns, +2 Armor for Domain Lantern · Omni.
+     */
+    public int getArmorBonus() {
+        return isOmniLantern() ? 2 : 1;
+    }
+
     public Optional<LanternFuelType> getBoundFuelType() {
         return LanternFuelRegistry.findById(boundFuelId);
     }
@@ -230,6 +238,8 @@ public class DomainLanternItem extends Item {
         if (data.autoRefuel()) {
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_auto").withStyle(ChatFormatting.GOLD));
         }
+
+        tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));
 
         Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
         tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
