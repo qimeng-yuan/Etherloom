@@ -84,7 +84,7 @@ public class DomainLanternItem extends Item {
             List<String> effects = lanternItem.isOmniLantern() ? LanternFuelRegistry.allBaseFuelIds() : List.of();
             setFuelData(
                     stack,
-                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects)
+                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true)
             );
         });
         return stack;

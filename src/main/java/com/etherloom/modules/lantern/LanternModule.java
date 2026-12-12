@@ -58,8 +58,14 @@ public final class LanternModule implements ModModule {
         tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        // Auto-Refuel Core + sample 4-effect Ether Amalgam (1 of each base fuel = 46,800 ticks / 39:00)
-        tabManager.addItems(TAB_ID, LanternItems.AUTO_REFUEL_CORE);
+        // Auto-Refuel Core, processed domain upgrade cores, and sample 4-effect Ether Amalgam
+        tabManager.addItems(
+                TAB_ID,
+                LanternItems.AUTO_REFUEL_CORE,
+                LanternItems.ASTRAL_UPGRADE_CORE,
+                LanternItems.EMBER_UPGRADE_CORE,
+                LanternItems.SOULSTONE_UPGRADE_CORE
+        );
         tabManager.addStack(TAB_ID, () -> EtherAmalgamItem.createStack(LanternFuelRegistry.allBaseFuelIds(), 46_800));
     }
 }

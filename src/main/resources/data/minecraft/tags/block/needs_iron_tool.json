@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "etherloom:astral_ore",
+    "etherloom:deepslate_astral_ore",
+    "etherloom:ember_ore",
+    "etherloom:deepslate_ember_ore",
+    "etherloom:soulstone_ore",
+    "etherloom:deepslate_soulstone_ore"
+  ]
+}

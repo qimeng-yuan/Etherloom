@@ -77,7 +77,7 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
     @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
-        if (serverTick % 10 == 0) {
+        if (serverTick % 10 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
             level.sendParticles(
                     ParticleTypes.ENCHANT,
                     player.getX(), player.getY() + 1.0, player.getZ(),

@@ -93,7 +93,7 @@ public final class SoulDomainFuel implements LanternFuelType {
             player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         }
 
-        if (serverTick % 10 == 0) {
+        if (serverTick % 10 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
             level.sendParticles(
                     ParticleTypes.SOUL_FIRE_FLAME,
                     player.getX(), player.getY() + 0.9, player.getZ(),

@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.fuel;
 
+import com.etherloom.core.ModBlockTags;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -35,6 +36,9 @@ public final class OreTrackingHelper {
         Map<String, OreOption> grouped = new LinkedHashMap<>();
 
         for (Holder<Block> holder : BuiltInRegistries.BLOCK.getTagOrEmpty(Tags.Blocks.ORES)) {
+            if (holder.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
+                continue; // Etherloom upgrade ores cannot be tracked by Amethyst
+            }
             Block block = holder.value();
             ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
             if (blockId == null) {
@@ -71,7 +75,7 @@ public final class OreTrackingHelper {
      * An empty filter list matches every block in {@code #c:ores}.
      */
     public static boolean matchesFilter(BlockState state, List<String> trackedOres) {
-        if (!state.is(Tags.Blocks.ORES)) {
+        if (!state.is(Tags.Blocks.ORES) || state.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
             return false;
         }
         if (trackedOres == null || trackedOres.isEmpty()) {

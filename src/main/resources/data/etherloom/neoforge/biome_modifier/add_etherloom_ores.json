@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "etherloom:astral_ore_placed",
+    "etherloom:ember_ore_placed",
+    "etherloom:soulstone_ore_placed"
+  ],
+  "step": "underground_ores"
+}

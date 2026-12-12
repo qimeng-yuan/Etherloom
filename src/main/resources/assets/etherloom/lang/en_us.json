@@ -5,7 +5,21 @@
   "key.categories.etherloom": "Etherloom",
   "key.etherloom.open_lantern_gui": "Open Lantern Control GUI",
 
+  "block.etherloom.astral_ore": "Astral Crystal Ore",
+  "block.etherloom.deepslate_astral_ore": "Deepslate Astral Crystal Ore",
+  "block.etherloom.ember_ore": "Ember Ore",
+  "block.etherloom.deepslate_ember_ore": "Deepslate Ember Ore",
+  "block.etherloom.soulstone_ore": "Soulstone Ore",
+  "block.etherloom.deepslate_soulstone_ore": "Deepslate Soulstone Ore",
+
   "item.etherloom.prism_core": "Prism Core",
+  "item.etherloom.raw_astral_crystal": "Raw Astral Crystal",
+  "item.etherloom.astral_ingot": "Astral Ingot",
+  "item.etherloom.raw_ember_ore": "Raw Ember Ore",
+  "item.etherloom.ember_ingot": "Ember Ingot",
+  "item.etherloom.raw_soulstone": "Raw Soulstone",
+  "item.etherloom.soulstone_ingot": "Soulstone Ingot",
+
   "item.etherloom.domain_lantern": "Domain Lantern",
   "item.etherloom.soul_domain_lantern": "Domain Lantern · Soul",
   "item.etherloom.amethyst_domain_lantern": "Domain Lantern · Amethyst",
@@ -14,6 +28,9 @@
   "item.etherloom.omni_domain_lantern": "Domain Lantern · Omni",
   "item.etherloom.auto_refuel_core": "Auto-Refuel Core",
   "item.etherloom.ether_amalgam": "Ether Amalgam",
+  "item.etherloom.astral_upgrade_core": "Astral Resonance Core",
+  "item.etherloom.ember_upgrade_core": "Ember Furnace Core",
+  "item.etherloom.soulstone_upgrade_core": "Soulstone Ward Core",
 
   "lantern_fuel.etherloom.soul.short": "Soul",
   "lantern_fuel.etherloom.soul.name": "Soul Ember (Soul Sand / Soil)",
@@ -25,7 +42,7 @@
 
   "lantern_fuel.etherloom.blaze.short": "Blaze",
   "lantern_fuel.etherloom.blaze.name": "Blaze Warmth (Blaze Powder)",
-  "lantern_fuel.etherloom.blaze.effect": "Warmth Domain: Negates freezing/slowness & rapidly clears cobwebs/powder snow",
+  "lantern_fuel.etherloom.blaze.effect": "Warmth Domain: Negates freezing & rapidly clears cobwebs/powder snow",
 
   "lantern_fuel.etherloom.night_vision.short": "Nightvision",
   "lantern_fuel.etherloom.night_vision.name": "Nocturnal Eye (Spider Eye)",
@@ -44,7 +61,7 @@
   "tooltip.etherloom.lantern.compact_auto": "✦ Auto-Refuel",
   "tooltip.etherloom.lantern.open_gui_hint": "Sneak + Right-click or press [%s] to open Control GUI",
 
-  "tooltip.etherloom.omni_lantern.dynamic_hint": "Select an Ether Amalgam from your inventory below to load its exact domain effects. Upgrade & tune domains using the tabs above.",
+  "tooltip.etherloom.omni_lantern.dynamic_hint": "Select an Ether Amalgam from your inventory below to load its exact domain effects. Upgrade & tune domains with processed mineral cores above.",
   "tooltip.etherloom.omni_lantern.loaded_effects": "Domains: %s",
 
   "tooltip.etherloom.auto_refuel_core.desc": "Craft with any attuned Domain Lantern to enable automatic refueling",
@@ -52,6 +69,10 @@
   "tooltip.etherloom.ether_amalgam.empty": "Uninfused Ether Amalgam (craft with base fuels)",
   "tooltip.etherloom.ether_amalgam.effects": "Domains: %s",
   "tooltip.etherloom.ether_amalgam.duration": "Duration: %s",
+
+  "tooltip.etherloom.upgrade_core.astral": "Upgrades Amethyst tuning cap on an Omni-Domain Lantern (cost escalates per tier)",
+  "tooltip.etherloom.upgrade_core.ember": "Upgrades Blaze tuning cap on an Omni-Domain Lantern (cost escalates per tier)",
+  "tooltip.etherloom.upgrade_core.soulstone": "Upgrades Soul tuning cap on an Omni-Domain Lantern (cost escalates per tier)",
 
   "gui.etherloom.lantern.title": "Lantern Control",
   "gui.etherloom.lantern.auto_on": "✦ Auto-Refuel: Installed",
@@ -74,6 +95,8 @@
 
   "gui.etherloom.lantern.btn.on": "● On",
   "gui.etherloom.lantern.btn.off": "○ Off",
+  "gui.etherloom.lantern.btn.ambient_on": "✦ FX",
+  "gui.etherloom.lantern.btn.ambient_off": "✧ Off",
   "gui.etherloom.lantern.btn.add": "+1 Add",
   "gui.etherloom.lantern.btn.fill": "Fill",
   "gui.etherloom.lantern.btn.extract": "-1 Take",
@@ -95,14 +118,14 @@
   "gui.etherloom.lantern.upgrade.soul_cap": "Max: %s blocks · Slow %s",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "Scan Radius (blocks)",
-  "gui.etherloom.lantern.ctrl.beam_note": "Renders direct particle beams from player to ore",
+  "gui.etherloom.lantern.ctrl.beam_note": "Direct beams to ores (excludes Etherloom upgrade ores)",
   "gui.etherloom.lantern.ctrl.particle_color": "Beam Particle Color",
   "gui.etherloom.lantern.ores.header_all": "Ore Filter: All #c:ores (%s detected)",
   "gui.etherloom.lantern.ores.header_selected": "Ore Filter: %s selected (scroll)",
   "gui.etherloom.lantern.ores.all_btn": "All Ores",
 
   "gui.etherloom.lantern.ctrl.blaze_radius": "Cobweb / Powder Snow Clear Radius",
-  "gui.etherloom.lantern.ctrl.blaze_desc": "Clears obstacles every 0.25s while granting freeze & slowness immunity",
+  "gui.etherloom.lantern.ctrl.blaze_desc": "Clears obstacles every 0.25s while negating powder-snow freezing",
   "gui.etherloom.lantern.ctrl.blaze_drop_title": "Drop String From Cobwebs",
   "gui.etherloom.lantern.ctrl.blaze_drop_desc": "When enabled, cleared cobwebs drop 1 String; when disabled, they vaporize cleanly",
 
@@ -112,18 +135,21 @@
   "gui.etherloom.lantern.ctrl.soul_strength_desc": "Adjusts Slowness tier (I-V); tier IV+ also applies Weakness",
 
   "gui.etherloom.lantern.tip.toggle": "Toggle this lantern On / Off",
+  "gui.etherloom.lantern.tip.ambient": "Toggle decorative idle particles around your body (keeps triggered particles)",
   "gui.etherloom.lantern.tip.add": "Add 1 unit of selected (or first matching) fuel",
   "gui.etherloom.lantern.tip.fill": "Fill lantern up to maximum fuel capacity",
   "gui.etherloom.lantern.tip.extract": "Extract 1 complete unused fuel unit",
   "gui.etherloom.lantern.tip.replace": "Load selected fuel (must Clear existing fuel first)",
   "gui.etherloom.lantern.tip.clear": "Clear fuel & refund ONLY complete unused units (partial remainder is discarded)",
-  "gui.etherloom.lantern.tip.upgrade": "Consume 1 %s to permanently upgrade this lantern",
+  "gui.etherloom.lantern.tip.upgrade_cost": "Consume %s× %s to permanently upgrade to Lv.%s",
   "gui.etherloom.lantern.tip.color_mode": "Switch between Auto Ore Color and Custom RGB Color",
-  "gui.etherloom.lantern.tip.ores_all": "Reset filter to track all vanilla & modded ores",
+  "gui.etherloom.lantern.tip.ores_all": "Reset filter to track all trackable vanilla & modded ores",
   "gui.etherloom.lantern.tip.blaze_drop": "Toggle whether cleared cobwebs drop String",
 
   "gui.etherloom.lantern.feedback.lit": "Lantern lit",
   "gui.etherloom.lantern.feedback.extinguished": "Lantern extinguished",
+  "gui.etherloom.lantern.feedback.ambient_on": "Idle ambient particles enabled",
+  "gui.etherloom.lantern.feedback.ambient_off": "Idle ambient particles disabled (triggered FX kept)",
   "gui.etherloom.lantern.feedback.added": "Fuel added",
   "gui.etherloom.lantern.feedback.full": "Fuel tank is full",
   "gui.etherloom.lantern.feedback.need_fuel": "No compatible fuel found in inventory",
@@ -137,7 +163,7 @@
   "gui.etherloom.lantern.feedback.no_fuel": "Lantern has no fuel",
   "gui.etherloom.lantern.feedback.omni_only": "Tuning & upgrades are only available on Domain Lantern · Omni",
   "gui.etherloom.lantern.feedback.max_level": "This domain upgrade is already at max level",
-  "gui.etherloom.lantern.feedback.missing_upgrade_mat": "Missing required upgrade material in inventory",
+  "gui.etherloom.lantern.feedback.missing_upgrade_mat": "Not enough upgrade cores in your inventory",
   "gui.etherloom.lantern.feedback.upgraded": "Upgrade permanently bound to this lantern!",
 
   "message.etherloom.gui.no_lantern": "No equipped Domain Lantern found (hold one or equip in belt slot).",

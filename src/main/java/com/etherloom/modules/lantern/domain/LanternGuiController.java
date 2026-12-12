@@ -7,6 +7,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
+import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import net.minecraft.ChatFormatting;
@@ -48,11 +49,18 @@ public final class LanternGuiController {
 
     public static Item getUpgradeItem(int domainId) {
         return switch (domainId) {
-            case DOMAIN_AMETHYST -> Items.AMETHYST_BLOCK;
-            case DOMAIN_BLAZE -> Items.BLAZE_ROD;
-            case DOMAIN_SOUL -> Items.SOUL_LANTERN;
+            case DOMAIN_AMETHYST -> LanternItems.ASTRAL_UPGRADE_CORE.get();
+            case DOMAIN_BLAZE -> LanternItems.EMBER_UPGRADE_CORE.get();
+            case DOMAIN_SOUL -> LanternItems.SOULSTONE_UPGRADE_CORE.get();
             default -> Items.AIR;
         };
+    }
+
+    /**
+     * Escalating upgrade cost per tier: Lv.0->1 needs 1, Lv.1->2 needs 2, Lv.2->3 needs 3.
+     */
+    public static int getUpgradeCost(int currentLevel) {
+        return Math.max(1, currentLevel + 1);
     }
 
     public static void openFirstEquipped(ServerPlayer player) {
@@ -125,6 +133,7 @@ public final class LanternGuiController {
             case TOGGLE_BLAZE_DROP_STRING -> handleTuneOmni(lanternStack, lanternItem, u -> u.withBlazeDropString(!u.blazeDropString()));
             case SET_SOUL_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulRadius(payload.arg1()));
             case SET_SOUL_STRENGTH -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulStrength(payload.arg1()));
+            case TOGGLE_AMBIENT_PARTICLES -> handleToggleAmbientParticles(player, lanternStack);
             default -> "";
         };
 
@@ -357,13 +366,13 @@ public final class LanternGuiController {
             return "";
         }
 
+        int requiredCount = getUpgradeCost(currentLevel);
         if (!player.getAbilities().instabuild) {
-            ItemStack material = findItemInInventory(player, requiredItem);
-            if (material.isEmpty()) {
+            if (countItemInInventory(player, requiredItem) < requiredCount) {
                 playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
                 return "gui.etherloom.lantern.feedback.missing_upgrade_mat";
             }
-            material.shrink(1);
+            consumeItemFromInventory(player, requiredItem, requiredCount);
         }
 
         LanternUpgradeComponent upgraded = switch (domainId) {
@@ -376,6 +385,16 @@ public final class LanternGuiController {
         DomainLanternItem.setUpgradeData(lanternStack, upgraded);
         playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
         return "gui.etherloom.lantern.feedback.upgraded";
+    }
+
+    private static String handleToggleAmbientParticles(ServerPlayer player, ItemStack lanternStack) {
+        LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
+        boolean next = !data.ambientParticles();
+        DomainLanternItem.setFuelData(lanternStack, data.withAmbientParticles(next));
+        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+        return next
+                ? "gui.etherloom.lantern.feedback.ambient_on"
+                : "gui.etherloom.lantern.feedback.ambient_off";
     }
 
     private static String handleTuneOmni(
@@ -453,14 +472,27 @@ public final class LanternGuiController {
         return player.getInventory().getItem(slot);
     }
 
-    private static ItemStack findItemInInventory(ServerPlayer player, Item item) {
+    private static int countItemInInventory(ServerPlayer player, Item item) {
+        int total = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (stack.is(item) && !stack.isEmpty()) {
-                return stack;
+                total += stack.getCount();
             }
         }
-        return ItemStack.EMPTY;
+        return total;
+    }
+
+    private static void consumeItemFromInventory(ServerPlayer player, Item item, int amount) {
+        int remaining = amount;
+        for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(item) && !stack.isEmpty()) {
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
+        }
     }
 
     private static void playSound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
@@ -489,7 +521,8 @@ public final class LanternGuiController {
         TOGGLE_BLAZE_DROP_STRING(11),
         SET_SOUL_RADIUS(12),
         SET_SOUL_STRENGTH(13),
-        SYNC_POLL(14);
+        SYNC_POLL(14),
+        TOGGLE_AMBIENT_PARTICLES(15);
 
         private final int id;
 

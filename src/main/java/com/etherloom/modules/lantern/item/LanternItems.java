@@ -71,6 +71,24 @@ public final class LanternItems {
                     .component(LanternComponents.ETHER_AMALGAM.get(), EtherAmalgamComponent.EMPTY))
     );
 
+    public static final DeferredItem<LanternUpgradeCoreItem> ASTRAL_UPGRADE_CORE = ITEMS.register(
+            "astral_upgrade_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.astral",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> EMBER_UPGRADE_CORE = ITEMS.register(
+            "ember_upgrade_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.ember",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> SOULSTONE_UPGRADE_CORE = ITEMS.register(
+            "soulstone_upgrade_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.soulstone",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
     private LanternItems() {
     }
 

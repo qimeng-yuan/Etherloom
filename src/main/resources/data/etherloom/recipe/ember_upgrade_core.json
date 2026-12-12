@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IMI",
+    "MPM",
+    "IMI"
+  ],
+  "key": {
+    "I": { "item": "etherloom:ember_ingot" },
+    "M": { "item": "minecraft:blaze_powder" },
+    "P": { "item": "etherloom:prism_core" }
+  },
+  "result": {
+    "id": "etherloom:ember_upgrade_core",
+    "count": 1
+  }
+}

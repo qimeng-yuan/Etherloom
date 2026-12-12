@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 1.0,
+  "ingredient": [
+    { "item": "etherloom:raw_soulstone" },
+    { "item": "etherloom:soulstone_ore" },
+    { "item": "etherloom:deepslate_soulstone_ore" }
+  ],
+  "result": {
+    "id": "etherloom:soulstone_ingot"
+  }
+}

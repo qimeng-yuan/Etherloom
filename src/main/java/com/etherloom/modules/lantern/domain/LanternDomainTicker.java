@@ -120,7 +120,7 @@ public final class LanternDomainTicker {
                         contributedAnyEffect = true;
                     }
                 }
-                if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0) {
+                if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0 && fuelData.ambientParticles()) {
                     level.sendParticles(
                             ParticleTypes.END_ROD,
                             player.getX(), player.getY() + 1.1, player.getZ(),
@@ -194,7 +194,8 @@ public final class LanternDomainTicker {
                     fuelType.maxFuelTicks(),
                     previousData.enabled(),
                     true,
-                    List.of()
+                    List.of(),
+                    previousData.ambientParticles()
             );
         }
         return null;
@@ -231,7 +232,8 @@ public final class LanternDomainTicker {
                         fuelType.maxFuelTicks(),
                         previousData.enabled(),
                         true,
-                        amalgam.effects()
+                        amalgam.effects(),
+                        previousData.ambientParticles()
                 );
             }
 
@@ -251,7 +253,8 @@ public final class LanternDomainTicker {
                     fuelType.maxFuelTicks(),
                     previousData.enabled(),
                     true,
-                    fallbackAmalgam.effects()
+                    fallbackAmalgam.effects(),
+                    previousData.ambientParticles()
             );
         }
         return null;

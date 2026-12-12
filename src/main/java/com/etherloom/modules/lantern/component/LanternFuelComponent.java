@@ -3,7 +3,7 @@ package com.etherloom.modules.lantern.component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
 import java.util.ArrayList;
@@ -11,8 +11,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Minecraft 1.21.1 Data Component storing the fuel state, upgrades, and
- * (for Omni lanterns) dynamic active effect list of a Domain Lantern.
+ * Minecraft 1.21.1 Data Component storing the fuel state, upgrades, ambient particle toggle,
+ * and (for Omni lanterns) dynamic active effect list of a Domain Lantern.
  */
 public record LanternFuelComponent(
         String fuelId,
@@ -20,9 +20,11 @@ public record LanternFuelComponent(
         int maxFuelTicks,
         boolean enabled,
         boolean autoRefuel,
-        List<String> activeEffects
+        List<String> activeEffects,
+        boolean ambientParticles
 ) {
-    public static final LanternFuelComponent EMPTY = new LanternFuelComponent("", 0, 0, false, false, List.of());
+    public static final LanternFuelComponent EMPTY =
+            new LanternFuelComponent("", 0, 0, false, false, List.of(), true);
 
     public LanternFuelComponent {
         activeEffects = activeEffects == null ? List.of() : List.copyOf(activeEffects);
@@ -34,18 +36,43 @@ public record LanternFuelComponent(
             Codec.INT.fieldOf("max_fuel_ticks").forGetter(LanternFuelComponent::maxFuelTicks),
             Codec.BOOL.fieldOf("enabled").forGetter(LanternFuelComponent::enabled),
             Codec.BOOL.optionalFieldOf("auto_refuel", false).forGetter(LanternFuelComponent::autoRefuel),
-            Codec.STRING.listOf().optionalFieldOf("active_effects", List.of()).forGetter(LanternFuelComponent::activeEffects)
+            Codec.STRING.listOf().optionalFieldOf("active_effects", List.of()).forGetter(LanternFuelComponent::activeEffects),
+            Codec.BOOL.optionalFieldOf("ambient_particles", true).forGetter(LanternFuelComponent::ambientParticles)
     ).apply(instance, LanternFuelComponent::new));
 
-    public static final StreamCodec<ByteBuf, LanternFuelComponent> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, LanternFuelComponent::fuelId,
-            ByteBufCodecs.VAR_INT, LanternFuelComponent::fuelTicks,
-            ByteBufCodecs.VAR_INT, LanternFuelComponent::maxFuelTicks,
-            ByteBufCodecs.BOOL, LanternFuelComponent::enabled,
-            ByteBufCodecs.BOOL, LanternFuelComponent::autoRefuel,
-            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), LanternFuelComponent::activeEffects,
-            LanternFuelComponent::new
-    );
+    public static final StreamCodec<ByteBuf, LanternFuelComponent> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public LanternFuelComponent decode(ByteBuf buf) {
+            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
+            String fuelId = fbuf.readUtf(64);
+            int fuelTicks = fbuf.readVarInt();
+            int maxTicks = fbuf.readVarInt();
+            boolean enabled = fbuf.readBoolean();
+            boolean autoRefuel = fbuf.readBoolean();
+            int effectCount = fbuf.readVarInt();
+            List<String> effects = new ArrayList<>(Math.min(effectCount, 32));
+            for (int i = 0; i < effectCount; i++) {
+                effects.add(fbuf.readUtf(64));
+            }
+            boolean ambient = fbuf.readBoolean();
+            return new LanternFuelComponent(fuelId, fuelTicks, maxTicks, enabled, autoRefuel, effects, ambient);
+        }
+
+        @Override
+        public void encode(ByteBuf buf, LanternFuelComponent val) {
+            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
+            fbuf.writeUtf(val.fuelId(), 64);
+            fbuf.writeVarInt(val.fuelTicks());
+            fbuf.writeVarInt(val.maxFuelTicks());
+            fbuf.writeBoolean(val.enabled());
+            fbuf.writeBoolean(val.autoRefuel());
+            fbuf.writeVarInt(val.activeEffects().size());
+            for (String e : val.activeEffects()) {
+                fbuf.writeUtf(e, 64);
+            }
+            fbuf.writeBoolean(val.ambientParticles());
+        }
+    };
 
     public boolean hasFuel() {
         return !fuelId.isEmpty() && fuelTicks > 0 && maxFuelTicks > 0;
@@ -66,11 +93,15 @@ public record LanternFuelComponent(
         if (!hasFuel()) {
             return emptyKeepingUpgrades();
         }
-        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, newEnabled, autoRefuel, activeEffects);
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, newEnabled, autoRefuel, activeEffects, ambientParticles);
     }
 
     public LanternFuelComponent withAutoRefuel(boolean newAutoRefuel) {
-        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, newAutoRefuel, activeEffects);
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, newAutoRefuel, activeEffects, ambientParticles);
+    }
+
+    public LanternFuelComponent withAmbientParticles(boolean newAmbient) {
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, autoRefuel, activeEffects, newAmbient);
     }
 
     public LanternFuelComponent consumeTicks(int amount) {
@@ -81,37 +112,33 @@ public record LanternFuelComponent(
         if (remaining == 0) {
             return emptyKeepingUpgrades();
         }
-        return new LanternFuelComponent(fuelId, remaining, maxFuelTicks, enabled, autoRefuel, activeEffects);
+        return new LanternFuelComponent(fuelId, remaining, maxFuelTicks, enabled, autoRefuel, activeEffects, ambientParticles);
     }
 
     public LanternFuelComponent addFuel(String newFuelId, int addedTicks, int capTicks) {
         if (newFuelId.equals(this.fuelId) && hasFuel()) {
             int updated = Math.min(capTicks, this.fuelTicks + addedTicks);
-            return new LanternFuelComponent(newFuelId, updated, capTicks, this.enabled, this.autoRefuel, this.activeEffects);
+            return new LanternFuelComponent(newFuelId, updated, capTicks, this.enabled, this.autoRefuel, this.activeEffects, this.ambientParticles);
         }
         int updated = Math.min(capTicks, addedTicks);
-        return new LanternFuelComponent(newFuelId, updated, capTicks, false, this.autoRefuel, List.of());
+        return new LanternFuelComponent(newFuelId, updated, capTicks, false, this.autoRefuel, List.of(), this.ambientParticles);
     }
 
-    /**
-     * Loads a dynamic Ether Amalgam into an Omni-Domain Lantern.
-     * Matching effect sets top up fuel while preserving enabled state; a new effect set replaces effects cleanly.
-     */
     public LanternFuelComponent addOmniFuel(List<String> incomingEffects, int addedTicks, int capTicks) {
         List<String> normalized = normalizeEffects(incomingEffects);
         if ("omni".equals(this.fuelId) && hasFuel() && this.activeEffects.equals(normalized)) {
             int updated = Math.min(capTicks, this.fuelTicks + addedTicks);
-            return new LanternFuelComponent("omni", updated, capTicks, this.enabled, this.autoRefuel, normalized);
+            return new LanternFuelComponent("omni", updated, capTicks, this.enabled, this.autoRefuel, normalized, this.ambientParticles);
         }
         int updated = Math.min(capTicks, addedTicks);
-        return new LanternFuelComponent("omni", updated, capTicks, false, this.autoRefuel, normalized);
+        return new LanternFuelComponent("omni", updated, capTicks, false, this.autoRefuel, normalized, this.ambientParticles);
     }
 
     public LanternFuelComponent emptyKeepingUpgrades() {
-        if (!autoRefuel) {
+        if (!autoRefuel && ambientParticles) {
             return EMPTY;
         }
-        return new LanternFuelComponent("", 0, 0, false, true, List.of());
+        return new LanternFuelComponent("", 0, 0, false, autoRefuel, List.of(), ambientParticles);
     }
 
     public static List<String> normalizeEffects(List<String> effects) {

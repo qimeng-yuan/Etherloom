@@ -67,7 +67,7 @@ public final class OmniDomainFuel implements LanternFuelType {
 
     @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
-        if (serverTick % 10 == 0) {
+        if (serverTick % 10 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
             level.sendParticles(
                     ParticleTypes.END_ROD,
                     player.getX(), player.getY() + 1.1, player.getZ(),

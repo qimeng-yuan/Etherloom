@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IMI",
+    "MPM",
+    "IMI"
+  ],
+  "key": {
+    "I": { "item": "etherloom:soulstone_ingot" },
+    "M": { "tag": "minecraft:soul_fire_base_blocks" },
+    "P": { "item": "etherloom:prism_core" }
+  },
+  "result": {
+    "id": "etherloom:soulstone_upgrade_core",
+    "count": 1
+  }
+}

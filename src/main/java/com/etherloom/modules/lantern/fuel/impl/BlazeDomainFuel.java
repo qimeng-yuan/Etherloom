@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -17,7 +16,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Blaze Powder fuel: projects a rapid Warmth Domain that negates freezing and slowness
+ * Blaze Powder fuel: projects a rapid Warmth Domain that negates powder-snow freezing
  * while swiftly clearing nearby cobwebs and powder snow.
  * On an Omni-Domain Lantern, dynamically respects upgraded clearing radius and cobweb string-drop toggle.
  */
@@ -67,7 +66,7 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
     @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
-        if (serverTick % 10 == 0) {
+        if (serverTick % 10 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
             level.sendParticles(
                     ParticleTypes.SMALL_FLAME,
                     player.getX(), player.getY() + 0.9, player.getZ(),
@@ -75,11 +74,9 @@ public final class BlazeDomainFuel implements LanternFuelType {
             );
         }
 
+        // Only negate powder-snow freezing; slowness immunity belongs exclusively to Soul Domain
         if (player.getTicksFrozen() > 0) {
             player.setTicksFrozen(0);
-        }
-        if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
-            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         }
 
         boolean isOmni = lanternStack.getItem() instanceof DomainLanternItem item && item.isOmniLantern();
