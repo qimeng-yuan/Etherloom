@@ -11,11 +11,12 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Central accessory query hub across Curios, Trinkets, and vanilla hand slots.
+ * Central accessory query hub across Curios, Accessories, Trinkets, and vanilla hand slots.
  * <p>
  * Priority order:
  * <ol>
  *   <li>Curios slots (when {@code curios} is loaded)</li>
+ *   <li>Accessories slots (when {@code accessories} is loaded)</li>
  *   <li>Trinkets slots (when {@code trinkets} is loaded)</li>
  *   <li>Vanilla Offhand &amp; Mainhand (always available)</li>
  * </ol>
@@ -25,6 +26,7 @@ public final class AccessoryCompat {
     private static final List<AccessoryProvider> PROVIDERS = new ArrayList<>();
     private static boolean initialized = false;
     private static boolean curiosLoaded = false;
+    private static boolean accessoriesLoaded = false;
     private static boolean trinketsLoaded = false;
 
     private AccessoryCompat() {
@@ -42,6 +44,13 @@ public final class AccessoryCompat {
             CuriosAccessoryProvider.tryCreate().ifPresent(provider -> {
                 PROVIDERS.add(provider);
                 curiosLoaded = true;
+            });
+        }
+
+        if (loader.isModLoaded("accessories")) {
+            AccessoriesAccessoryProvider.tryCreate().ifPresent(provider -> {
+                PROVIDERS.add(provider);
+                accessoriesLoaded = true;
             });
         }
 
@@ -64,14 +73,14 @@ public final class AccessoryCompat {
         return curiosLoaded;
     }
 
+    public static boolean isAccessoriesLoaded() {
+        return accessoriesLoaded;
+    }
+
     public static boolean isTrinketsLoaded() {
         return trinketsLoaded;
     }
 
-    /**
-     * Returns the first equipped {@link ItemStack} matching {@code predicate}
-     * according to provider priority (Curios -> Trinkets -> Offhand -> Mainhand).
-     */
     public static Optional<ItemStack> findFirstEquipped(LivingEntity entity, Predicate<ItemStack> predicate) {
         for (AccessoryProvider provider : PROVIDERS) {
             List<ItemStack> matches = provider.findEquipped(entity, predicate);
@@ -82,9 +91,6 @@ public final class AccessoryCompat {
         return Optional.empty();
     }
 
-    /**
-     * Returns all equipped {@link ItemStack}s matching {@code predicate} across all active providers.
-     */
     public static List<ItemStack> findAllEquipped(LivingEntity entity, Predicate<ItemStack> predicate) {
         List<ItemStack> results = new ArrayList<>();
         for (AccessoryProvider provider : PROVIDERS) {

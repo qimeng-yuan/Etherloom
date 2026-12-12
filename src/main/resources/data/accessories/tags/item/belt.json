@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "etherloom:soul_domain_lantern",
+    "etherloom:amethyst_domain_lantern",
+    "etherloom:blaze_domain_lantern",
+    "etherloom:omni_domain_lantern"
+  ]
+}
