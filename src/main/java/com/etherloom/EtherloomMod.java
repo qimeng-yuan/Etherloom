@@ -7,10 +7,13 @@ import com.etherloom.core.module.ModuleManager;
 import com.etherloom.core.registry.CreativeTabManager;
 import com.etherloom.modules.general.GeneralModule;
 import com.etherloom.modules.lantern.LanternModule;
-import net.fabricmc.api.ModInitializer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Main entrypoint for Etherloom (灵织万象).
+ * Main NeoForge entrypoint for Etherloom (灵织万象).
  * <p>
  * To add a new theme/feature later:
  * <ol>
@@ -19,26 +22,28 @@ import net.fabricmc.api.ModInitializer;
  *   <li>Register it below via {@link ModuleManager#register}</li>
  * </ol>
  */
-public final class EtherloomMod implements ModInitializer {
+@Mod(ModConstants.MOD_ID)
+public final class EtherloomMod {
 
     private static final CreativeTabManager CREATIVE_TAB_MANAGER = new CreativeTabManager();
 
-    @Override
-    public void onInitialize() {
-        ModConstants.LOGGER.info("[Etherloom] Starting multi-module initialization...");
+    public EtherloomMod(IEventBus modEventBus, ModContainer modContainer) {
+        ModConstants.LOGGER.info("[Etherloom] Starting multi-module NeoForge initialization...");
+
+        IEventBus gameEventBus = NeoForge.EVENT_BUS;
 
         // 1. Initialize shared core services
         AccessoryCompat.initialize();
-        PlayerTickBus.initialize();
+        PlayerTickBus.initialize(gameEventBus);
 
         // 2. Register feature modules (order determines Creative Mode tab order)
         ModuleManager.register(new GeneralModule());
         ModuleManager.register(new LanternModule());
 
-        // 3. Initialize all modules and register all Creative Mode tabs
-        ModuleManager.initializeAll(CREATIVE_TAB_MANAGER);
+        // 3. Register DeferredRegisters, game events, and all Creative Mode tabs
+        ModuleManager.initializeAll(modEventBus, gameEventBus, CREATIVE_TAB_MANAGER);
 
-        ModConstants.LOGGER.info("[Etherloom] Initialization complete.");
+        ModConstants.LOGGER.info("[Etherloom] NeoForge initialization complete.");
     }
 
     public static CreativeTabManager getCreativeTabManager() {

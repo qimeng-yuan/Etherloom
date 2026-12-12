@@ -4,18 +4,18 @@ import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,8 +34,8 @@ public class DomainLanternItem extends Item {
 
     private final String boundFuelId;
 
-    public DomainLanternItem(String boundFuelId, Settings settings) {
-        super(settings);
+    public DomainLanternItem(String boundFuelId, Properties properties) {
+        super(properties);
         this.boundFuelId = boundFuelId;
     }
 
@@ -52,11 +52,11 @@ public class DomainLanternItem extends Item {
     }
 
     public static LanternFuelComponent getFuelData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.LANTERN_FUEL, LanternFuelComponent.EMPTY);
+        return stack.getOrDefault(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY);
     }
 
     public static void setFuelData(ItemStack stack, LanternFuelComponent component) {
-        stack.set(LanternComponents.LANTERN_FUEL, component);
+        stack.set(LanternComponents.LANTERN_FUEL.get(), component);
     }
 
     public static boolean isActiveLantern(ItemStack stack) {
@@ -80,69 +80,72 @@ public class DomainLanternItem extends Item {
      * or enabled state update on the same lantern stack.
      */
     @Override
-    public boolean allowComponentsUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) {
-        return !(oldStack.isOf(this) && newStack.isOf(this));
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        ItemStack stack = user.getStackInHand(hand);
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
 
-        if (user.isSneaking()) {
-            boolean refueled = tryQuickRefuelFromInventory(world, user, stack, hand);
+        if (player.isShiftKeyDown()) {
+            boolean refueled = tryQuickRefuelFromInventory(level, player, stack, hand);
             if (refueled) {
-                return TypedActionResult.success(stack, world.isClient());
+                return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             }
         }
 
         LanternFuelComponent data = getFuelData(stack);
         if (!data.hasFuel()) {
-            if (!world.isClient()) {
-                Text fuelName = getBoundFuelType()
+            if (!level.isClientSide()) {
+                Component fuelName = getBoundFuelType()
                         .map(LanternFuelType::displayName)
-                        .orElse(Text.literal(boundFuelId));
-                user.sendMessage(
-                        Text.translatable("message.etherloom.lantern.empty_typed", fuelName).formatted(Formatting.GRAY),
+                        .orElse(Component.literal(boundFuelId));
+                player.displayClientMessage(
+                        Component.translatable("message.etherloom.lantern.empty_typed", fuelName).withStyle(ChatFormatting.GRAY),
                         true
                 );
-                world.playSound(null, user.getX(), user.getY(), user.getZ(),
-                        SoundEvents.BLOCK_LANTERN_HIT, SoundCategory.PLAYERS, 0.5f, 0.7f);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.LANTERN_HIT, SoundSource.PLAYERS, 0.5f, 0.7f);
             }
-            return TypedActionResult.fail(stack);
+            return InteractionResultHolder.fail(stack);
         }
 
         boolean nextState = !data.enabled();
-        if (!world.isClient()) {
+        if (!level.isClientSide()) {
             setFuelData(stack, data.withEnabled(nextState));
-            world.playSound(
-                    null, user.getX(), user.getY(), user.getZ(),
-                    nextState ? SoundEvents.ITEM_FLINTANDSTEEL_USE : SoundEvents.BLOCK_FIRE_EXTINGUISH,
-                    SoundCategory.PLAYERS,
+            level.playSound(
+                    null, player.getX(), player.getY(), player.getZ(),
+                    nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.PLAYERS,
                     0.7f,
                     nextState ? 1.15f : 1.0f
             );
             String key = nextState ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled";
-            user.sendMessage(Text.translatable(key).formatted(nextState ? Formatting.GOLD : Formatting.GRAY), true);
+            player.displayClientMessage(
+                    Component.translatable(key).withStyle(nextState ? ChatFormatting.GOLD : ChatFormatting.GRAY),
+                    true
+            );
         }
 
-        return TypedActionResult.success(stack, world.isClient());
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
-    private boolean tryQuickRefuelFromInventory(World world, PlayerEntity player, ItemStack lanternStack, Hand hand) {
+    private boolean tryQuickRefuelFromInventory(Level level, Player player, ItemStack lanternStack, InteractionHand hand) {
         LanternFuelComponent current = getFuelData(lanternStack);
 
-        Hand otherHand = hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND;
-        ItemStack otherHandStack = player.getStackInHand(otherHand);
-        if (tryConsumeFuelStack(world, player, lanternStack, current, otherHandStack)) {
+        InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack otherHandStack = player.getItemInHand(otherHand);
+        if (tryConsumeFuelStack(level, player, lanternStack, current, otherHandStack)) {
             return true;
         }
 
-        for (int i = 0; i < player.getInventory().size(); i++) {
-            ItemStack invStack = player.getInventory().getStack(i);
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack invStack = player.getInventory().getItem(i);
             if (invStack == lanternStack) {
                 continue;
             }
-            if (tryConsumeFuelStack(world, player, lanternStack, current, invStack)) {
+            if (tryConsumeFuelStack(level, player, lanternStack, current, invStack)) {
                 return true;
             }
         }
@@ -150,8 +153,8 @@ public class DomainLanternItem extends Item {
     }
 
     private boolean tryConsumeFuelStack(
-            World world,
-            PlayerEntity player,
+            Level level,
+            Player player,
             ItemStack lanternStack,
             LanternFuelComponent current,
             ItemStack candidate
@@ -166,21 +169,21 @@ public class DomainLanternItem extends Item {
             return false;
         }
 
-        if (!world.isClient()) {
+        if (!level.isClientSide()) {
             setFuelData(lanternStack, current.addFuel(fuel.id(), fuel.ticksPerIngredient(), fuel.maxFuelTicks()));
-            if (!player.getAbilities().creativeMode) {
-                candidate.decrement(1);
+            if (!player.getAbilities().instabuild) {
+                candidate.shrink(1);
             }
-            world.playSound(
+            level.playSound(
                     null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ITEM_BUNDLE_INSERT,
-                    SoundCategory.PLAYERS,
+                    SoundEvents.BUNDLE_INSERT,
+                    SoundSource.PLAYERS,
                     0.8f,
                     1.1f
             );
-            player.sendMessage(
-                    Text.translatable("message.etherloom.lantern.refueled", fuel.displayName())
-                            .setStyle(Style.EMPTY.withColor(fuel.colorRgb())),
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.lantern.refueled", fuel.displayName())
+                            .withStyle(Style.EMPTY.withColor(fuel.colorRgb())),
                     true
             );
         }
@@ -198,59 +201,59 @@ public class DomainLanternItem extends Item {
     }
 
     @Override
-    public boolean isItemBarVisible(ItemStack stack) {
+    public boolean isBarVisible(ItemStack stack) {
         return getFuelData(stack).hasFuel();
     }
 
     @Override
-    public int getItemBarStep(ItemStack stack) {
+    public int getBarWidth(ItemStack stack) {
         LanternFuelComponent data = getFuelData(stack);
         return Math.round(data.fuelRatio() * 13.0f);
     }
 
     @Override
-    public int getItemBarColor(ItemStack stack) {
+    public int getBarColor(ItemStack stack) {
         return getBoundFuelType()
                 .map(LanternFuelType::colorRgb)
                 .orElse(0xFFFFFF);
     }
 
     @Override
-    public boolean hasGlint(ItemStack stack) {
-        return getFuelData(stack).isActive() || super.hasGlint(stack);
+    public boolean isFoil(ItemStack stack) {
+        return getFuelData(stack).isActive() || super.isFoil(stack);
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         LanternFuelComponent data = getFuelData(stack);
         Optional<LanternFuelType> fuelOpt = getBoundFuelType();
 
         if (!data.hasFuel()) {
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.no_fuel").formatted(Formatting.DARK_GRAY));
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.no_fuel").withStyle(ChatFormatting.DARK_GRAY));
         } else {
-            Text statusText = data.enabled()
-                    ? Text.translatable("tooltip.etherloom.lantern.state_on").formatted(Formatting.GREEN)
-                    : Text.translatable("tooltip.etherloom.lantern.state_off").formatted(Formatting.GRAY);
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.state", statusText).formatted(Formatting.GRAY));
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.remaining", formatTicks(data.fuelTicks()))
-                    .formatted(Formatting.GRAY));
+            Component statusText = data.enabled()
+                    ? Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY);
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.state", statusText).withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.remaining", formatTicks(data.fuelTicks()))
+                    .withStyle(ChatFormatting.GRAY));
         }
 
         if (fuelOpt.isPresent()) {
             LanternFuelType fuel = fuelOpt.get();
-            Text coloredFuelName = fuel.displayName().copy().setStyle(Style.EMPTY.withColor(fuel.colorRgb()));
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.fuel_type", coloredFuelName).formatted(Formatting.GRAY));
-            tooltip.add(fuel.effectSummary().copy().formatted(Formatting.AQUA));
+            Component coloredFuelName = fuel.displayName().copy().withStyle(Style.EMPTY.withColor(fuel.colorRgb()));
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.fuel_type", coloredFuelName).withStyle(ChatFormatting.GRAY));
+            tooltip.add(fuel.effectSummary().copy().withStyle(ChatFormatting.AQUA));
         }
 
         if (data.autoRefuel()) {
-            tooltip.add(Text.translatable("tooltip.etherloom.lantern.auto_refuel_on").formatted(Formatting.GOLD));
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.auto_refuel_on").withStyle(ChatFormatting.GOLD));
         }
 
-        tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_use").formatted(Formatting.DARK_GRAY));
-        tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_slot").formatted(Formatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.etherloom.lantern.hint_use").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.etherloom.lantern.hint_slot").withStyle(ChatFormatting.DARK_GRAY));
 
-        super.appendTooltip(stack, context, tooltip, type);
+        super.appendHoverText(stack, context, tooltip, flag);
     }
 
     private static String formatTicks(int ticks) {

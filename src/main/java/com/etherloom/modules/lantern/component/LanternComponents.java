@@ -1,28 +1,30 @@
 package com.etherloom.modules.lantern.component;
 
 import com.etherloom.core.ModConstants;
-import net.minecraft.component.ComponentType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Registers Data Component types used by the Lantern & Light Domain module.
+ * Registers Data Component types used by the Lantern &amp; Light Domain module.
  */
 public final class LanternComponents {
 
-    public static final ComponentType<LanternFuelComponent> LANTERN_FUEL = Registry.register(
-            Registries.DATA_COMPONENT_TYPE,
-            ModConstants.id("lantern_fuel"),
-            ComponentType.<LanternFuelComponent>builder()
-                    .codec(LanternFuelComponent.CODEC)
-                    .packetCodec(LanternFuelComponent.PACKET_CODEC)
-                    .build()
-    );
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ModConstants.MOD_ID);
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternFuelComponent>> LANTERN_FUEL =
+            DATA_COMPONENTS.registerComponentType("lantern_fuel", builder -> builder
+                    .persistent(LanternFuelComponent.CODEC)
+                    .networkSynchronized(LanternFuelComponent.STREAM_CODEC)
+            );
 
     private LanternComponents() {
     }
 
-    public static void initialize() {
-        ModConstants.LOGGER.debug("[Etherloom] Registered lantern data components.");
+    public static void register(IEventBus modEventBus) {
+        DATA_COMPONENTS.register(modEventBus);
     }
 }

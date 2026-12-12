@@ -3,33 +3,29 @@ package com.etherloom.modules.lantern.fuel.impl;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
 /**
  * Soul Sand / Soul Soil fuel:
  * <ul>
- *   <li>Provides complete anti-slowdown protection (blocks Soul Sand / Honey velocity slowdown
- *       and grants Slowness status immunity via client+server Mixins)</li>
+ *   <li>Provides complete anti-slowdown protection (Soul Sand / Honey velocity immunity via Mixin
+ *       + Slowness immunity via NeoForge {@code MobEffectEvent.Applicable})</li>
  *   <li>Projects a Soul Ward domain that slows nearby undead mobs</li>
  * </ul>
  */
 public final class SoulDomainFuel implements LanternFuelType {
 
-    /**
-     * Checks whether {@code entity} currently has an active Soul or Omni Domain Lantern
-     * equipped in Curios, Trinkets, Offhand, or Mainhand. Safe to call on both client &amp; server.
-     */
     public static boolean hasActiveAntiSlowness(LivingEntity entity) {
         return AccessoryCompat.findFirstEquipped(entity, stack -> {
             if (!(stack.getItem() instanceof DomainLanternItem lantern)) {
@@ -60,12 +56,12 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 24_000; // 20 minutes
+        return 24_000;
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 4_800; // 4 minutes per Soul Sand / Soul Soil
+        return 4_800;
     }
 
     @Override
@@ -75,42 +71,39 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public boolean matchesIngredient(ItemStack stack) {
-        return stack.isOf(Items.SOUL_SAND) || stack.isOf(Items.SOUL_SOIL);
+        return stack.is(Items.SOUL_SAND) || stack.is(Items.SOUL_SOIL);
     }
 
     @Override
-    public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
-        // Immediately cleanse any pre-existing Slowness when the lantern is active
-        if (player.hasStatusEffect(StatusEffects.SLOWNESS)) {
-            player.removeStatusEffect(StatusEffects.SLOWNESS);
+    public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
+        if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         }
 
-        // Gentle ambient soul particles every 10 ticks
         if (serverTick % 10 == 0) {
-            world.spawnParticles(
+            level.sendParticles(
                     ParticleTypes.SOUL_FIRE_FLAME,
                     player.getX(), player.getY() + 0.9, player.getZ(),
                     2, 0.45, 0.25, 0.45, 0.01
             );
         }
 
-        // Apply undead ward aura once per second
         if (serverTick % 20 != 0) {
             return;
         }
 
-        Box auraBox = player.getBoundingBox().expand(domainRadius());
-        List<LivingEntity> undeadEntities = world.getEntitiesByClass(
+        AABB auraBox = player.getBoundingBox().inflate(domainRadius());
+        List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
                 LivingEntity.class,
                 auraBox,
-                entity -> entity != player && entity.isAlive() && entity.getType().isIn(EntityTypeTags.UNDEAD)
+                entity -> entity != player && entity.isAlive() && entity.getType().is(EntityTypeTags.UNDEAD)
         );
 
         for (LivingEntity undead : undeadEntities) {
-            undead.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 50, 1, true, true));
-            world.spawnParticles(
+            undead.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 1, true, true));
+            level.sendParticles(
                     ParticleTypes.SOUL_FIRE_FLAME,
-                    undead.getX(), undead.getY() + undead.getHeight() * 0.6, undead.getZ(),
+                    undead.getX(), undead.getY() + undead.getBbHeight() * 0.6, undead.getZ(),
                     3, 0.3, 0.3, 0.3, 0.015
             );
         }

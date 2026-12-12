@@ -1,8 +1,8 @@
 package com.etherloom.core.compat;
 
 import com.etherloom.core.ModConstants;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -12,8 +12,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Soft-dependency runtime bridge for wisp-forest Accessories API (Fabric 1.21.1).
- * Handles both {@code getEquipped(Predicate)} and {@code getAllEquipped()} variants cleanly.
+ * Soft-dependency runtime bridge for wisp-forest Accessories API on NeoForge 1.21.1.
  */
 public final class AccessoriesAccessoryProvider implements AccessoryProvider {
 
@@ -34,7 +33,7 @@ public final class AccessoriesAccessoryProvider implements AccessoryProvider {
     public static Optional<AccessoriesAccessoryProvider> tryCreate() {
         try {
             Class<?> capabilityClass = Class.forName("io.wispforest.accessories.api.AccessoriesCapability");
-            Method getMethod = null;
+            Method getMethod;
             try {
                 getMethod = capabilityClass.getMethod("get", LivingEntity.class);
             } catch (NoSuchMethodException ignored) {
@@ -45,7 +44,7 @@ public final class AccessoriesAccessoryProvider implements AccessoryProvider {
             try {
                 getEquippedPred = capabilityClass.getMethod("getEquipped", Predicate.class);
             } catch (NoSuchMethodException ignored) {
-                // Will fall back to getAllEquipped()
+                // Fall back to getAllEquipped()
             }
 
             Method getAllEquipped = null;
@@ -65,10 +64,7 @@ public final class AccessoriesAccessoryProvider implements AccessoryProvider {
             ModConstants.LOGGER.info("[Etherloom] Successfully linked with Accessories API.");
             return Optional.of(new AccessoriesAccessoryProvider(getMethod, getEquippedPred, getAllEquipped));
         } catch (Throwable throwable) {
-            ModConstants.LOGGER.warn(
-                    "[Etherloom] Accessories mod detected, but API bridge failed to bind: {}",
-                    throwable.getMessage()
-            );
+            ModConstants.LOGGER.warn("[Etherloom] Accessories detected, but API bridge failed to bind: {}", throwable.getMessage());
             return Optional.empty();
         }
     }

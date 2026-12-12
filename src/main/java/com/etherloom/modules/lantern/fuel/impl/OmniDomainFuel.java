@@ -2,10 +2,10 @@ package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.LanternItems;
-import net.minecraft.item.ItemStack;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -38,12 +38,12 @@ public final class OmniDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 36_000; // 30 minutes
+        return 36_000;
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 7_200; // 6 minutes per Ether Amalgam
+        return 7_200;
     }
 
     @Override
@@ -58,13 +58,13 @@ public final class OmniDomainFuel implements LanternFuelType {
 
     @Override
     public boolean matchesIngredient(ItemStack stack) {
-        return stack.isOf(LanternItems.ETHER_AMALGAM);
+        return stack.is(LanternItems.ETHER_AMALGAM.get());
     }
 
     @Override
-    public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
+    public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (serverTick % 10 == 0) {
-            world.spawnParticles(
+            level.sendParticles(
                     ParticleTypes.END_ROD,
                     player.getX(), player.getY() + 1.1, player.getZ(),
                     1, 0.45, 0.3, 0.45, 0.01
@@ -72,7 +72,7 @@ public final class OmniDomainFuel implements LanternFuelType {
         }
 
         for (LanternFuelType delegate : delegates) {
-            delegate.tickDomain(world, player, lanternStack, serverTick);
+            delegate.tickDomain(level, player, lanternStack, serverTick);
         }
     }
 }

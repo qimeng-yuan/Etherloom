@@ -4,35 +4,33 @@ import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.SpecialCraftingRecipe;
-import net.minecraft.recipe.book.CraftingRecipeCategory;
-import net.minecraft.recipe.input.CraftingRecipeInput;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.world.World;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.Level;
 
 import java.util.Optional;
 
 /**
- * Special crafting recipe allowing players to load or top up any Domain Lantern
+ * Custom crafting recipe allowing players to top up any attuned Domain Lantern
  * with compatible fuel items directly in the crafting grid.
- * <p>
- * Example: Empty {@code domain_lantern} + Soul Sand -> {@code 光域提灯·魂火}.
  */
-public class LanternFuelingRecipe extends SpecialCraftingRecipe {
+public class LanternFuelingRecipe extends CustomRecipe {
 
-    public LanternFuelingRecipe(CraftingRecipeCategory category) {
+    public LanternFuelingRecipe(CraftingBookCategory category) {
         super(category);
     }
 
     @Override
-    public boolean matches(CraftingRecipeInput input, World world) {
+    public boolean matches(CraftingInput input, Level level) {
         return analyze(input) != null;
     }
 
     @Override
-    public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup lookup) {
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         FuelingMatch match = analyze(input);
         if (match == null) {
             return ItemStack.EMPTY;
@@ -51,30 +49,30 @@ public class LanternFuelingRecipe extends SpecialCraftingRecipe {
     }
 
     @Override
-    public boolean fits(int width, int height) {
+    public boolean canCraftInDimensions(int width, int height) {
         return width * height >= 2;
     }
 
     @Override
     public RecipeSerializer<?> getSerializer() {
-        return LanternRecipes.LANTERN_FUELING;
+        return LanternRecipes.LANTERN_FUELING.get();
     }
 
-    private static FuelingMatch analyze(CraftingRecipeInput input) {
+    private static FuelingMatch analyze(CraftingInput input) {
         ItemStack lanternStack = ItemStack.EMPTY;
         DomainLanternItem lanternItem = null;
         LanternFuelType detectedFuel = null;
         int fuelCount = 0;
 
-        for (int i = 0; i < input.getSize(); i++) {
-            ItemStack stack = input.getStackInSlot(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;
             }
 
             if (stack.getItem() instanceof DomainLanternItem item) {
                 if (!lanternStack.isEmpty()) {
-                    return null; // Only one lantern per craft
+                    return null;
                 }
                 lanternStack = stack;
                 lanternItem = item;
@@ -83,14 +81,14 @@ public class LanternFuelingRecipe extends SpecialCraftingRecipe {
 
             Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findByIngredient(stack);
             if (fuelOpt.isEmpty()) {
-                return null; // Unknown item in grid
+                return null;
             }
 
             LanternFuelType fuel = fuelOpt.get();
             if (detectedFuel == null) {
                 detectedFuel = fuel;
             } else if (!detectedFuel.id().equals(fuel.id())) {
-                return null; // Cannot mix different fuel types in one craft
+                return null;
             }
             fuelCount++;
         }

@@ -1,14 +1,13 @@
 package com.etherloom.core.module;
 
 import com.etherloom.core.registry.CreativeTabManager;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * Contract for an independent feature/theme module inside Etherloom.
  * <p>
- * Because this mod intentionally supports multiple unrelated themes, each new
- * theme should live under {@code com.etherloom.modules.<name>} and implement
- * this interface so its items, components, events, and dedicated creative tab(s)
- * stay cleanly isolated.
+ * Each theme lives under {@code com.etherloom.modules.<name>} and owns its own
+ * DeferredRegisters, game events, and dedicated creative inventory tab(s).
  */
 public interface ModModule {
 
@@ -18,13 +17,18 @@ public interface ModModule {
     String id();
 
     /**
-     * Register components, blocks, items, recipes, and server event listeners.
+     * Attach module {@code DeferredRegister}s and mod-lifecycle listeners to {@code modEventBus}.
      */
-    void onInitialize();
+    void register(IEventBus modEventBus);
 
     /**
-     * Register one or more creative mode inventory tabs owned by this module,
-     * or append items to an existing tab via {@link CreativeTabManager}.
+     * Register runtime gameplay listeners on {@code NeoForge.EVENT_BUS} or shared buses.
+     */
+    default void registerGameEvents(IEventBus gameEventBus) {
+    }
+
+    /**
+     * Define one or more Creative Mode inventory tabs owned by this module.
      */
     default void registerCreativeTabs(CreativeTabManager tabManager) {
     }

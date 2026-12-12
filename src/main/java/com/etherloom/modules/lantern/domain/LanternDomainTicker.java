@@ -5,36 +5,47 @@ import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 
 import java.util.Optional;
 
 /**
- * Server-side tick processor for active Domain Lanterns equipped in Curios,
- * Trinkets, Offhand, or Mainhand. Handles domain execution, fuel consumption,
- * and Auto-Refuel Core automatic inventory refueling.
+ * Server-side tick processor and NeoForge event handler for active Domain Lanterns
+ * equipped in Curios, Accessories, Offhand, or Mainhand.
  */
 public final class LanternDomainTicker {
 
-    private static final int TICK_INTERVAL = 5; // 4 times per second for responsive clearing & protection
+    private static final int TICK_INTERVAL = 5; // 4 times per second
     private static final int AUTO_REFUEL_THRESHOLD_TICKS = 100; // Auto-refuel when <= 5 seconds left
 
     private LanternDomainTicker() {
     }
 
-    public static void initialize() {
+    public static void registerGameEvents(IEventBus gameEventBus) {
         PlayerTickBus.register(LanternDomainTicker::onPlayerTick);
+
+        // Native NeoForge Slowness immunity event for Soul & Omni Domain Lanterns
+        gameEventBus.addListener(MobEffectEvent.Applicable.class, event -> {
+            if (event.getEffectInstance().is(MobEffects.MOVEMENT_SLOWDOWN)
+                    && SoulDomainFuel.hasActiveAntiSlowness(event.getEntity())) {
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+            }
+        });
     }
 
-    private static void onPlayerTick(ServerPlayerEntity player, long serverTick) {
+    private static void onPlayerTick(ServerPlayer player, long serverTick) {
         if (serverTick % TICK_INTERVAL != 0) {
             return;
         }
@@ -55,19 +66,16 @@ public final class LanternDomainTicker {
             return;
         }
 
-        ServerWorld world = player.getServerWorld();
+        ServerLevel level = player.serverLevel();
         LanternFuelType fuelType = fuelTypeOpt.get();
 
-        // Execute active light-domain effect
-        fuelType.tickDomain(world, player, lanternStack, serverTick);
+        fuelType.tickDomain(level, player, lanternStack, serverTick);
 
-        // Drain fuel in survival/adventure modes
-        if (!player.getAbilities().creativeMode) {
+        if (!player.getAbilities().instabuild) {
             LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL);
 
-            // Auto-Refuel Core: top up automatically from inventory before fuel runs out
             if (fuelData.autoRefuel() && nextData.fuelTicks() <= AUTO_REFUEL_THRESHOLD_TICKS) {
-                LanternFuelComponent refueled = tryAutoRefuel(world, player, fuelData, nextData, fuelType);
+                LanternFuelComponent refueled = tryAutoRefuel(level, player, fuelData, nextData, fuelType);
                 if (refueled != null) {
                     nextData = refueled;
                 }
@@ -76,15 +84,15 @@ public final class LanternDomainTicker {
             DomainLanternItem.setFuelData(lanternStack, nextData);
 
             if (!nextData.hasFuel()) {
-                world.playSound(
+                level.playSound(
                         null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.BLOCK_FIRE_EXTINGUISH,
-                        SoundCategory.PLAYERS,
+                        SoundEvents.FIRE_EXTINGUISH,
+                        SoundSource.PLAYERS,
                         0.6f,
                         0.9f
                 );
-                player.sendMessage(
-                        Text.translatable("message.etherloom.lantern.depleted").formatted(Formatting.RED),
+                player.displayClientMessage(
+                        Component.translatable("message.etherloom.lantern.depleted").withStyle(ChatFormatting.RED),
                         true
                 );
             }
@@ -92,32 +100,32 @@ public final class LanternDomainTicker {
     }
 
     private static LanternFuelComponent tryAutoRefuel(
-            ServerWorld world,
-            ServerPlayerEntity player,
+            ServerLevel level,
+            ServerPlayer player,
             LanternFuelComponent previousData,
             LanternFuelComponent afterConsume,
             LanternFuelType fuelType
     ) {
-        for (int i = 0; i < player.getInventory().size(); i++) {
-            ItemStack invStack = player.getInventory().getStack(i);
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack invStack = player.getInventory().getItem(i);
             if (!fuelType.matchesIngredient(invStack)) {
                 continue;
             }
 
-            invStack.decrement(1);
+            invStack.shrink(1);
             int baseTicks = afterConsume.hasFuel() ? afterConsume.fuelTicks() : 0;
             int updatedTicks = Math.min(fuelType.maxFuelTicks(), baseTicks + fuelType.ticksPerIngredient());
 
-            world.playSound(
+            level.playSound(
                     null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ITEM_BUNDLE_INSERT,
-                    SoundCategory.PLAYERS,
+                    SoundEvents.BUNDLE_INSERT,
+                    SoundSource.PLAYERS,
                     0.45f,
                     1.2f
             );
-            player.sendMessage(
-                    Text.translatable("message.etherloom.lantern.auto_refueled", fuelType.shortName())
-                            .setStyle(Style.EMPTY.withColor(fuelType.colorRgb())),
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.lantern.auto_refueled", fuelType.shortName())
+                            .withStyle(Style.EMPTY.withColor(fuelType.colorRgb())),
                     true
             );
 

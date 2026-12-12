@@ -3,8 +3,8 @@ package com.etherloom.modules.lantern.component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 
 /**
  * Minecraft 1.21.1 Data Component storing the fuel state and upgrades of a Domain Lantern.
@@ -26,12 +26,12 @@ public record LanternFuelComponent(
             Codec.BOOL.optionalFieldOf("auto_refuel", false).forGetter(LanternFuelComponent::autoRefuel)
     ).apply(instance, LanternFuelComponent::new));
 
-    public static final PacketCodec<ByteBuf, LanternFuelComponent> PACKET_CODEC = PacketCodec.tuple(
-            PacketCodecs.STRING, LanternFuelComponent::fuelId,
-            PacketCodecs.VAR_INT, LanternFuelComponent::fuelTicks,
-            PacketCodecs.VAR_INT, LanternFuelComponent::maxFuelTicks,
-            PacketCodecs.BOOL, LanternFuelComponent::enabled,
-            PacketCodecs.BOOL, LanternFuelComponent::autoRefuel,
+    public static final StreamCodec<ByteBuf, LanternFuelComponent> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, LanternFuelComponent::fuelId,
+            ByteBufCodecs.VAR_INT, LanternFuelComponent::fuelTicks,
+            ByteBufCodecs.VAR_INT, LanternFuelComponent::maxFuelTicks,
+            ByteBufCodecs.BOOL, LanternFuelComponent::enabled,
+            ByteBufCodecs.BOOL, LanternFuelComponent::autoRefuel,
             LanternFuelComponent::new
     );
 

@@ -1,28 +1,27 @@
 package com.etherloom.modules.general;
 
 import com.etherloom.core.ModConstants;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
+import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * Shared cross-module materials and utility items.
  */
 public final class GeneralItems {
 
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ModConstants.MOD_ID);
+
     /**
      * Universal crafting core shared across multiple Etherloom modules.
      */
-    public static final Item PRISM_CORE = register("prism_core", new Item(new Item.Settings()));
+    public static final DeferredItem<Item> PRISM_CORE = ITEMS.registerSimpleItem("prism_core");
 
     private GeneralItems() {
     }
 
-    private static Item register(String name, Item item) {
-        return Registry.register(Registries.ITEM, ModConstants.id(name), item);
-    }
-
-    public static void initialize() {
-        ModConstants.LOGGER.debug("[Etherloom] Registered general module items.");
+    public static void register(IEventBus modEventBus) {
+        ITEMS.register(modEventBus);
     }
 }

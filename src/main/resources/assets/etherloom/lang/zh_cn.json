@@ -38,7 +38,7 @@
   "tooltip.etherloom.lantern.remaining": "剩余时间：%s",
   "tooltip.etherloom.lantern.auto_refuel_on": "✦ 自动续燃：已安装（将自动消耗背包中对应燃料）",
   "tooltip.etherloom.lantern.hint_use": "右键开关 | 潜行+右键 或 合成台补充对应燃料",
-  "tooltip.etherloom.lantern.hint_slot": "支持佩戴：副手 / 主手 / Curios 腰带槽 / Trinkets 腰带槽",
+  "tooltip.etherloom.lantern.hint_slot": "支持佩戴：副手 / 主手 / Curios 腰带槽 / Accessories 腰带槽",
 
   "tooltip.etherloom.auto_refuel_core.desc": "与任意已调谐的光域提灯在合成台合成后，赋予自动续燃能力",
   "tooltip.etherloom.auto_refuel_core.usage": "燃料即将耗尽时，自动消耗背包内匹配的燃料进行补充",

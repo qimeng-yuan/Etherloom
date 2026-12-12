@@ -1,17 +1,17 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Blaze Powder fuel: projects a rapid Warmth Domain that negates freezing and
@@ -38,12 +38,12 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 24_000; // 20 minutes
+        return 24_000;
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 4_800; // 4 minutes per Blaze Powder
+        return 4_800;
     }
 
     @Override
@@ -53,41 +53,38 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
     @Override
     public boolean matchesIngredient(ItemStack stack) {
-        return stack.isOf(Items.BLAZE_POWDER);
+        return stack.is(Items.BLAZE_POWDER);
     }
 
     @Override
-    public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
-        // Warm ember trail
+    public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (serverTick % 10 == 0) {
-            world.spawnParticles(
+            level.sendParticles(
                     ParticleTypes.SMALL_FLAME,
                     player.getX(), player.getY() + 0.9, player.getZ(),
                     2, 0.4, 0.25, 0.4, 0.01
             );
         }
 
-        // Negate powder-snow freezing and slowness every 5 ticks
-        if (player.getFrozenTicks() > 0) {
-            player.setFrozenTicks(0);
+        if (player.getTicksFrozen() > 0) {
+            player.setTicksFrozen(0);
         }
-        if (player.hasStatusEffect(StatusEffects.SLOWNESS)) {
-            player.removeStatusEffect(StatusEffects.SLOWNESS);
+        if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         }
 
-        // Rapidly clear cobwebs and powder snow on every 5-tick pulse (4x/sec)
-        BlockPos origin = player.getBlockPos();
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos origin = player.blockPosition();
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
         boolean clearedAny = false;
 
         for (int dx = -CLEAR_OBSTACLE_RADIUS; dx <= CLEAR_OBSTACLE_RADIUS; dx++) {
             for (int dy = -1; dy <= 3; dy++) {
                 for (int dz = -CLEAR_OBSTACLE_RADIUS; dz <= CLEAR_OBSTACLE_RADIUS; dz++) {
                     mutable.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-                    BlockState state = world.getBlockState(mutable);
-                    if (state.isOf(Blocks.COBWEB) || state.isOf(Blocks.POWDER_SNOW)) {
-                        world.setBlockState(mutable, Blocks.AIR.getDefaultState());
-                        world.spawnParticles(
+                    BlockState state = level.getBlockState(mutable);
+                    if (state.is(Blocks.COBWEB) || state.is(Blocks.POWDER_SNOW)) {
+                        level.setBlockAndUpdate(mutable, Blocks.AIR.defaultBlockState());
+                        level.sendParticles(
                                 ParticleTypes.FLAME,
                                 mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5,
                                 4, 0.25, 0.25, 0.25, 0.02
@@ -99,11 +96,11 @@ public final class BlazeDomainFuel implements LanternFuelType {
         }
 
         if (clearedAny && serverTick % 10 == 0) {
-            world.playSound(
+            level.playSound(
                     null,
                     player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.BLOCK_FIRE_EXTINGUISH,
-                    SoundCategory.PLAYERS,
+                    SoundEvents.FIRE_EXTINGUISH,
+                    SoundSource.PLAYERS,
                     0.25f,
                     1.35f
             );

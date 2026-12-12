@@ -38,7 +38,7 @@
   "tooltip.etherloom.lantern.remaining": "Remaining: %s",
   "tooltip.etherloom.lantern.auto_refuel_on": "✦ Auto-Refuel: Installed (pulls matching fuel from inventory)",
   "tooltip.etherloom.lantern.hint_use": "Right-click to toggle | Sneak + Right-click or craft to refuel",
-  "tooltip.etherloom.lantern.hint_slot": "Equippable: Offhand / Mainhand / Curios Belt / Trinkets Belt",
+  "tooltip.etherloom.lantern.hint_slot": "Equippable: Offhand / Mainhand / Curios Belt / Accessories Belt",
 
   "tooltip.etherloom.auto_refuel_core.desc": "Craft with any attuned Domain Lantern to enable automatic refueling",
   "tooltip.etherloom.auto_refuel_core.usage": "Automatically consumes matching fuel from your inventory when running low",

@@ -5,7 +5,7 @@ import com.etherloom.modules.lantern.fuel.impl.AmethystDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.BlazeDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.OmniDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -72,13 +72,5 @@ public final class LanternFuelRegistry {
 
     public static Collection<LanternFuelType> all() {
         return Collections.unmodifiableCollection(FUELS.values());
-    }
-
-    public static List<LanternFuelType> standardFuels() {
-        return FUELS.values().stream().filter(fuel -> !fuel.isOmniOnly()).toList();
-    }
-
-    public static List<LanternFuelType> omniFuels() {
-        return FUELS.values().stream().filter(LanternFuelType::isOmniOnly).toList();
     }
 }

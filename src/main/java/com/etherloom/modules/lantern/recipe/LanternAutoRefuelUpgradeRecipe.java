@@ -3,31 +3,31 @@ package com.etherloom.modules.lantern.recipe;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.SpecialCraftingRecipe;
-import net.minecraft.recipe.book.CraftingRecipeCategory;
-import net.minecraft.recipe.input.CraftingRecipeInput;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.world.World;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.Level;
 
 /**
- * Special crafting recipe that installs an {@link LanternItems#AUTO_REFUEL_CORE}
- * onto any Domain Lantern (including the Omni-Domain Lantern), preserving fuel state.
+ * Custom crafting recipe that installs an {@link LanternItems#AUTO_REFUEL_CORE}
+ * onto any attuned Domain Lantern, preserving its current fuel state.
  */
-public class LanternAutoRefuelUpgradeRecipe extends SpecialCraftingRecipe {
+public class LanternAutoRefuelUpgradeRecipe extends CustomRecipe {
 
-    public LanternAutoRefuelUpgradeRecipe(CraftingRecipeCategory category) {
+    public LanternAutoRefuelUpgradeRecipe(CraftingBookCategory category) {
         super(category);
     }
 
     @Override
-    public boolean matches(CraftingRecipeInput input, World world) {
+    public boolean matches(CraftingInput input, Level level) {
         return findTargetLantern(input) != null;
     }
 
     @Override
-    public ItemStack craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup lookup) {
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         ItemStack lanternStack = findTargetLantern(input);
         if (lanternStack == null) {
             return ItemStack.EMPTY;
@@ -40,21 +40,21 @@ public class LanternAutoRefuelUpgradeRecipe extends SpecialCraftingRecipe {
     }
 
     @Override
-    public boolean fits(int width, int height) {
+    public boolean canCraftInDimensions(int width, int height) {
         return width * height >= 2;
     }
 
     @Override
     public RecipeSerializer<?> getSerializer() {
-        return LanternRecipes.LANTERN_AUTO_REFUEL_UPGRADE;
+        return LanternRecipes.LANTERN_AUTO_REFUEL_UPGRADE.get();
     }
 
-    private static ItemStack findTargetLantern(CraftingRecipeInput input) {
+    private static ItemStack findTargetLantern(CraftingInput input) {
         ItemStack lanternStack = ItemStack.EMPTY;
         boolean hasCore = false;
 
-        for (int i = 0; i < input.getSize(); i++) {
-            ItemStack stack = input.getStackInSlot(i);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;
             }
@@ -64,7 +64,7 @@ public class LanternAutoRefuelUpgradeRecipe extends SpecialCraftingRecipe {
                     return null;
                 }
                 lanternStack = stack;
-            } else if (stack.isOf(LanternItems.AUTO_REFUEL_CORE)) {
+            } else if (stack.is(LanternItems.AUTO_REFUEL_CORE.get())) {
                 if (hasCore) {
                     return null;
                 }
@@ -80,7 +80,7 @@ public class LanternAutoRefuelUpgradeRecipe extends SpecialCraftingRecipe {
 
         LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
         if (data.autoRefuel()) {
-            return null; // Already upgraded
+            return null;
         }
 
         return lanternStack;

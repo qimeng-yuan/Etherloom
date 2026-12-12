@@ -1,9 +1,9 @@
 package com.etherloom.core.compat;
 
 import com.etherloom.core.ModConstants;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,15 +11,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Central accessory query hub across Curios, Accessories, Trinkets, and vanilla hand slots.
- * <p>
- * Priority order:
- * <ol>
- *   <li>Curios slots (when {@code curios} is loaded)</li>
- *   <li>Accessories slots (when {@code accessories} is loaded)</li>
- *   <li>Trinkets slots (when {@code trinkets} is loaded)</li>
- *   <li>Vanilla Offhand &amp; Mainhand (always available)</li>
- * </ol>
+ * Central accessory query hub across official Curios API, Accessories, and vanilla hand slots.
  */
 public final class AccessoryCompat {
 
@@ -27,7 +19,6 @@ public final class AccessoryCompat {
     private static boolean initialized = false;
     private static boolean curiosLoaded = false;
     private static boolean accessoriesLoaded = false;
-    private static boolean trinketsLoaded = false;
 
     private AccessoryCompat() {
     }
@@ -38,26 +29,19 @@ public final class AccessoryCompat {
         }
         initialized = true;
 
-        FabricLoader loader = FabricLoader.getInstance();
+        ModList modList = ModList.get();
 
-        if (loader.isModLoaded("curiosfabric") || loader.isModLoaded("curios")) {
+        if (modList.isLoaded("curios")) {
             CuriosAccessoryProvider.tryCreate().ifPresent(provider -> {
                 PROVIDERS.add(provider);
                 curiosLoaded = true;
             });
         }
 
-        if (loader.isModLoaded("accessories")) {
+        if (modList.isLoaded("accessories")) {
             AccessoriesAccessoryProvider.tryCreate().ifPresent(provider -> {
                 PROVIDERS.add(provider);
                 accessoriesLoaded = true;
-            });
-        }
-
-        if (loader.isModLoaded("trinkets")) {
-            TrinketsAccessoryProvider.tryCreate().ifPresent(provider -> {
-                PROVIDERS.add(provider);
-                trinketsLoaded = true;
             });
         }
 
@@ -75,10 +59,6 @@ public final class AccessoryCompat {
 
     public static boolean isAccessoriesLoaded() {
         return accessoriesLoaded;
-    }
-
-    public static boolean isTrinketsLoaded() {
-        return trinketsLoaded;
     }
 
     public static Optional<ItemStack> findFirstEquipped(LivingEntity entity, Predicate<ItemStack> predicate) {

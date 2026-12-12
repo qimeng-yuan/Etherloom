@@ -1,20 +1,20 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
-import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -47,12 +47,12 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 18_000; // 15 minutes
+        return 18_000;
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 3_600; // 3 minutes per Amethyst Shard
+        return 3_600;
     }
 
     @Override
@@ -62,31 +62,29 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
     @Override
     public boolean matchesIngredient(ItemStack stack) {
-        return stack.isOf(Items.AMETHYST_SHARD);
+        return stack.is(Items.AMETHYST_SHARD);
     }
 
     @Override
-    public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
-        // Subtle ambient crystal glint
+    public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (serverTick % 10 == 0) {
-            world.spawnParticles(
+            level.sendParticles(
                     ParticleTypes.ENCHANT,
                     player.getX(), player.getY() + 1.0, player.getZ(),
                     2, 0.4, 0.3, 0.4, 0.02
             );
         }
 
-        // Resonance scan pulse every 1.5 seconds (30 ticks)
         if (serverTick % 30 != 0) {
             return;
         }
 
-        BlockPos origin = player.getBlockPos();
+        BlockPos origin = player.blockPosition();
         int radius = (int) Math.round(domainRadius());
         int radiusSq = radius * radius;
         List<DetectedOre> foundOres = new ArrayList<>();
 
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dy = -radius; dy <= radius; dy++) {
                 for (int dz = -radius; dz <= radius; dz++) {
@@ -94,9 +92,9 @@ public final class AmethystDomainFuel implements LanternFuelType {
                         continue;
                     }
                     mutable.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-                    BlockState state = world.getBlockState(mutable);
-                    if (state.isIn(ConventionalBlockTags.ORES)) {
-                        foundOres.add(new DetectedOre(mutable.toImmutable(), state));
+                    BlockState state = level.getBlockState(mutable);
+                    if (state.is(Tags.Blocks.ORES)) {
+                        foundOres.add(new DetectedOre(mutable.immutable(), state));
                     }
                 }
             }
@@ -106,32 +104,31 @@ public final class AmethystDomainFuel implements LanternFuelType {
             return;
         }
 
-        foundOres.sort(Comparator.comparingDouble(ore -> ore.pos().getSquaredDistance(origin)));
-        Vec3d playerCenter = player.getPos().add(0.0, 1.0, 0.0);
+        foundOres.sort(Comparator.comparingDouble(ore -> ore.pos().distSqr(origin)));
+        Vec3 playerCenter = player.position().add(0.0, 1.0, 0.0);
 
         int count = Math.min(MAX_HIGHLIGHTED_ORES, foundOres.size());
         for (int i = 0; i < count; i++) {
             DetectedOre ore = foundOres.get(i);
-            Vec3d oreCenter = Vec3d.ofCenter(ore.pos());
-            int oreRgb = resolveOreColorRgb(world, ore.pos(), ore.state());
+            Vec3 oreCenter = Vec3.atCenterOf(ore.pos());
+            int oreRgb = resolveOreColorRgb(level, ore.pos(), ore.state());
             Vector3f colorVec = rgbToVector(oreRgb);
 
-            DustParticleEffect oreBurst = new DustParticleEffect(colorVec, 1.35f);
-            world.spawnParticles(
+            DustParticleOptions oreBurst = new DustParticleOptions(colorVec, 1.35f);
+            level.sendParticles(
                     oreBurst,
                     oreCenter.x, oreCenter.y, oreCenter.z,
                     6, 0.42, 0.42, 0.42, 0.0
             );
 
-            // Directional resonance trail pointing toward the nearest ore in its exact color
             if (i == 0) {
-                DustParticleEffect trailDust = new DustParticleEffect(colorVec, 1.0f);
-                Vec3d direction = oreCenter.subtract(playerCenter);
+                DustParticleOptions trailDust = new DustParticleOptions(colorVec, 1.0f);
+                Vec3 direction = oreCenter.subtract(playerCenter);
                 int steps = 6;
                 for (int s = 1; s <= steps; s++) {
                     double t = (double) s / (steps + 1);
-                    Vec3d point = playerCenter.add(direction.multiply(t));
-                    world.spawnParticles(
+                    Vec3 point = playerCenter.add(direction.scale(t));
+                    level.sendParticles(
                             trailDust,
                             point.x, point.y, point.z,
                             2, 0.06, 0.06, 0.06, 0.0
@@ -140,17 +137,17 @@ public final class AmethystDomainFuel implements LanternFuelType {
             }
         }
 
-        world.playSound(
+        level.playSound(
                 null,
                 player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
-                SoundCategory.PLAYERS,
+                SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS,
                 0.35f,
-                1.15f + world.getRandom().nextFloat() * 0.25f
+                1.15f + level.getRandom().nextFloat() * 0.25f
         );
     }
 
-    private static int resolveOreColorRgb(ServerWorld world, BlockPos pos, BlockState state) {
+    private static int resolveOreColorRgb(ServerLevel level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
         if (block == Blocks.COAL_ORE || block == Blocks.DEEPSLATE_COAL_ORE) {
             return 0x2E2E32;
@@ -183,8 +180,7 @@ public final class AmethystDomainFuel implements LanternFuelType {
             return 0x8C583A;
         }
 
-        // Modded ore fallback: use block map color when distinct from plain stone gray
-        int mapColor = state.getMapColor(world, pos).color;
+        int mapColor = state.getMapColor(level, pos).col;
         if (mapColor != 0 && mapColor != 0x707070 && mapColor != 0x646464) {
             return mapColor;
         }

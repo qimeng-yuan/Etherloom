@@ -1,32 +1,31 @@
 package com.etherloom.modules.lantern.recipe;
 
 import com.etherloom.core.ModConstants;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.SpecialRecipeSerializer;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * Registers custom crafting recipe serializers for the Lantern module.
  */
 public final class LanternRecipes {
 
-    public static final RecipeSerializer<LanternFuelingRecipe> LANTERN_FUELING = Registry.register(
-            Registries.RECIPE_SERIALIZER,
-            ModConstants.id("lantern_fueling"),
-            new SpecialRecipeSerializer<>(LanternFuelingRecipe::new)
-    );
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, ModConstants.MOD_ID);
 
-    public static final RecipeSerializer<LanternAutoRefuelUpgradeRecipe> LANTERN_AUTO_REFUEL_UPGRADE = Registry.register(
-            Registries.RECIPE_SERIALIZER,
-            ModConstants.id("lantern_auto_refuel_upgrade"),
-            new SpecialRecipeSerializer<>(LanternAutoRefuelUpgradeRecipe::new)
-    );
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<LanternFuelingRecipe>> LANTERN_FUELING =
+            RECIPE_SERIALIZERS.register("lantern_fueling", () -> new SimpleCraftingRecipeSerializer<>(LanternFuelingRecipe::new));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<LanternAutoRefuelUpgradeRecipe>> LANTERN_AUTO_REFUEL_UPGRADE =
+            RECIPE_SERIALIZERS.register("lantern_auto_refuel_upgrade", () -> new SimpleCraftingRecipeSerializer<>(LanternAutoRefuelUpgradeRecipe::new));
 
     private LanternRecipes() {
     }
 
-    public static void initialize() {
-        ModConstants.LOGGER.debug("[Etherloom] Registered lantern recipe serializers.");
+    public static void register(IEventBus modEventBus) {
+        RECIPE_SERIALIZERS.register(modEventBus);
     }
 }
