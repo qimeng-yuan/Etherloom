@@ -32,8 +32,8 @@ public final class CreativeTabManager {
     private boolean frozen = false;
 
     /**
-     * Defines a new Creative Mode tab under {@code Etherloom:<tabId>}.
-     * Translation key convention: {@code itemGroup.Etherloom.<tabId>}.
+     * Defines a new Creative Mode tab under {@code etherloom:<tabId>}.
+     * Translation key convention: {@code itemGroup.etherloom.<tabId>}.
      */
     public RegistryKey<ItemGroup> defineTab(String tabId, Supplier<ItemStack> iconSupplier) {
         ensureMutable();

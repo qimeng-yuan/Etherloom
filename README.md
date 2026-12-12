@@ -36,7 +36,7 @@ src/
 │   │           └── domain/                  # LanternDomainTicker 光域执行器
 │   └── resources/
 │       ├── fabric.mod.json
-│       ├── assets/Etherloom/             # 语言文件、模型谓词覆盖、像素贴图
+│       ├── assets/etherloom/             # 语言文件、模型谓词覆盖、像素贴图
 │       └── data/
 │           ├── curios/tags/item/belt.json   # Curios 腰带槽位标签
 │           ├── trinkets/tags/item/legs/belt.json # Trinkets 腰带槽位标签
@@ -78,7 +78,7 @@ build-local.bat runClient
    }
    ```
 2. 在 `EtherloomMod.java` 中追加 `ModuleManager.register(new AlchemyModule());`。
-3. 在 `zh_cn.json` / `en_us.json` 中添加 `"itemGroup.Etherloom.alchemy"`。
+3. 在 `zh_cn.json` / `en_us.json` 中添加 `"itemGroup.etherloom.alchemy"`。
 
 ### 2. 新增一种提灯燃料光域
 1. 实现 `LanternFuelType` 接口（定义原料、颜色、时长、半径与 `tickDomain(...)` 逻辑）。
@@ -86,5 +86,5 @@ build-local.bat runClient
 3. 创造模式「提灯与光域」标签页会自动生成该燃料的预装填提灯。
 
 ### 3. Curios API 联动说明
-- **槽位声明**：`data/curios/tags/item/belt.json` 引用了 `#Etherloom:lanterns`，任何加入该标签的提灯会自动支持佩戴到 Curios 腰带槽（同样已同步配置 `trinkets` 腰带槽）。
+- **槽位声明**：`data/curios/tags/item/belt.json` 引用了 `#etherloom:lanterns`，任何加入该标签的提灯会自动支持佩戴到 Curios 腰带槽（同样已同步配置 `trinkets` 腰带槽）。
 - **运行时检测**：`AccessoryCompat` 启动时自动检测 `curios` / `trinkets` 模组并绑定其 API，无需在编译期强依赖；未来如需接入 Curios 3D 腰间挂件渲染，可取消 `build.gradle` 中 `modCompileOnly` 的注释并扩展 `LanternClientModule`。

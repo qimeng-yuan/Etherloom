@@ -72,7 +72,7 @@ public final class LanternDomainTicker {
                         0.9f
                 );
                 player.sendMessage(
-                        Text.translatable("message.Etherloom.lantern.depleted").formatted(Formatting.RED),
+                        Text.translatable("message.etherloom.lantern.depleted").formatted(Formatting.RED),
                         true
                 );
             }

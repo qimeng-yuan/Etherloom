@@ -1,26 +1,26 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "Etherloom:item/domain_lantern"
+    "layer0": "etherloom:item/domain_lantern"
   },
   "overrides": [
     {
       "predicate": {
-        "Etherloom:fuel_type": 0.1
+        "etherloom:fuel_type": 0.1
       },
-      "model": "Etherloom:item/domain_lantern_soul"
+      "model": "etherloom:item/domain_lantern_soul"
     },
     {
       "predicate": {
-        "Etherloom:fuel_type": 0.2
+        "etherloom:fuel_type": 0.2
       },
-      "model": "Etherloom:item/domain_lantern_amethyst"
+      "model": "etherloom:item/domain_lantern_amethyst"
     },
     {
       "predicate": {
-        "Etherloom:fuel_type": 0.3
+        "etherloom:fuel_type": 0.3
       },
-      "model": "Etherloom:item/domain_lantern_blaze"
+      "model": "etherloom:item/domain_lantern_blaze"
     }
   ]
 }

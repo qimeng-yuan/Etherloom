@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "Etherloom:item/domain_lantern_amethyst"
+    "layer0": "etherloom:item/domain_lantern_amethyst"
   }
 }

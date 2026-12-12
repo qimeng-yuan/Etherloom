@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
  * Shared constants and identifier helpers for the Etherloom multi-module mod.
  */
 public final class ModConstants {
-    public static final String MOD_ID = "Etherloom";
+    public static final String MOD_ID = "etherloom";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     private ModConstants() {

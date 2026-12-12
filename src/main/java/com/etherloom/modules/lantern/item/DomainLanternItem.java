@@ -80,7 +80,7 @@ public class DomainLanternItem extends Item {
         LanternFuelComponent data = getFuelData(stack);
         if (!data.hasFuel()) {
             if (!world.isClient()) {
-                user.sendMessage(Text.translatable("message.Etherloom.lantern.empty").formatted(Formatting.GRAY), true);
+                user.sendMessage(Text.translatable("message.etherloom.lantern.empty").formatted(Formatting.GRAY), true);
                 world.playSound(null, user.getX(), user.getY(), user.getZ(),
                         SoundEvents.BLOCK_LANTERN_HIT, SoundCategory.PLAYERS, 0.5f, 0.7f);
             }
@@ -97,7 +97,7 @@ public class DomainLanternItem extends Item {
                     0.7f,
                     nextState ? 1.15f : 1.0f
             );
-            String key = nextState ? "message.Etherloom.lantern.enabled" : "message.Etherloom.lantern.disabled";
+            String key = nextState ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled";
             user.sendMessage(Text.translatable(key).formatted(nextState ? Formatting.GOLD : Formatting.GRAY), true);
         }
 
@@ -201,7 +201,7 @@ public class DomainLanternItem extends Item {
                     1.1f
             );
             player.sendMessage(
-                    Text.translatable("message.Etherloom.lantern.refueled", fuel.displayName())
+                    Text.translatable("message.etherloom.lantern.refueled", fuel.displayName())
                             .setStyle(Style.EMPTY.withColor(fuel.colorRgb())),
                     true
             );
@@ -252,26 +252,26 @@ public class DomainLanternItem extends Item {
         LanternFuelComponent data = getFuelData(stack);
 
         if (!data.hasFuel()) {
-            tooltip.add(Text.translatable("tooltip.Etherloom.lantern.no_fuel").formatted(Formatting.DARK_GRAY));
+            tooltip.add(Text.translatable("tooltip.etherloom.lantern.no_fuel").formatted(Formatting.DARK_GRAY));
         } else {
             Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findById(data.fuelId());
             Text statusText = data.enabled()
-                    ? Text.translatable("tooltip.Etherloom.lantern.state_on").formatted(Formatting.GREEN)
-                    : Text.translatable("tooltip.Etherloom.lantern.state_off").formatted(Formatting.GRAY);
-            tooltip.add(Text.translatable("tooltip.Etherloom.lantern.state", statusText).formatted(Formatting.GRAY));
+                    ? Text.translatable("tooltip.etherloom.lantern.state_on").formatted(Formatting.GREEN)
+                    : Text.translatable("tooltip.etherloom.lantern.state_off").formatted(Formatting.GRAY);
+            tooltip.add(Text.translatable("tooltip.etherloom.lantern.state", statusText).formatted(Formatting.GRAY));
 
             if (fuelOpt.isPresent()) {
                 LanternFuelType fuel = fuelOpt.get();
                 Text coloredFuelName = fuel.displayName().copy().setStyle(Style.EMPTY.withColor(fuel.colorRgb()));
-                tooltip.add(Text.translatable("tooltip.Etherloom.lantern.fuel_type", coloredFuelName).formatted(Formatting.GRAY));
-                tooltip.add(Text.translatable("tooltip.Etherloom.lantern.remaining", formatTicks(data.fuelTicks()))
+                tooltip.add(Text.translatable("tooltip.etherloom.lantern.fuel_type", coloredFuelName).formatted(Formatting.GRAY));
+                tooltip.add(Text.translatable("tooltip.etherloom.lantern.remaining", formatTicks(data.fuelTicks()))
                         .formatted(Formatting.GRAY));
                 tooltip.add(fuel.effectSummary().copy().formatted(Formatting.AQUA));
             }
         }
 
-        tooltip.add(Text.translatable("tooltip.Etherloom.lantern.hint_use").formatted(Formatting.DARK_GRAY));
-        tooltip.add(Text.translatable("tooltip.Etherloom.lantern.hint_slot").formatted(Formatting.DARK_GRAY));
+        tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_use").formatted(Formatting.DARK_GRAY));
+        tooltip.add(Text.translatable("tooltip.etherloom.lantern.hint_slot").formatted(Formatting.DARK_GRAY));
 
         super.appendTooltip(stack, context, tooltip, type);
     }

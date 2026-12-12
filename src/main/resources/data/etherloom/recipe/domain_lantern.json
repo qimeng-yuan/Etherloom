@@ -14,14 +14,14 @@
       "item": "minecraft:iron_nugget"
     },
     "P": {
-      "item": "Etherloom:prism_core"
+      "item": "etherloom:prism_core"
     },
     "L": {
       "item": "minecraft:lantern"
     }
   },
   "result": {
-    "id": "Etherloom:domain_lantern",
+    "id": "etherloom:domain_lantern",
     "count": 1
   }
 }
