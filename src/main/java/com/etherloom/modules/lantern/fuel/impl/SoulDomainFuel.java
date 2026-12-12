@@ -1,7 +1,8 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
+import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
-import net.minecraft.block.Blocks;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -18,11 +19,29 @@ import java.util.List;
 /**
  * Soul Sand / Soul Soil fuel:
  * <ul>
- *   <li>Protects the bearer from Slowness and offsets Soul Sand drag</li>
+ *   <li>Provides complete anti-slowdown protection (blocks Soul Sand / Honey velocity slowdown
+ *       and grants Slowness status immunity via client+server Mixins)</li>
  *   <li>Projects a Soul Ward domain that slows nearby undead mobs</li>
  * </ul>
  */
 public final class SoulDomainFuel implements LanternFuelType {
+
+    /**
+     * Checks whether {@code entity} currently has an active Soul or Omni Domain Lantern
+     * equipped in Curios, Trinkets, Offhand, or Mainhand. Safe to call on both client &amp; server.
+     */
+    public static boolean hasActiveAntiSlowness(LivingEntity entity) {
+        return AccessoryCompat.findFirstEquipped(entity, stack -> {
+            if (!(stack.getItem() instanceof DomainLanternItem lantern)) {
+                return false;
+            }
+            if (!DomainLanternItem.isActiveLantern(stack)) {
+                return false;
+            }
+            String boundId = lantern.getBoundFuelId();
+            return "soul".equals(boundId) || "omni".equals(boundId);
+        }).isPresent();
+    }
 
     @Override
     public String id() {
@@ -61,14 +80,9 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public void tickDomain(ServerWorld world, ServerPlayerEntity player, ItemStack lanternStack, long serverTick) {
-        // Immediate anti-slowness protection on every 5-tick cycle
+        // Immediately cleanse any pre-existing Slowness when the lantern is active
         if (player.hasStatusEffect(StatusEffects.SLOWNESS)) {
             player.removeStatusEffect(StatusEffects.SLOWNESS);
-        }
-
-        // Neutralize Soul Sand movement slowdown when walking across Soul Sand
-        if (world.getBlockState(player.getVelocityAffectingPos()).isOf(Blocks.SOUL_SAND)) {
-            player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 15, 0, true, false, false));
         }
 
         // Gentle ambient soul particles every 10 ticks

@@ -1,0 +1,26 @@
+package com.etherloom.mixin;
+
+import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Eliminates block-induced horizontal slowdown (such as Soul Sand and Honey Blocks)
+ * on both client and server while the bearer has an active Soul or Omni Domain Lantern.
+ */
+@Mixin(Entity.class)
+public abstract class EntityVelocityMixin {
+
+    @Inject(method = "getVelocityMultiplier", at = @At("RETURN"), cancellable = true)
+    private void etherloom$preventBlockSlowdown(CallbackInfoReturnable<Float> cir) {
+        if (cir.getReturnValueF() < 1.0F && (Object) this instanceof LivingEntity living) {
+            if (SoulDomainFuel.hasActiveAntiSlowness(living)) {
+                cir.setReturnValue(1.0F);
+            }
+        }
+    }
+}

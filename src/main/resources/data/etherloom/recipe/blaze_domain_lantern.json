@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " B ",
+    "BLB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:blaze_powder"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    }
+  },
+  "result": {
+    "id": "etherloom:blaze_domain_lantern",
+    "count": 1,
+    "components": {
+      "etherloom:lantern_fuel": {
+        "fuel_id": "blaze",
+        "fuel_ticks": 4800,
+        "max_fuel_ticks": 24000,
+        "enabled": false,
+        "auto_refuel": false
+      }
+    }
+  }
+}

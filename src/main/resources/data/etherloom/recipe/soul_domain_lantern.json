@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " S ",
+    "SLS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "tag": "minecraft:soul_fire_base_blocks"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    }
+  },
+  "result": {
+    "id": "etherloom:soul_domain_lantern",
+    "count": 1,
+    "components": {
+      "etherloom:lantern_fuel": {
+        "fuel_id": "soul",
+        "fuel_ticks": 4800,
+        "max_fuel_ticks": 24000,
+        "enabled": false,
+        "auto_refuel": false
+      }
+    }
+  }
+}

@@ -5,11 +5,9 @@ import com.etherloom.core.registry.CreativeTabManager;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.domain.LanternDomainTicker;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
-import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.recipe.LanternRecipes;
-import net.minecraft.item.ItemStack;
 
 /**
  * Feature module #1: Lanterns &amp; Light Domains (提灯与光域).
@@ -35,22 +33,19 @@ public final class LanternModule implements ModModule {
 
     @Override
     public void registerCreativeTabs(CreativeTabManager tabManager) {
-        // Use a pre-fueled Soul lantern as the tab icon
-        tabManager.defineTab(TAB_ID, () -> LanternFuelRegistry.findById("soul")
-                .map(fuel -> DomainLanternItem.createPrefilledStack(fuel, true))
-                .orElseGet(() -> new ItemStack(LanternItems.DOMAIN_LANTERN)));
+        // Use a lit Soul Domain Lantern as the tab icon
+        tabManager.defineTab(TAB_ID, () -> DomainLanternItem.createPrefilledStack(
+                LanternItems.SOUL_DOMAIN_LANTERN, true, false
+        ));
 
-        // Standard Domain Lantern (empty + pre-filled base variants)
+        // Blank unattuned base lantern
         tabManager.addItems(TAB_ID, LanternItems.DOMAIN_LANTERN);
-        for (LanternFuelType fuel : LanternFuelRegistry.standardFuels()) {
-            tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(fuel, false));
-        }
 
-        // Special Omni-Domain Lantern (empty + pre-filled omni variant)
-        tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
-        for (LanternFuelType fuel : LanternFuelRegistry.omniFuels()) {
-            tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(fuel, false));
-        }
+        // Full-tank attuned lanterns (Soul, Amethyst, Blaze, Omni)
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.SOUL_DOMAIN_LANTERN, false, false));
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.AMETHYST_DOMAIN_LANTERN, false, false));
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.BLAZE_DOMAIN_LANTERN, false, false));
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN, false, false));
 
         // Lantern upgrade module & composite fuel
         tabManager.addItems(TAB_ID, LanternItems.AUTO_REFUEL_CORE, LanternItems.ETHER_AMALGAM);

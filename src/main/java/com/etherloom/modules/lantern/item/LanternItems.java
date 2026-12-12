@@ -13,16 +13,38 @@ import net.minecraft.util.Rarity;
  */
 public final class LanternItems {
 
+    /**
+     * Unattuned blank lantern frame — cannot be fueled directly.
+     */
     public static final Item DOMAIN_LANTERN = register(
             "domain_lantern",
-            new DomainLanternItem(new Item.Settings()
+            new BaseLanternItem(new Item.Settings().maxCount(1))
+    );
+
+    public static final DomainLanternItem SOUL_DOMAIN_LANTERN = register(
+            "soul_domain_lantern",
+            new DomainLanternItem("soul", new Item.Settings()
                     .maxCount(1)
                     .component(LanternComponents.LANTERN_FUEL, LanternFuelComponent.EMPTY))
     );
 
-    public static final Item OMNI_DOMAIN_LANTERN = register(
+    public static final DomainLanternItem AMETHYST_DOMAIN_LANTERN = register(
+            "amethyst_domain_lantern",
+            new DomainLanternItem("amethyst", new Item.Settings()
+                    .maxCount(1)
+                    .component(LanternComponents.LANTERN_FUEL, LanternFuelComponent.EMPTY))
+    );
+
+    public static final DomainLanternItem BLAZE_DOMAIN_LANTERN = register(
+            "blaze_domain_lantern",
+            new DomainLanternItem("blaze", new Item.Settings()
+                    .maxCount(1)
+                    .component(LanternComponents.LANTERN_FUEL, LanternFuelComponent.EMPTY))
+    );
+
+    public static final DomainLanternItem OMNI_DOMAIN_LANTERN = register(
             "omni_domain_lantern",
-            new OmniDomainLanternItem(new Item.Settings()
+            new DomainLanternItem("omni", new Item.Settings()
                     .maxCount(1)
                     .rarity(Rarity.RARE)
                     .component(LanternComponents.LANTERN_FUEL, LanternFuelComponent.EMPTY))
@@ -41,7 +63,7 @@ public final class LanternItems {
     private LanternItems() {
     }
 
-    private static Item register(String name, Item item) {
+    private static <T extends Item> T register(String name, T item) {
         return Registry.register(Registries.ITEM, ModConstants.id(name), item);
     }
 

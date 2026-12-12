@@ -2,7 +2,10 @@
   "required": true,
   "package": "com.etherloom.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "EntityVelocityMixin",
+    "LivingEntitySlownessMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

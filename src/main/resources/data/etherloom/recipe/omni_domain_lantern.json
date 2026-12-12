@@ -2,26 +2,41 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "GEG",
-    "PLP",
+    "GSG",
+    "APB",
     "GEG"
   ],
   "key": {
     "G": {
       "item": "minecraft:gold_ingot"
     },
-    "E": {
-      "item": "etherloom:ether_amalgam"
+    "S": {
+      "item": "etherloom:soul_domain_lantern"
+    },
+    "A": {
+      "item": "etherloom:amethyst_domain_lantern"
+    },
+    "B": {
+      "item": "etherloom:blaze_domain_lantern"
     },
     "P": {
       "item": "etherloom:prism_core"
     },
-    "L": {
-      "item": "etherloom:domain_lantern"
+    "E": {
+      "item": "etherloom:ether_amalgam"
     }
   },
   "result": {
     "id": "etherloom:omni_domain_lantern",
-    "count": 1
+    "count": 1,
+    "components": {
+      "etherloom:lantern_fuel": {
+        "fuel_id": "omni",
+        "fuel_ticks": 7200,
+        "max_fuel_ticks": 36000,
+        "enabled": false,
+        "auto_refuel": false
+      }
+    }
   }
 }
