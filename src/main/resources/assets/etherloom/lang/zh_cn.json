@@ -43,7 +43,7 @@
 
   "lantern_fuel.etherloom.amethyst.short": "紫晶",
   "lantern_fuel.etherloom.amethyst.name": "紫晶（紫水晶碎片）",
-  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：追踪周围矿脉并生成由玩家直指矿石的彩色粒子连线",
+  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：从准星指针持续连线至周围矿脉并勾勒矿石 3D 轮廓（满级 Lv.4 可穿透方块显示）",
 
   "lantern_fuel.etherloom.blaze.short": "炽焰",
   "lantern_fuel.etherloom.blaze.name": "炽焰（烈焰粉）",
@@ -110,6 +110,7 @@
 
   "gui.etherloom.lantern.stat.ores_all": "全部矿脉",
   "gui.etherloom.lantern.stat.ores_filtered": "追踪 %s 种矿脉",
+  "gui.etherloom.lantern.stat.xray": "穿块透视",
   "gui.etherloom.lantern.stat.drop_on": "掉落线",
   "gui.etherloom.lantern.stat.drop_off": "不掉落线",
   "gui.etherloom.lantern.stat.slow_tier": "缓慢 %s",
@@ -125,14 +126,15 @@
   "gui.etherloom.lantern.btn.maxed": "已满级",
 
   "gui.etherloom.lantern.upgrade.amethyst_title": "紫晶共鸣核心",
-  "gui.etherloom.lantern.upgrade.amethyst_cap": "最大探测范围：%s 格（永久绑定此灯）",
+  "gui.etherloom.lantern.upgrade.amethyst_cap": "最大探测范围：%s 格（满级 Lv.4 解锁穿方块透视）",
+  "gui.etherloom.lantern.upgrade.amethyst_cap_xray": "最大探测范围：%s 格 · 已解锁穿方块透视",
   "gui.etherloom.lantern.upgrade.blaze_title": "炽焰暖域核心",
   "gui.etherloom.lantern.upgrade.blaze_cap": "最大清除范围：%s 格（永久绑定此灯）",
   "gui.etherloom.lantern.upgrade.soul_title": "魂火庇护核心",
   "gui.etherloom.lantern.upgrade.soul_cap": "上限：%s 格 · 缓慢 %s（永久绑定）",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "探测范围（格）",
-  "gui.etherloom.lantern.ctrl.beam_note": "粒子以连线直指目标矿石（不追踪本 Mod 升级矿石）",
+  "gui.etherloom.lantern.ctrl.beam_note": "从准星持续连线至矿脉并标出 3D 轮廓，满级 Lv.4 可穿透方块显示（不追踪本 Mod 升级矿石）",
   "gui.etherloom.lantern.ctrl.particle_color": "自定义连线颜色",
   "gui.etherloom.lantern.color.global_title": "连线颜色 · 全局默认",
   "gui.etherloom.lantern.color.ore_title": "单矿颜色 · %s",
@@ -154,7 +156,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "对敌亡灵压制范围",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "范围内敌对亡灵生物将持续受到魂火压制，同时佩戴者完全防减速",
   "gui.etherloom.lantern.ctrl.soul_strength": "对敌压制强度",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "控制缓慢等级（I–V）；达到 IV 级及以上时额外附带虚弱压制",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "控制缓慢等级（I–VI）；达到 IV–VI 级时额外附带虚弱 I–III 压制",
 
   "gui.etherloom.lantern.tip.toggle": "切换当前提灯的点亮 / 熄灭状态",
   "gui.etherloom.lantern.tip.ambient": "开关角色身上的常驻装饰粒子（不影响矿脉连线、清网火花等触发粒子）",

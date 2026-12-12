@@ -30,7 +30,7 @@ public record LanternUpgradeComponent(
         int soulRadius,
         int soulStrength
 ) {
-    public static final int MAX_LEVEL = 3;
+    public static final int MAX_LEVEL = 4;
     public static final int AUTO_PARTICLE_COLOR = -1;
 
     public static final LanternUpgradeComponent DEFAULT = new LanternUpgradeComponent(
@@ -70,12 +70,19 @@ public record LanternUpgradeComponent(
             case 1 -> 11;
             case 2 -> 15;
             case 3 -> 20;
+            case 4 -> 26;
             default -> 7;
         };
     }
 
     public static int maxBlazeRadius(int level) {
-        return 4 + Mth.clamp(level, 0, MAX_LEVEL) * 2; // 4, 6, 8, 10
+        return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
+            case 1 -> 6;
+            case 2 -> 8;
+            case 3 -> 10;
+            case 4 -> 14;
+            default -> 4;
+        };
     }
 
     public static int maxSoulRadius(int level) {
@@ -83,12 +90,21 @@ public record LanternUpgradeComponent(
             case 1 -> 13;
             case 2 -> 17;
             case 3 -> 22;
+            case 4 -> 28;
             default -> 9;
         };
     }
 
     public static int maxSoulStrength(int level) {
-        return 2 + Mth.clamp(level, 0, MAX_LEVEL); // Slowness II, III, IV, V
+        return 2 + Mth.clamp(level, 0, MAX_LEVEL); // Slowness II, III, IV, V, VI
+    }
+
+    /**
+     * At max Amethyst upgrade level (Lv.4), tracer beams and ore block outlines
+     * render through solid blocks.
+     */
+    public boolean hasAmethystXray() {
+        return amethystLevel >= MAX_LEVEL;
     }
 
     public static final Codec<LanternUpgradeComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(

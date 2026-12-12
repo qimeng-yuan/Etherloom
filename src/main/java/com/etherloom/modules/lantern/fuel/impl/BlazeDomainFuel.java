@@ -86,7 +86,7 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
         int radius = isOmni ? upgrades.blazeRadius() : DEFAULT_CLEAR_RADIUS;
         boolean dropString = isOmni && upgrades.blazeDropString();
-        int yReach = Math.min(4, Math.max(3, radius / 2 + 1));
+        int yReach = Math.min(6, Math.max(3, radius / 2 + 1));
 
         BlockPos origin = player.blockPosition();
         BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();

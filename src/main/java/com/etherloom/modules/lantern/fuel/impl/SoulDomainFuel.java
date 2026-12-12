@@ -124,7 +124,7 @@ public final class SoulDomainFuel implements LanternFuelType {
         for (LivingEntity undead : undeadEntities) {
             undead.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true));
             if (strength >= 4) {
-                int weakAmplifier = strength >= 5 ? 1 : 0;
+                int weakAmplifier = strength >= 6 ? 2 : (strength >= 5 ? 1 : 0);
                 undead.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false));
             }
             level.sendParticles(

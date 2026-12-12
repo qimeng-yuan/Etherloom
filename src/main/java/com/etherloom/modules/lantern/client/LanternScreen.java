@@ -93,7 +93,7 @@ public class LanternScreen extends Screen {
             0x475569  // Slate
     };
 
-    private static final String[] ROMAN = {"I", "I", "II", "III", "IV", "V"};
+    private static final String[] ROMAN = {"I", "I", "II", "III", "IV", "V", "VI"};
 
     private List<ItemStack> equippedLanterns;
     private int selectedIndex;
@@ -882,12 +882,15 @@ public class LanternScreen extends Screen {
     ) {
         float initialY = y;
         int maxAmethystR = LanternUpgradeComponent.maxAmethystRadius(upgrades.amethystLevel());
+        Component amethystCap = upgrades.hasAmethystXray()
+                ? Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap_xray", maxAmethystR)
+                : Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap", maxAmethystR);
         y = renderUpgradeCard(
                 graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
                 LanternGuiController.DOMAIN_AMETHYST,
                 upgrades.amethystLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.amethyst_title"),
-                Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap", maxAmethystR)
+                amethystCap
         );
         y += 7.0f;
 
@@ -1229,7 +1232,7 @@ public class LanternScreen extends Screen {
                 upgrades.soulLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_title"),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_cap",
-                        maxSoulR, ROMAN[Mth.clamp(maxSoulS, 1, 5)])
+                        maxSoulR, ROMAN[Mth.clamp(maxSoulS, 1, 6)])
         );
         y += 7.0f;
 
@@ -1248,7 +1251,7 @@ public class LanternScreen extends Screen {
 
         String tierLabel = Component.translatable(
                 "gui.etherloom.lantern.stat.slow_tier",
-                ROMAN[Mth.clamp(upgrades.soulStrength(), 1, 5)]
+                ROMAN[Mth.clamp(upgrades.soulStrength(), 1, 6)]
         ).getString();
         y = renderSliderSettingRow(
                 graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
@@ -1873,7 +1876,10 @@ public class LanternScreen extends Screen {
                 String oreMode = (isOmni && !upgrades.trackedOres().isEmpty())
                         ? Component.translatable("gui.etherloom.lantern.stat.ores_filtered", upgrades.trackedOres().size()).getString()
                         : Component.translatable("gui.etherloom.lantern.stat.ores_all").getString();
-                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + oreMode;
+                String base = Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + oreMode;
+                yield (isOmni && upgrades.hasAmethystXray())
+                        ? base + " · " + Component.translatable("gui.etherloom.lantern.stat.xray").getString()
+                        : base;
             }
             case "blaze" -> {
                 int r = isOmni ? upgrades.blazeRadius() : (int) Math.round(domain.domainRadius());
@@ -1887,7 +1893,7 @@ public class LanternScreen extends Screen {
             case "soul" -> {
                 int r = isOmni ? upgrades.soulRadius() : (int) Math.round(domain.domainRadius());
                 int str = isOmni ? upgrades.soulStrength() : 2;
-                String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 5)]).getString();
+                String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 6)]).getString();
                 yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + tier;
             }
             default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();

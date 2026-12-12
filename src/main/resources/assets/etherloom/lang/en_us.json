@@ -43,7 +43,7 @@
 
   "lantern_fuel.etherloom.amethyst.short": "Amethyst",
   "lantern_fuel.etherloom.amethyst.name": "Amethyst Resonance (Amethyst Shard)",
-  "lantern_fuel.etherloom.amethyst.effect": "Resonance Domain: Tracks nearby ores with colored particle beam lines from player to ore",
+  "lantern_fuel.etherloom.amethyst.effect": "Resonance Domain: Draws continuous crosshair-to-ore beams and 3D ore outlines (X-ray through blocks at max Lv.4)",
 
   "lantern_fuel.etherloom.blaze.short": "Blaze",
   "lantern_fuel.etherloom.blaze.name": "Blaze Warmth (Blaze Powder)",
@@ -110,6 +110,7 @@
 
   "gui.etherloom.lantern.stat.ores_all": "All Ores",
   "gui.etherloom.lantern.stat.ores_filtered": "%s Ores",
+  "gui.etherloom.lantern.stat.xray": "X-Ray",
   "gui.etherloom.lantern.stat.drop_on": "Drops String",
   "gui.etherloom.lantern.stat.drop_off": "No Drops",
   "gui.etherloom.lantern.stat.slow_tier": "Slow %s",
@@ -125,14 +126,15 @@
   "gui.etherloom.lantern.btn.maxed": "Maxed",
 
   "gui.etherloom.lantern.upgrade.amethyst_title": "Amethyst Resonance Core",
-  "gui.etherloom.lantern.upgrade.amethyst_cap": "Max Scan Radius: %s blocks (Bound)",
+  "gui.etherloom.lantern.upgrade.amethyst_cap": "Max Radius: %s blocks (Lv.4 unlocks X-Ray)",
+  "gui.etherloom.lantern.upgrade.amethyst_cap_xray": "Max Radius: %s blocks · Through-Blocks X-Ray Active",
   "gui.etherloom.lantern.upgrade.blaze_title": "Blaze Warmth Core",
   "gui.etherloom.lantern.upgrade.blaze_cap": "Max Clear Radius: %s blocks (Bound)",
   "gui.etherloom.lantern.upgrade.soul_title": "Soul Ward Core",
   "gui.etherloom.lantern.upgrade.soul_cap": "Max: %s blocks · Slow %s (Bound)",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "Scan Radius (blocks)",
-  "gui.etherloom.lantern.ctrl.beam_note": "Direct beams to ores (excludes Etherloom upgrade ores)",
+  "gui.etherloom.lantern.ctrl.beam_note": "Continuous crosshair beams & 3D ore outlines; Lv.4 sees through solid blocks (excludes Etherloom upgrade ores)",
   "gui.etherloom.lantern.ctrl.particle_color": "Custom Beam Color",
   "gui.etherloom.lantern.color.global_title": "Beam Color · Global",
   "gui.etherloom.lantern.color.ore_title": "Ore Color · %s",
@@ -154,7 +156,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "Undead Ward Radius (blocks)",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "Suppresses hostile undead within range while keeping you immune to slowness",
   "gui.etherloom.lantern.ctrl.soul_strength": "Suppression Strength",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Adjusts Slowness tier (I-V); tier IV+ also applies Weakness",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Adjusts Slowness tier (I-VI); tiers IV-VI also apply Weakness I-III",
 
   "gui.etherloom.lantern.tip.toggle": "Toggle this lantern On / Off",
   "gui.etherloom.lantern.tip.ambient": "Toggle decorative idle particles around your body (keeps triggered particles)",

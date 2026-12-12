@@ -59,10 +59,17 @@ public final class LanternGuiController {
     }
 
     /**
-     * Escalating upgrade cost per tier: Lv.0->1 needs 1, Lv.1->2 needs 2, Lv.2->3 needs 3.
+     * Escalating upgrade cost per tier:
+     * Lv.0->1 needs 1, Lv.1->2 needs 4, Lv.2->3 needs 16, Lv.3->4 needs 32.
      */
     public static int getUpgradeCost(int currentLevel) {
-        return Math.max(1, currentLevel + 1);
+        return switch (currentLevel) {
+            case 0 -> 1;
+            case 1 -> 4;
+            case 2 -> 16;
+            case 3 -> 32;
+            default -> 32;
+        };
     }
 
     public static Optional<LanternFuelType> findMatchingNormalFuel(ItemStack candidate) {

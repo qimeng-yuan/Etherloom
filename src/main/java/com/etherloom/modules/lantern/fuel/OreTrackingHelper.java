@@ -7,9 +7,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -140,9 +140,9 @@ public final class OreTrackingHelper {
     }
 
     /**
-     * Resolves the automatic natural RGB color for an ore block in the world.
+     * Resolves the automatic natural RGB color for an ore block in the world (client &amp; server safe).
      */
-    public static int resolveDefaultOreColorRgb(ServerLevel level, BlockPos pos, BlockState state) {
+    public static int resolveDefaultOreColorRgb(BlockGetter level, BlockPos pos, BlockState state) {
         int known = resolveKnownVanillaColor(state.getBlock());
         if (known >= 0) {
             return known;
