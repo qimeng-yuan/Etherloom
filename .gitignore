@@ -1,0 +1,21 @@
+# Gradle & local workspace caches
+.gradle/
+.gradle-home/
+build/
+run/
+out/
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "etherloom",
+  "version": "${version}",
+  "name": "Etherloom (灵织万象)",
+  "description": "A modular, multi-theme Fabric mod framework featuring Lanterns & Light Domains, multi-tab creative inventory management, and optional Curios/Trinkets integration.",
+  "authors": [
+    "qimeng-yuan"
+  ],
+  "contact": {
+    "homepage": "https://github.com/qimeng-yuan/etherloom",
+    "sources": "https://github.com/qimeng-yuan/etherloom",
+    "issues": "https://github.com/qimeng-yuan/etherloom/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/etherloom/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.etherloom.EtherloomMod"
+    ],
+    "client": [
+      "com.etherloom.EtherloomClient"
+    ]
+  },
+  "mixins": [
+    "etherloom.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": ">=0.116.19"
+  },
+  "suggests": {
+    "curios": "*",
+    "trinkets": "*"
+  }
+}

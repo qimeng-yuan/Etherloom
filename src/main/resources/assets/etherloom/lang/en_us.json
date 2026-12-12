@@ -1,0 +1,29 @@
+{
+  "itemGroup.Etherloom.general": "Etherloom · General",
+  "itemGroup.Etherloom.lanterns": "Etherloom · Lanterns & Domains",
+
+  "item.Etherloom.prism_core": "Prism Core",
+  "item.Etherloom.domain_lantern": "Domain Lantern",
+
+  "lantern_fuel.Etherloom.soul.name": "Soul Ember (Soul Sand / Soil)",
+  "lantern_fuel.Etherloom.soul.effect": "Soul Ward Domain: Slows nearby undead mobs",
+  "lantern_fuel.Etherloom.amethyst.name": "Amethyst Resonance (Amethyst Shard)",
+  "lantern_fuel.Etherloom.amethyst.effect": "Resonance Domain: Periodically reveals nearby hidden ores",
+  "lantern_fuel.Etherloom.blaze.name": "Blaze Warmth (Blaze Powder)",
+  "lantern_fuel.Etherloom.blaze.effect": "Warmth Domain: Negates freezing/slowness & clears cobwebs/powder snow",
+
+  "tooltip.Etherloom.lantern.no_fuel": "Empty (Right-click with fuel in inventory or Sneak + Right-click)",
+  "tooltip.Etherloom.lantern.state": "Status: %s",
+  "tooltip.Etherloom.lantern.state_on": "Lit",
+  "tooltip.Etherloom.lantern.state_off": "Extinguished",
+  "tooltip.Etherloom.lantern.fuel_type": "Fuel: %s",
+  "tooltip.Etherloom.lantern.remaining": "Remaining: %s",
+  "tooltip.Etherloom.lantern.hint_use": "Right-click to toggle | Sneak + Right-click or inventory Right-click to refuel",
+  "tooltip.Etherloom.lantern.hint_slot": "Equippable: Offhand / Mainhand / Curios Belt / Trinkets Belt",
+
+  "message.Etherloom.lantern.empty": "Lantern is empty. Load Soul Sand, Amethyst Shard, or Blaze Powder first.",
+  "message.Etherloom.lantern.enabled": "Domain Lantern lit.",
+  "message.Etherloom.lantern.disabled": "Domain Lantern extinguished.",
+  "message.Etherloom.lantern.refueled": "Loaded fuel: %s",
+  "message.Etherloom.lantern.depleted": "Your Domain Lantern ran out of fuel."
+}

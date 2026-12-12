@@ -1,0 +1,29 @@
+{
+  "itemGroup.Etherloom.general": "灵织万象 · 综合核心",
+  "itemGroup.Etherloom.lanterns": "灵织万象 · 提灯与光域",
+
+  "item.Etherloom.prism_core": "棱镜核心",
+  "item.Etherloom.domain_lantern": "光域提灯",
+
+  "lantern_fuel.Etherloom.soul.name": "魂火（灵魂沙/灵魂土）",
+  "lantern_fuel.Etherloom.soul.effect": "魂火庇护域：减速周围亡灵生物并散发魂火微光",
+  "lantern_fuel.Etherloom.amethyst.name": "紫晶（紫水晶碎片）",
+  "lantern_fuel.Etherloom.amethyst.effect": "共鸣探矿域：周期探测附近隐藏矿脉并释放共鸣粒子",
+  "lantern_fuel.Etherloom.blaze.name": "炽焰（烈焰粉）",
+  "lantern_fuel.Etherloom.blaze.effect": "炽焰暖域：抵御寒冷与缓慢，驱散身旁蜘蛛网与细雪",
+
+  "tooltip.Etherloom.lantern.no_fuel": "未装填燃料（右键拖拽燃料至提灯或潜行右键装填）",
+  "tooltip.Etherloom.lantern.state": "状态：%s",
+  "tooltip.Etherloom.lantern.state_on": "已点亮",
+  "tooltip.Etherloom.lantern.state_off": "已熄灭",
+  "tooltip.Etherloom.lantern.fuel_type": "当前燃料：%s",
+  "tooltip.Etherloom.lantern.remaining": "剩余时间：%s",
+  "tooltip.Etherloom.lantern.hint_use": "右键开关 | 潜行+右键快速加料 | 背包内右键拖拽燃料加料",
+  "tooltip.Etherloom.lantern.hint_slot": "支持佩戴：副手 / 主手 / Curios 腰带槽 / Trinkets 腰带槽",
+
+  "message.Etherloom.lantern.empty": "提灯燃料为空，请先装填灵魂沙、紫水晶碎片或烈焰粉。",
+  "message.Etherloom.lantern.enabled": "光域提灯已点亮。",
+  "message.Etherloom.lantern.disabled": "光域提灯已熄灭。",
+  "message.Etherloom.lantern.refueled": "已装填燃料：%s",
+  "message.Etherloom.lantern.depleted": "光域提灯的燃料已耗尽。"
+}
