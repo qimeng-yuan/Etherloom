@@ -47,12 +47,12 @@ public final class AmethystDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 18_000;
+        return 54_000; // 45 minutes (3x)
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 3_600;
+        return 10_800; // 9 minutes per Amethyst Shard (3x)
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.item;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import net.minecraft.world.item.Item;
@@ -42,6 +43,13 @@ public final class LanternItems {
                     .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY))
     );
 
+    public static final DeferredItem<DomainLanternItem> NIGHT_VISION_DOMAIN_LANTERN = ITEMS.register(
+            "night_vision_domain_lantern",
+            () -> new DomainLanternItem("night_vision", new Item.Properties()
+                    .stacksTo(1)
+                    .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY))
+    );
+
     public static final DeferredItem<DomainLanternItem> OMNI_DOMAIN_LANTERN = ITEMS.register(
             "omni_domain_lantern",
             () -> new DomainLanternItem("omni", new Item.Properties()
@@ -57,7 +65,9 @@ public final class LanternItems {
 
     public static final DeferredItem<EtherAmalgamItem> ETHER_AMALGAM = ITEMS.register(
             "ether_amalgam",
-            () -> new EtherAmalgamItem(new Item.Properties().rarity(Rarity.UNCOMMON))
+            () -> new EtherAmalgamItem(new Item.Properties()
+                    .rarity(Rarity.UNCOMMON)
+                    .component(LanternComponents.ETHER_AMALGAM.get(), EtherAmalgamComponent.EMPTY))
     );
 
     private LanternItems() {

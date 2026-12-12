@@ -21,6 +21,12 @@ public final class LanternComponents {
                     .networkSynchronized(LanternFuelComponent.STREAM_CODEC)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<EtherAmalgamComponent>> ETHER_AMALGAM =
+            DATA_COMPONENTS.registerComponentType("ether_amalgam", builder -> builder
+                    .persistent(EtherAmalgamComponent.CODEC)
+                    .networkSynchronized(EtherAmalgamComponent.STREAM_CODEC)
+            );
+
     private LanternComponents() {
     }
 

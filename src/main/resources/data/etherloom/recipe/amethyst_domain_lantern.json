@@ -20,8 +20,8 @@
     "components": {
       "etherloom:lantern_fuel": {
         "fuel_id": "amethyst",
-        "fuel_ticks": 3600,
-        "max_fuel_ticks": 18000,
+        "fuel_ticks": 10800,
+        "max_fuel_ticks": 54000,
         "enabled": false,
         "auto_refuel": false
       }

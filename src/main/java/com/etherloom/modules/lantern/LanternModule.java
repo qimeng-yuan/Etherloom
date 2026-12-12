@@ -6,6 +6,7 @@ import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.domain.LanternDomainTicker;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
+import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.recipe.LanternRecipes;
 import net.neoforged.bus.api.IEventBus;
@@ -42,13 +43,21 @@ public final class LanternModule implements ModModule {
                 LanternItems.SOUL_DOMAIN_LANTERN.get(), true, false
         ));
 
+        // Blank unattuned base lantern
         tabManager.addItems(TAB_ID, LanternItems.DOMAIN_LANTERN);
 
+        // Full-tank attuned lanterns (Soul, Amethyst, Blaze, Night Vision)
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.SOUL_DOMAIN_LANTERN.get(), false, false));
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.AMETHYST_DOMAIN_LANTERN.get(), false, false));
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.BLAZE_DOMAIN_LANTERN.get(), false, false));
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.NIGHT_VISION_DOMAIN_LANTERN.get(), false, false));
+
+        // Omni-Domain Lantern (empty + full 4-effect showcase stack)
+        tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        tabManager.addItems(TAB_ID, LanternItems.AUTO_REFUEL_CORE, LanternItems.ETHER_AMALGAM);
+        // Auto-Refuel Core + sample 4-effect Ether Amalgam (1 of each base fuel = 46,800 ticks / 39:00)
+        tabManager.addItems(TAB_ID, LanternItems.AUTO_REFUEL_CORE);
+        tabManager.addStack(TAB_ID, () -> EtherAmalgamItem.createStack(LanternFuelRegistry.allBaseFuelIds(), 46_800));
     }
 }

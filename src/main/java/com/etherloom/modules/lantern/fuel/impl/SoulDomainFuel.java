@@ -35,7 +35,13 @@ public final class SoulDomainFuel implements LanternFuelType {
                 return false;
             }
             String boundId = lantern.getBoundFuelId();
-            return "soul".equals(boundId) || "omni".equals(boundId);
+            if ("soul".equals(boundId)) {
+                return true;
+            }
+            if ("omni".equals(boundId)) {
+                return DomainLanternItem.getFuelData(stack).activeEffects().contains("soul");
+            }
+            return false;
         }).isPresent();
     }
 
@@ -56,12 +62,12 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 24_000;
+        return 72_000; // 60 minutes (3x)
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 4_800;
+        return 12_000; // 10 minutes per Soul Sand / Soul Soil (2.5x)
     }
 
     @Override

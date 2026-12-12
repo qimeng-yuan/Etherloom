@@ -20,8 +20,8 @@
     "components": {
       "etherloom:lantern_fuel": {
         "fuel_id": "blaze",
-        "fuel_ticks": 4800,
-        "max_fuel_ticks": 24000,
+        "fuel_ticks": 12000,
+        "max_fuel_ticks": 72000,
         "enabled": false,
         "auto_refuel": false
       }

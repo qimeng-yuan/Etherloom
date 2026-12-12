@@ -1,19 +1,4 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    {
-      "tag": "minecraft:soul_fire_base_blocks"
-    },
-    {
-      "item": "minecraft:amethyst_shard"
-    },
-    {
-      "item": "minecraft:blaze_powder"
-    }
-  ],
-  "result": {
-    "id": "etherloom:ether_amalgam",
-    "count": 2
-  }
+  "type": "etherloom:ether_amalgam_crafting",
+  "category": "misc"
 }

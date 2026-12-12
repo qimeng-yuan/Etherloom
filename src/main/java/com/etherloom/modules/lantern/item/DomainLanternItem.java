@@ -1,11 +1,13 @@
 package com.etherloom.modules.lantern.item;
 
+import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -43,6 +45,10 @@ public class DomainLanternItem extends Item {
         return boundFuelId;
     }
 
+    public boolean isOmniLantern() {
+        return "omni".equals(boundFuelId);
+    }
+
     public Optional<LanternFuelType> getBoundFuelType() {
         return LanternFuelRegistry.findById(boundFuelId);
     }
@@ -64,21 +70,20 @@ public class DomainLanternItem extends Item {
     }
 
     /**
-     * Builds a pre-filled stack of an attuned lantern (e.g. for Creative Mode tabs).
+     * Builds a pre-filled stack of a standard attuned lantern (e.g. for Creative Mode tabs).
      */
     public static ItemStack createPrefilledStack(DomainLanternItem lanternItem, boolean enabled, boolean autoRefuel) {
         ItemStack stack = new ItemStack(lanternItem);
-        lanternItem.getBoundFuelType().ifPresent(fuel -> setFuelData(
-                stack,
-                new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel)
-        ));
+        lanternItem.getBoundFuelType().ifPresent(fuel -> {
+            List<String> effects = lanternItem.isOmniLantern() ? LanternFuelRegistry.allBaseFuelIds() : List.of();
+            setFuelData(
+                    stack,
+                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects)
+            );
+        });
         return stack;
     }
 
-    /**
-     * Prevents vanilla's held-item re-equip bobbing animation whenever fuel ticks
-     * or enabled state update on the same lantern stack.
-     */
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
         return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
@@ -165,12 +170,26 @@ public class DomainLanternItem extends Item {
         }
 
         LanternFuelType fuel = optionalFuel.get();
-        if (!canAcceptFuel(current, fuel)) {
+        if (!supportsFuel(fuel)) {
             return false;
         }
 
+        LanternFuelComponent updated;
+        if (isOmniLantern()) {
+            EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(candidate);
+            if (!canAcceptOmniFuel(current, amalgam, fuel.maxFuelTicks())) {
+                return false;
+            }
+            updated = current.addOmniFuel(amalgam.effects(), amalgam.burnTicks(), fuel.maxFuelTicks());
+        } else {
+            if (!canAcceptFuel(current, fuel)) {
+                return false;
+            }
+            updated = current.addFuel(fuel.id(), fuel.ticksPerIngredient(), fuel.maxFuelTicks());
+        }
+
         if (!level.isClientSide()) {
-            setFuelData(lanternStack, current.addFuel(fuel.id(), fuel.ticksPerIngredient(), fuel.maxFuelTicks()));
+            setFuelData(lanternStack, updated);
             if (!player.getAbilities().instabuild) {
                 candidate.shrink(1);
             }
@@ -191,13 +210,31 @@ public class DomainLanternItem extends Item {
     }
 
     public boolean canAcceptFuel(LanternFuelComponent current, LanternFuelType incoming) {
-        if (!supportsFuel(incoming)) {
+        if (!supportsFuel(incoming) || incoming.isOmniOnly()) {
             return false;
         }
         if (!current.hasFuel()) {
             return true;
         }
         return current.fuelTicks() < incoming.maxFuelTicks();
+    }
+
+    /**
+     * Allows refueling an Omni Lantern with a valid Ether Amalgam if empty,
+     * topping up an identical effect combination when not full, or switching to a new
+     * effect combination whenever the lantern is extinguished.
+     */
+    public boolean canAcceptOmniFuel(LanternFuelComponent current, EtherAmalgamComponent amalgam, int maxFuelTicks) {
+        if (!isOmniLantern() || !amalgam.isValid()) {
+            return false;
+        }
+        if (!current.hasFuel()) {
+            return true;
+        }
+        if (current.activeEffects().equals(amalgam.effects())) {
+            return current.fuelTicks() < maxFuelTicks;
+        }
+        return !current.enabled();
     }
 
     @Override
@@ -243,7 +280,12 @@ public class DomainLanternItem extends Item {
             LanternFuelType fuel = fuelOpt.get();
             Component coloredFuelName = fuel.displayName().copy().withStyle(Style.EMPTY.withColor(fuel.colorRgb()));
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.fuel_type", coloredFuelName).withStyle(ChatFormatting.GRAY));
-            tooltip.add(fuel.effectSummary().copy().withStyle(ChatFormatting.AQUA));
+
+            if (isOmniLantern()) {
+                appendOmniEffectTooltips(data, tooltip);
+            } else {
+                tooltip.add(fuel.effectSummary().copy().withStyle(ChatFormatting.AQUA));
+            }
         }
 
         if (data.autoRefuel()) {
@@ -256,7 +298,39 @@ public class DomainLanternItem extends Item {
         super.appendHoverText(stack, context, tooltip, flag);
     }
 
-    private static String formatTicks(int ticks) {
+    private static void appendOmniEffectTooltips(LanternFuelComponent data, List<Component> tooltip) {
+        if (!data.hasFuel() || data.activeEffects().isEmpty()) {
+            tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.dynamic_hint").withStyle(ChatFormatting.AQUA));
+            return;
+        }
+
+        MutableComponent activeNames = Component.empty();
+        for (int i = 0; i < data.activeEffects().size(); i++) {
+            String effectId = data.activeEffects().get(i);
+            Optional<LanternFuelType> subFuelOpt = LanternFuelRegistry.findById(effectId);
+            if (subFuelOpt.isEmpty()) {
+                continue;
+            }
+            LanternFuelType subFuel = subFuelOpt.get();
+            if (i > 0) {
+                activeNames.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+            }
+            activeNames.append(subFuel.shortName().copy().withStyle(Style.EMPTY.withColor(subFuel.colorRgb())));
+        }
+
+        tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.loaded_effects", activeNames)
+                .withStyle(ChatFormatting.GRAY));
+
+        for (String effectId : data.activeEffects()) {
+            LanternFuelRegistry.findById(effectId)
+                    .ifPresent(subFuel -> tooltip.add(
+                            Component.literal("• ").withStyle(Style.EMPTY.withColor(subFuel.colorRgb()))
+                                    .append(subFuel.effectSummary().copy().withStyle(ChatFormatting.AQUA))
+                    ));
+        }
+    }
+
+    public static String formatTicks(int ticks) {
         int totalSeconds = Math.max(0, ticks / 20);
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;

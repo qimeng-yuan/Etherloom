@@ -4,7 +4,7 @@
   "pattern": [
     "GSG",
     "APB",
-    "GEG"
+    "GNG"
   ],
   "key": {
     "G": {
@@ -19,24 +19,15 @@
     "B": {
       "item": "etherloom:blaze_domain_lantern"
     },
+    "N": {
+      "item": "etherloom:night_vision_domain_lantern"
+    },
     "P": {
       "item": "etherloom:prism_core"
-    },
-    "E": {
-      "item": "etherloom:ether_amalgam"
     }
   },
   "result": {
     "id": "etherloom:omni_domain_lantern",
-    "count": 1,
-    "components": {
-      "etherloom:lantern_fuel": {
-        "fuel_id": "omni",
-        "fuel_ticks": 7200,
-        "max_fuel_ticks": 36000,
-        "enabled": false,
-        "auto_refuel": false
-      }
-    }
+    "count": 1
   }
 }

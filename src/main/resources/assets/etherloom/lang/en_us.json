@@ -7,6 +7,7 @@
   "item.etherloom.soul_domain_lantern": "Domain Lantern · Soul",
   "item.etherloom.amethyst_domain_lantern": "Domain Lantern · Amethyst",
   "item.etherloom.blaze_domain_lantern": "Domain Lantern · Blaze",
+  "item.etherloom.night_vision_domain_lantern": "Domain Lantern · Nightvision",
   "item.etherloom.omni_domain_lantern": "Domain Lantern · Omni",
   "item.etherloom.auto_refuel_core": "Auto-Refuel Core",
   "item.etherloom.ether_amalgam": "Ether Amalgam",
@@ -23,12 +24,16 @@
   "lantern_fuel.etherloom.blaze.name": "Blaze Warmth (Blaze Powder)",
   "lantern_fuel.etherloom.blaze.effect": "Warmth Domain: Negates freezing/slowness & rapidly clears cobwebs/powder snow",
 
+  "lantern_fuel.etherloom.night_vision.short": "Nightvision",
+  "lantern_fuel.etherloom.night_vision.name": "Nocturnal Eye (Spider Eye)",
+  "lantern_fuel.etherloom.night_vision.effect": "Nocturnal Sight Domain: Grants continuous, flicker-free Night Vision",
+
   "lantern_fuel.etherloom.omni.short": "Omni",
-  "lantern_fuel.etherloom.omni.name": "Ether Amalgam (Composite Fuel)",
-  "lantern_fuel.etherloom.omni.effect": "Omni Domain: Projects Soul, Amethyst, and Blaze domains simultaneously",
+  "lantern_fuel.etherloom.omni.name": "Ether Amalgam (Dynamic Composite Fuel)",
+  "lantern_fuel.etherloom.omni.effect": "Omni Domain: Dynamically activates only the effects synthesized into its Ether Amalgam",
 
   "tooltip.etherloom.base_lantern.desc": "Unattuned Domain Lantern frame — cannot be fueled directly",
-  "tooltip.etherloom.base_lantern.hint": "Craft with Soul Sand, Amethyst Shards, or Blaze Powder to attune it first",
+  "tooltip.etherloom.base_lantern.hint": "Craft with Soul Sand, Amethyst Shards, Blaze Powder, or Spider Eyes to attune it first",
 
   "tooltip.etherloom.lantern.no_fuel": "Out of fuel (Sneak + Right-click or refuel on a crafting table)",
   "tooltip.etherloom.lantern.state": "Status: %s",
@@ -40,9 +45,15 @@
   "tooltip.etherloom.lantern.hint_use": "Right-click to toggle | Sneak + Right-click or craft to refuel",
   "tooltip.etherloom.lantern.hint_slot": "Equippable: Offhand / Mainhand / Curios Belt / Accessories Belt",
 
+  "tooltip.etherloom.omni_lantern.dynamic_hint": "Load a custom Ether Amalgam to activate only its constituent domain effects",
+  "tooltip.etherloom.omni_lantern.loaded_effects": "Loaded Domains: %s",
+
   "tooltip.etherloom.auto_refuel_core.desc": "Craft with any attuned Domain Lantern to enable automatic refueling",
   "tooltip.etherloom.auto_refuel_core.usage": "Automatically consumes matching fuel from your inventory when running low",
-  "tooltip.etherloom.ether_amalgam.desc": "Synthesized from Soul Sand/Soil, Amethyst Shard, and Blaze Powder for Domain Lantern · Omni",
+  "tooltip.etherloom.ether_amalgam.empty": "Uninfused Ether Amalgam (craft with base fuel items)",
+  "tooltip.etherloom.ether_amalgam.effects": "Bound Domains: %s",
+  "tooltip.etherloom.ether_amalgam.duration": "Burn Time: %s",
+  "tooltip.etherloom.ether_amalgam.desc": "Craft with any count and mix of base fuels; retains only those materials' effects & total duration",
 
   "message.etherloom.base_lantern.unattuned": "Attune this blank lantern on a crafting table before fueling or using it.",
   "message.etherloom.lantern.empty_typed": "Out of fuel. Carry %s and Sneak + Right-click, or refuel in a crafting table.",

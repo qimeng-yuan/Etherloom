@@ -1,6 +1,8 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
+import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -10,16 +12,13 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * Special composite fuel (Ether Amalgam) crafted from all base fuels.
- * Simultaneously projects every base light domain effect at once.
+ * Special composite fuel (Ether Amalgam) synthesized from any combination and count
+ * of base fuels. Strictly projects ONLY the effects of the materials used to craft it.
  */
 public final class OmniDomainFuel implements LanternFuelType {
 
-    private final List<LanternFuelType> delegates;
-
-    public OmniDomainFuel(List<LanternFuelType> delegates) {
-        this.delegates = List.copyOf(delegates);
-    }
+    public static final int MAX_FUEL_TICKS = 108_000; // 90 minutes (3x old 30 minutes)
+    public static final int DEFAULT_AMALGAM_TICKS = 21_600; // 18 minutes fallback
 
     @Override
     public String id() {
@@ -28,7 +27,7 @@ public final class OmniDomainFuel implements LanternFuelType {
 
     @Override
     public int modelIndex() {
-        return 4;
+        return 5;
     }
 
     @Override
@@ -38,12 +37,12 @@ public final class OmniDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 36_000;
+        return MAX_FUEL_TICKS;
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 7_200;
+        return DEFAULT_AMALGAM_TICKS;
     }
 
     @Override
@@ -71,8 +70,13 @@ public final class OmniDomainFuel implements LanternFuelType {
             );
         }
 
-        for (LanternFuelType delegate : delegates) {
-            delegate.tickDomain(level, player, lanternStack, serverTick);
+        List<String> activeEffects = DomainLanternItem.getFuelData(lanternStack).activeEffects();
+        for (String effectId : activeEffects) {
+            if ("omni".equals(effectId)) {
+                continue;
+            }
+            LanternFuelRegistry.findById(effectId)
+                    .ifPresent(delegate -> delegate.tickDomain(level, player, lanternStack, serverTick));
         }
     }
 }

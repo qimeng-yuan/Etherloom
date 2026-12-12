@@ -38,12 +38,12 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
     @Override
     public int maxFuelTicks() {
-        return 24_000;
+        return 72_000; // 60 minutes (3x)
     }
 
     @Override
     public int ticksPerIngredient() {
-        return 4_800;
+        return 12_000; // 10 minutes per Blaze Powder (2.5x)
     }
 
     @Override

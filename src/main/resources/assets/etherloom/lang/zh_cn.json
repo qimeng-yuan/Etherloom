@@ -7,6 +7,7 @@
   "item.etherloom.soul_domain_lantern": "光域提灯·魂火",
   "item.etherloom.amethyst_domain_lantern": "光域提灯·紫晶",
   "item.etherloom.blaze_domain_lantern": "光域提灯·炽焰",
+  "item.etherloom.night_vision_domain_lantern": "光域提灯·夜视",
   "item.etherloom.omni_domain_lantern": "光域提灯·万象",
   "item.etherloom.auto_refuel_core": "自动续燃核心",
   "item.etherloom.ether_amalgam": "万象灵烬",
@@ -23,12 +24,16 @@
   "lantern_fuel.etherloom.blaze.name": "炽焰（烈焰粉）",
   "lantern_fuel.etherloom.blaze.effect": "炽焰暖域：抵御寒冷与缓慢，极速驱散周围蜘蛛网与细雪",
 
+  "lantern_fuel.etherloom.night_vision.short": "夜视",
+  "lantern_fuel.etherloom.night_vision.name": "夜视（蜘蛛眼）",
+  "lantern_fuel.etherloom.night_vision.effect": "幽瞳夜视域：持续提供稳定无闪烁的夜视效果",
+
   "lantern_fuel.etherloom.omni.short": "万象",
-  "lantern_fuel.etherloom.omni.name": "万象灵烬（复合燃料）",
-  "lantern_fuel.etherloom.omni.effect": "万象融合域：同时保留魂火防减速/庇护、紫晶矿脉同色探矿与炽焰极速暖域",
+  "lantern_fuel.etherloom.omni.name": "万象灵烬（动态复合燃料）",
+  "lantern_fuel.etherloom.omni.effect": "万象融合域：按所装填万象灵烬的合成材料动态触发对应光域效果",
 
   "tooltip.etherloom.base_lantern.desc": "未调谐的基础光域提灯，无法直接装填燃料",
-  "tooltip.etherloom.base_lantern.hint": "请在合成台与灵魂沙/紫水晶碎片/烈焰粉合成为对应的光域提灯·xxx",
+  "tooltip.etherloom.base_lantern.hint": "请在合成台与灵魂沙/紫水晶碎片/烈焰粉/蜘蛛眼合成为对应的光域提灯·xxx",
 
   "tooltip.etherloom.lantern.no_fuel": "燃料已耗尽（潜行+右键或在合成台补充对应燃料）",
   "tooltip.etherloom.lantern.state": "状态：%s",
@@ -40,11 +45,17 @@
   "tooltip.etherloom.lantern.hint_use": "右键开关 | 潜行+右键 或 合成台补充对应燃料",
   "tooltip.etherloom.lantern.hint_slot": "支持佩戴：副手 / 主手 / Curios 腰带槽 / Accessories 腰带槽",
 
+  "tooltip.etherloom.omni_lantern.dynamic_hint": "装填任意组合合成的「万象灵烬」，仅激活投入材料对应的光域效果",
+  "tooltip.etherloom.omni_lantern.loaded_effects": "已载入光域：%s",
+
   "tooltip.etherloom.auto_refuel_core.desc": "与任意已调谐的光域提灯在合成台合成后，赋予自动续燃能力",
   "tooltip.etherloom.auto_refuel_core.usage": "燃料即将耗尽时，自动消耗背包内匹配的燃料进行补充",
-  "tooltip.etherloom.ether_amalgam.desc": "由灵魂沙/灵魂土、紫水晶碎片与烈焰粉融合而成，用于合成并驱动光域提灯·万象",
+  "tooltip.etherloom.ether_amalgam.empty": "空白万象灵烬（请在合成台用基础燃料合成）",
+  "tooltip.etherloom.ether_amalgam.effects": "蕴含光域：%s",
+  "tooltip.etherloom.ether_amalgam.duration": "可提供时长：%s",
+  "tooltip.etherloom.ether_amalgam.desc": "合成台放入任意数量与种类的基础燃料合成，仅保留投入材料的效果并累加时长",
 
-  "message.etherloom.base_lantern.unattuned": "未调谐的光域提灯无法直接使用或加料，请先在合成台合成为光域提灯·魂火/紫晶/炽焰。",
+  "message.etherloom.base_lantern.unattuned": "未调谐的光域提灯无法直接使用或加料，请先在合成台合成为光域提灯·魂火/紫晶/炽焰/夜视。",
   "message.etherloom.lantern.empty_typed": "燃料不足，请携带 %s 后潜行+右键，或在合成台补充燃料。",
   "message.etherloom.lantern.enabled": "光域提灯已点亮。",
   "message.etherloom.lantern.disabled": "光域提灯已熄灭。",

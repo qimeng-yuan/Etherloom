@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.fuel;
 import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.fuel.impl.AmethystDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.BlazeDomainFuel;
+import com.etherloom.modules.lantern.fuel.impl.NightVisionDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.OmniDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import net.minecraft.world.item.ItemStack;
@@ -39,14 +40,11 @@ public final class LanternFuelRegistry {
         }
         defaultsRegistered = true;
 
-        SoulDomainFuel soul = new SoulDomainFuel();
-        AmethystDomainFuel amethyst = new AmethystDomainFuel();
-        BlazeDomainFuel blaze = new BlazeDomainFuel();
-
-        register(soul);
-        register(amethyst);
-        register(blaze);
-        register(new OmniDomainFuel(List.of(soul, amethyst, blaze)));
+        register(new SoulDomainFuel());
+        register(new AmethystDomainFuel());
+        register(new BlazeDomainFuel());
+        register(new NightVisionDomainFuel());
+        register(new OmniDomainFuel());
 
         ModConstants.LOGGER.info("[Etherloom] Registered {} default lantern fuel types.", FUELS.size());
     }
@@ -72,5 +70,12 @@ public final class LanternFuelRegistry {
 
     public static Collection<LanternFuelType> all() {
         return Collections.unmodifiableCollection(FUELS.values());
+    }
+
+    public static List<String> allBaseFuelIds() {
+        return FUELS.values().stream()
+                .filter(fuel -> !fuel.isOmniOnly())
+                .map(LanternFuelType::id)
+                .toList();
     }
 }

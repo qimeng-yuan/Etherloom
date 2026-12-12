@@ -22,6 +22,9 @@ public final class LanternRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<LanternAutoRefuelUpgradeRecipe>> LANTERN_AUTO_REFUEL_UPGRADE =
             RECIPE_SERIALIZERS.register("lantern_auto_refuel_upgrade", () -> new SimpleCraftingRecipeSerializer<>(LanternAutoRefuelUpgradeRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EtherAmalgamRecipe>> ETHER_AMALGAM_CRAFTING =
+            RECIPE_SERIALIZERS.register("ether_amalgam_crafting", () -> new SimpleCraftingRecipeSerializer<>(EtherAmalgamRecipe::new));
+
     private LanternRecipes() {
     }
 
