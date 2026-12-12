@@ -1,0 +1,513 @@
+package com.etherloom.modules.lantern.domain;
+
+import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
+import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
+import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
+import com.etherloom.modules.lantern.item.EtherAmalgamItem;
+import com.etherloom.modules.lantern.network.LanternControlPayload;
+import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Server-authoritative controller for the standalone Lantern Control GUI.
+ * <p>
+ * Enforces all game rules:
+ * <ul>
+ *   <li>Strict separation between normal lanterns and Omni lanterns (no cross-conversion)</li>
+ *   <li>Replacing fuel requires clearing existing fuel first</li>
+ *   <li>Clearing fuel refunds ONLY complete fuel units; partial remainders are discarded</li>
+ *   <li>Amethyst / Blaze / Soul upgrade &amp; tuning controls apply strictly to Omni lanterns
+ *       and stay permanently bound to the lantern stack</li>
+ * </ul>
+ */
+public final class LanternGuiController {
+
+    public static final int OMNI_COMPLETE_UNIT_TICKS = 10_800; // 9:00 = smallest 1-item fuel unit
+
+    public static final int DOMAIN_AMETHYST = 0;
+    public static final int DOMAIN_BLAZE = 1;
+    public static final int DOMAIN_SOUL = 2;
+
+    private LanternGuiController() {
+    }
+
+    public static Item getUpgradeItem(int domainId) {
+        return switch (domainId) {
+            case DOMAIN_AMETHYST -> Items.AMETHYST_BLOCK;
+            case DOMAIN_BLAZE -> Items.BLAZE_ROD;
+            case DOMAIN_SOUL -> Items.SOUL_LANTERN;
+            default -> Items.AIR;
+        };
+    }
+
+    public static void openFirstEquipped(ServerPlayer player) {
+        List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
+        if (equipped.isEmpty()) {
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.gui.no_lantern").withStyle(ChatFormatting.GRAY),
+                    true
+            );
+            return;
+        }
+        sendSync(player, true, 0, "");
+    }
+
+    public static void openForStack(ServerPlayer player, ItemStack targetStack) {
+        List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
+        if (equipped.isEmpty()) {
+            return;
+        }
+        int idx = 0;
+        for (int i = 0; i < equipped.size(); i++) {
+            if (equipped.get(i) == targetStack) {
+                idx = i;
+                break;
+            }
+        }
+        sendSync(player, true, idx, "");
+    }
+
+    public static void handleControl(ServerPlayer player, LanternControlPayload payload) {
+        Action action = Action.fromId(payload.actionId());
+        if (action == null) {
+            return;
+        }
+
+        List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
+        if (equipped.isEmpty()) {
+            sendSync(player, false, 0, "");
+            return;
+        }
+
+        int idx = Math.max(0, Math.min(payload.selectedIndex(), equipped.size() - 1));
+        if (action == Action.SYNC_POLL) {
+            sendSync(player, false, idx, "");
+            return;
+        }
+
+        ItemStack lanternStack = equipped.get(idx);
+        if (!(lanternStack.getItem() instanceof DomainLanternItem lanternItem)) {
+            return;
+        }
+        Optional<LanternFuelType> fuelTypeOpt = lanternItem.getBoundFuelType();
+        if (fuelTypeOpt.isEmpty()) {
+            return;
+        }
+        LanternFuelType fuelType = fuelTypeOpt.get();
+
+        String feedback = switch (action) {
+            case TOGGLE_POWER -> handleTogglePower(player, lanternStack);
+            case ADD_ONE -> handleAddFuel(player, lanternStack, lanternItem, fuelType, payload.arg1(), false);
+            case FILL_MAX -> handleAddFuel(player, lanternStack, lanternItem, fuelType, payload.arg1(), true);
+            case EXTRACT_ONE -> handleExtractOne(player, lanternStack, lanternItem, fuelType);
+            case REPLACE_FUEL -> handleReplaceFuel(player, lanternStack, lanternItem, fuelType, payload.arg1());
+            case CLEAR_FUEL -> handleClearFuel(player, lanternStack, lanternItem, fuelType);
+            case UPGRADE_DOMAIN -> handleUpgradeDomain(player, lanternStack, lanternItem, payload.arg1());
+            case SET_AMETHYST_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withAmethystRadius(payload.arg1()));
+            case TOGGLE_TRACKED_ORE -> handleTuneOmni(lanternStack, lanternItem, u -> u.toggleTrackedOre(payload.textArg()));
+            case SET_PARTICLE_COLOR -> handleTuneOmni(lanternStack, lanternItem, u -> u.withCustomParticleColor(payload.arg1()));
+            case SET_BLAZE_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withBlazeRadius(payload.arg1()));
+            case TOGGLE_BLAZE_DROP_STRING -> handleTuneOmni(lanternStack, lanternItem, u -> u.withBlazeDropString(!u.blazeDropString()));
+            case SET_SOUL_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulRadius(payload.arg1()));
+            case SET_SOUL_STRENGTH -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulStrength(payload.arg1()));
+            default -> "";
+        };
+
+        player.inventoryMenu.broadcastChanges();
+        sendSync(player, false, idx, feedback);
+    }
+
+    private static String handleTogglePower(ServerPlayer player, ItemStack lanternStack) {
+        LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
+        if (!data.hasFuel()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+            return "gui.etherloom.lantern.feedback.no_fuel";
+        }
+        boolean next = !data.enabled();
+        DomainLanternItem.setFuelData(lanternStack, data.withEnabled(next));
+        playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.15f : 1.0f);
+        return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
+    }
+
+    private static String handleAddFuel(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType,
+            int preferredInvSlot,
+            boolean fillMax
+    ) {
+        int addedCount = 0;
+        boolean creative = player.getAbilities().instabuild;
+
+        while (true) {
+            LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
+            if (current.hasFuel() && current.fuelTicks() >= fuelType.maxFuelTicks()) {
+                break;
+            }
+
+            ItemStack source = pickFuelStack(player, preferredInvSlot, lanternItem, fuelType, current);
+            if (source.isEmpty()) {
+                // If preferred slot held a valid amalgam with DIFFERENT effects while non-empty, remind user to clear first
+                if (lanternItem.isOmniLantern() && current.hasFuel() && isDifferentOmniAmalgamInSlot(player, preferredInvSlot, current)) {
+                    return addedCount > 0
+                            ? "gui.etherloom.lantern.feedback.added"
+                            : "gui.etherloom.lantern.feedback.clear_before_replace";
+                }
+                break;
+            }
+
+            LanternFuelComponent nextData;
+            if (lanternItem.isOmniLantern()) {
+                EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(source);
+                if (!amalgam.isValid()) {
+                    break;
+                }
+                if (current.hasFuel() && !current.activeEffects().equals(amalgam.effects())) {
+                    return addedCount > 0
+                            ? "gui.etherloom.lantern.feedback.added"
+                            : "gui.etherloom.lantern.feedback.clear_before_replace";
+                }
+                nextData = current.addOmniFuel(amalgam.effects(), amalgam.burnTicks(), fuelType.maxFuelTicks());
+            } else {
+                nextData = current.addFuel(fuelType.id(), fuelType.ticksPerIngredient(), fuelType.maxFuelTicks());
+            }
+
+            DomainLanternItem.setFuelData(lanternStack, nextData);
+            if (!creative) {
+                source.shrink(1);
+            }
+            addedCount++;
+            if (!fillMax) {
+                break;
+            }
+        }
+
+        if (addedCount > 0) {
+            playSound(player, SoundEvents.BUNDLE_INSERT, 0.7f, 1.1f);
+            return "gui.etherloom.lantern.feedback.added";
+        }
+
+        LanternFuelComponent after = DomainLanternItem.getFuelData(lanternStack);
+        if (after.hasFuel() && after.fuelTicks() >= fuelType.maxFuelTicks()) {
+            return "gui.etherloom.lantern.feedback.full";
+        }
+        return "gui.etherloom.lantern.feedback.need_fuel";
+    }
+
+    private static String handleReplaceFuel(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType,
+            int selectedInvSlot
+    ) {
+        LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
+        // Rule: must clear existing fuel before replacing!
+        if (current.hasFuel()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.lantern.feedback.clear_before_replace";
+        }
+
+        ItemStack candidate = getInventorySlot(player, selectedInvSlot);
+        if (candidate.isEmpty() || !isStrictlyCompatibleFuel(candidate, lanternItem, fuelType)) {
+            return "gui.etherloom.lantern.feedback.select_fuel_first";
+        }
+
+        LanternFuelComponent replaced;
+        if (lanternItem.isOmniLantern()) {
+            EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(candidate);
+            if (!amalgam.isValid()) {
+                return "gui.etherloom.lantern.feedback.select_fuel_first";
+            }
+            replaced = current.addOmniFuel(amalgam.effects(), amalgam.burnTicks(), fuelType.maxFuelTicks());
+        } else {
+            replaced = current.addFuel(fuelType.id(), fuelType.ticksPerIngredient(), fuelType.maxFuelTicks());
+        }
+
+        DomainLanternItem.setFuelData(lanternStack, replaced);
+        if (!player.getAbilities().instabuild) {
+            candidate.shrink(1);
+        }
+
+        playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+        return "gui.etherloom.lantern.feedback.replaced";
+    }
+
+    private static String handleExtractOne(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType
+    ) {
+        LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
+        if (!current.hasFuel()) {
+            return "gui.etherloom.lantern.feedback.no_fuel";
+        }
+
+        if (lanternItem.isOmniLantern()) {
+            if (current.activeEffects().isEmpty() || current.fuelTicks() < OMNI_COMPLETE_UNIT_TICKS) {
+                return "gui.etherloom.lantern.feedback.less_than_unit";
+            }
+            ItemStack refund = EtherAmalgamItem.createStack(current.activeEffects(), OMNI_COMPLETE_UNIT_TICKS);
+            DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(OMNI_COMPLETE_UNIT_TICKS));
+            player.getInventory().placeItemBackInInventory(refund);
+            playSound(player, SoundEvents.BUNDLE_REMOVE_ONE, 0.75f, 1.05f);
+            return "gui.etherloom.lantern.feedback.extracted";
+        }
+
+        int unitTicks = fuelType.ticksPerIngredient();
+        if (current.fuelTicks() < unitTicks) {
+            return "gui.etherloom.lantern.feedback.less_than_unit";
+        }
+
+        ItemStack refund = fuelType.createRefundItem();
+        if (refund.isEmpty()) {
+            return "gui.etherloom.lantern.feedback.no_fuel";
+        }
+
+        DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(unitTicks));
+        player.getInventory().placeItemBackInInventory(refund);
+        playSound(player, SoundEvents.BUNDLE_REMOVE_ONE, 0.75f, 1.05f);
+        return "gui.etherloom.lantern.feedback.extracted";
+    }
+
+    /**
+     * Clears all remaining fuel, refunding ONLY complete fuel units and discarding partial remainders.
+     */
+    private static String handleClearFuel(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType
+    ) {
+        LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
+        if (!current.hasFuel()) {
+            return "gui.etherloom.lantern.feedback.no_fuel";
+        }
+
+        boolean refundedAny = false;
+        if (lanternItem.isOmniLantern()) {
+            int fullUnits = current.fuelTicks() / OMNI_COMPLETE_UNIT_TICKS;
+            if (fullUnits > 0 && !current.activeEffects().isEmpty()) {
+                int refundTicks = fullUnits * OMNI_COMPLETE_UNIT_TICKS;
+                player.getInventory().placeItemBackInInventory(
+                        EtherAmalgamItem.createStack(current.activeEffects(), refundTicks)
+                );
+                refundedAny = true;
+            }
+        } else {
+            int fullUnits = current.fuelTicks() / fuelType.ticksPerIngredient();
+            if (fullUnits > 0) {
+                ItemStack refund = fuelType.createRefundItem();
+                if (!refund.isEmpty()) {
+                    refund.setCount(fullUnits);
+                    player.getInventory().placeItemBackInInventory(refund);
+                    refundedAny = true;
+                }
+            }
+        }
+
+        DomainLanternItem.setFuelData(lanternStack, current.emptyKeepingUpgrades());
+        playSound(player, SoundEvents.FIRE_EXTINGUISH, 0.65f, 0.9f);
+        return refundedAny
+                ? "gui.etherloom.lantern.feedback.cleared_refund"
+                : "gui.etherloom.lantern.feedback.cleared_no_refund";
+    }
+
+    private static String handleUpgradeDomain(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            int domainId
+    ) {
+        if (!lanternItem.isOmniLantern()) {
+            return "gui.etherloom.lantern.feedback.omni_only";
+        }
+
+        LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+        int currentLevel = switch (domainId) {
+            case DOMAIN_AMETHYST -> current.amethystLevel();
+            case DOMAIN_BLAZE -> current.blazeLevel();
+            case DOMAIN_SOUL -> current.soulLevel();
+            default -> LanternUpgradeComponent.MAX_LEVEL;
+        };
+
+        if (currentLevel >= LanternUpgradeComponent.MAX_LEVEL) {
+            return "gui.etherloom.lantern.feedback.max_level";
+        }
+
+        Item requiredItem = getUpgradeItem(domainId);
+        if (requiredItem == Items.AIR) {
+            return "";
+        }
+
+        if (!player.getAbilities().instabuild) {
+            ItemStack material = findItemInInventory(player, requiredItem);
+            if (material.isEmpty()) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+                return "gui.etherloom.lantern.feedback.missing_upgrade_mat";
+            }
+            material.shrink(1);
+        }
+
+        LanternUpgradeComponent upgraded = switch (domainId) {
+            case DOMAIN_AMETHYST -> current.upgradeAmethyst();
+            case DOMAIN_BLAZE -> current.upgradeBlaze();
+            case DOMAIN_SOUL -> current.upgradeSoul();
+            default -> current;
+        };
+
+        DomainLanternItem.setUpgradeData(lanternStack, upgraded);
+        playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+        return "gui.etherloom.lantern.feedback.upgraded";
+    }
+
+    private static String handleTuneOmni(
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            java.util.function.UnaryOperator<LanternUpgradeComponent> mutator
+    ) {
+        if (!lanternItem.isOmniLantern()) {
+            return "gui.etherloom.lantern.feedback.omni_only";
+        }
+        LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+        DomainLanternItem.setUpgradeData(lanternStack, mutator.apply(current));
+        return "";
+    }
+
+    private static ItemStack pickFuelStack(
+            ServerPlayer player,
+            int preferredSlot,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType,
+            LanternFuelComponent current
+    ) {
+        ItemStack preferred = getInventorySlot(player, preferredSlot);
+        if (isMatchingForAdd(preferred, lanternItem, fuelType, current)) {
+            return preferred;
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack invStack = player.getInventory().getItem(i);
+            if (isMatchingForAdd(invStack, lanternItem, fuelType, current)) {
+                return invStack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static boolean isDifferentOmniAmalgamInSlot(ServerPlayer player, int slot, LanternFuelComponent current) {
+        ItemStack stack = getInventorySlot(player, slot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof EtherAmalgamItem)) {
+            return false;
+        }
+        EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(stack);
+        return amalgam.isValid() && !current.activeEffects().equals(amalgam.effects());
+    }
+
+    private static boolean isMatchingForAdd(
+            ItemStack candidate,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType,
+            LanternFuelComponent current
+    ) {
+        if (!isStrictlyCompatibleFuel(candidate, lanternItem, fuelType)) {
+            return false;
+        }
+        if (lanternItem.isOmniLantern()) {
+            EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(candidate);
+            return amalgam.isValid() && (!current.hasFuel() || current.activeEffects().equals(amalgam.effects()));
+        }
+        return true;
+    }
+
+    public static boolean isStrictlyCompatibleFuel(ItemStack candidate, DomainLanternItem lanternItem, LanternFuelType fuelType) {
+        if (candidate.isEmpty() || !lanternItem.supportsFuel(fuelType) || !fuelType.matchesIngredient(candidate)) {
+            return false;
+        }
+        if (lanternItem.isOmniLantern()) {
+            return candidate.getItem() instanceof EtherAmalgamItem && EtherAmalgamItem.getAmalgamData(candidate).isValid();
+        }
+        return !(candidate.getItem() instanceof EtherAmalgamItem);
+    }
+
+    private static ItemStack getInventorySlot(ServerPlayer player, int slot) {
+        if (slot < 0 || slot >= player.getInventory().getContainerSize()) {
+            return ItemStack.EMPTY;
+        }
+        return player.getInventory().getItem(slot);
+    }
+
+    private static ItemStack findItemInInventory(ServerPlayer player, Item item) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(item) && !stack.isEmpty()) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static void playSound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
+    }
+
+    public static void sendSync(ServerPlayer player, boolean openIfClosed, int selectedIndex, String feedbackKey) {
+        List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
+        List<ItemStack> copies = equipped.stream().map(ItemStack::copy).toList();
+        int clamped = copies.isEmpty() ? 0 : Math.max(0, Math.min(selectedIndex, copies.size() - 1));
+        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(openIfClosed, clamped, copies, feedbackKey));
+    }
+
+    public enum Action {
+        TOGGLE_POWER(0),
+        ADD_ONE(1),
+        FILL_MAX(2),
+        EXTRACT_ONE(3),
+        REPLACE_FUEL(4),
+        CLEAR_FUEL(5),
+        UPGRADE_DOMAIN(6),
+        SET_AMETHYST_RADIUS(7),
+        TOGGLE_TRACKED_ORE(8),
+        SET_PARTICLE_COLOR(9),
+        SET_BLAZE_RADIUS(10),
+        TOGGLE_BLAZE_DROP_STRING(11),
+        SET_SOUL_RADIUS(12),
+        SET_SOUL_STRENGTH(13),
+        SYNC_POLL(14);
+
+        private final int id;
+
+        Action(int id) {
+            this.id = id;
+        }
+
+        public int id() {
+            return id;
+        }
+
+        public static Action fromId(int id) {
+            for (Action action : values()) {
+                if (action.id == id) {
+                    return action;
+                }
+            }
+            return null;
+        }
+    }
+}

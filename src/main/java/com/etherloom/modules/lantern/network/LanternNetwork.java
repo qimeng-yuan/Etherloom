@@ -5,7 +5,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * Registers NeoForge 1.21.1 custom payloads for the Lantern GUI.
+ * Registers NeoForge 1.21.1 custom payloads for the standalone Lantern GUI.
  */
 public final class LanternNetwork {
 
@@ -14,7 +14,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("1");
+            PayloadRegistrar registrar = event.registrar("2");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
@@ -23,15 +23,15 @@ public final class LanternNetwork {
             );
 
             registrar.playToServer(
-                    LanternActionPayload.TYPE,
-                    LanternActionPayload.STREAM_CODEC,
-                    LanternActionPayload::handleOnServer
+                    LanternControlPayload.TYPE,
+                    LanternControlPayload.STREAM_CODEC,
+                    LanternControlPayload::handleOnServer
             );
 
             registrar.playToClient(
-                    LanternStateSyncPayload.TYPE,
-                    LanternStateSyncPayload.STREAM_CODEC,
-                    LanternStateSyncPayload::handleOnClient
+                    LanternGuiSyncPayload.TYPE,
+                    LanternGuiSyncPayload.STREAM_CODEC,
+                    LanternGuiSyncPayload::handleOnClient
             );
         });
     }

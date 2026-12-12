@@ -1,6 +1,8 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -10,16 +12,18 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Blaze Powder fuel: projects a rapid Warmth Domain that negates freezing and
- * slowness while swiftly burning away nearby cobwebs and powder snow.
+ * Blaze Powder fuel: projects a rapid Warmth Domain that negates freezing and slowness
+ * while swiftly clearing nearby cobwebs and powder snow.
+ * On an Omni-Domain Lantern, dynamically respects upgraded clearing radius and cobweb string-drop toggle.
  */
 public final class BlazeDomainFuel implements LanternFuelType {
 
-    private static final int CLEAR_OBSTACLE_RADIUS = 4;
+    private static final int DEFAULT_CLEAR_RADIUS = 4;
 
     @Override
     public String id() {
@@ -48,7 +52,7 @@ public final class BlazeDomainFuel implements LanternFuelType {
 
     @Override
     public double domainRadius() {
-        return 6.0;
+        return DEFAULT_CLEAR_RADIUS;
     }
 
     @Override
@@ -78,17 +82,30 @@ public final class BlazeDomainFuel implements LanternFuelType {
             player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         }
 
+        boolean isOmni = lanternStack.getItem() instanceof DomainLanternItem item && item.isOmniLantern();
+        LanternUpgradeComponent upgrades = isOmni
+                ? DomainLanternItem.getUpgradeData(lanternStack)
+                : LanternUpgradeComponent.DEFAULT;
+
+        int radius = isOmni ? upgrades.blazeRadius() : DEFAULT_CLEAR_RADIUS;
+        boolean dropString = isOmni && upgrades.blazeDropString();
+        int yReach = Math.min(4, Math.max(3, radius / 2 + 1));
+
         BlockPos origin = player.blockPosition();
         BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
         boolean clearedAny = false;
 
-        for (int dx = -CLEAR_OBSTACLE_RADIUS; dx <= CLEAR_OBSTACLE_RADIUS; dx++) {
-            for (int dy = -1; dy <= 3; dy++) {
-                for (int dz = -CLEAR_OBSTACLE_RADIUS; dz <= CLEAR_OBSTACLE_RADIUS; dz++) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -1; dy <= yReach; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
                     mutable.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
                     BlockState state = level.getBlockState(mutable);
-                    if (state.is(Blocks.COBWEB) || state.is(Blocks.POWDER_SNOW)) {
+                    boolean isCobweb = state.is(Blocks.COBWEB);
+                    if (isCobweb || state.is(Blocks.POWDER_SNOW)) {
                         level.setBlockAndUpdate(mutable, Blocks.AIR.defaultBlockState());
+                        if (isCobweb && dropString) {
+                            Block.popResource(level, mutable.immutable(), new ItemStack(Items.STRING));
+                        }
                         level.sendParticles(
                                 ParticleTypes.FLAME,
                                 mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5,

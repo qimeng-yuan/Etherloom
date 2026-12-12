@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.core.compat.AccessoryCompat;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,8 +22,9 @@ import java.util.List;
  * <ul>
  *   <li>Provides complete anti-slowdown protection (Soul Sand / Honey velocity immunity via Mixin
  *       + Slowness immunity via NeoForge {@code MobEffectEvent.Applicable})</li>
- *   <li>Projects a Soul Ward domain that slows nearby undead mobs</li>
+ *   <li>Projects a Soul Ward domain that slows (and weakens at high strength) nearby undead mobs</li>
  * </ul>
+ * On an Omni-Domain Lantern, dynamically respects upgraded enemy ward radius and intensity.
  */
 public final class SoulDomainFuel implements LanternFuelType {
 
@@ -103,7 +105,16 @@ public final class SoulDomainFuel implements LanternFuelType {
             return;
         }
 
-        AABB auraBox = player.getBoundingBox().inflate(domainRadius());
+        boolean isOmni = lanternStack.getItem() instanceof DomainLanternItem item && item.isOmniLantern();
+        LanternUpgradeComponent upgrades = isOmni
+                ? DomainLanternItem.getUpgradeData(lanternStack)
+                : LanternUpgradeComponent.DEFAULT;
+
+        double radius = isOmni ? upgrades.soulRadius() : domainRadius();
+        int strength = isOmni ? upgrades.soulStrength() : 2;
+        int slowAmplifier = Math.max(0, strength - 1);
+
+        AABB auraBox = player.getBoundingBox().inflate(radius);
         List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
                 LivingEntity.class,
                 auraBox,
@@ -111,7 +122,11 @@ public final class SoulDomainFuel implements LanternFuelType {
         );
 
         for (LivingEntity undead : undeadEntities) {
-            undead.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 1, true, true));
+            undead.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true));
+            if (strength >= 4) {
+                int weakAmplifier = strength >= 5 ? 1 : 0;
+                undead.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false));
+            }
             level.sendParticles(
                     ParticleTypes.SOUL_FIRE_FLAME,
                     undead.getX(), undead.getY() + undead.getBbHeight() * 0.6, undead.getZ(),

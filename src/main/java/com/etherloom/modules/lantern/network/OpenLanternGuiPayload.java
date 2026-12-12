@@ -1,7 +1,7 @@
 package com.etherloom.modules.lantern.network;
 
 import com.etherloom.core.ModConstants;
-import com.etherloom.modules.lantern.menu.LanternMenu;
+import com.etherloom.modules.lantern.domain.LanternGuiController;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -9,8 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * C2S payload sent when the player presses the Lantern GUI keybind (default: V)
- * to open the modern GUI for any equipped lantern (including Curios/Accessories belt slots).
+ * C2S payload sent when pressing the Lantern GUI keybind (default: V).
  */
 public record OpenLanternGuiPayload() implements CustomPacketPayload {
 
@@ -27,7 +26,7 @@ public record OpenLanternGuiPayload() implements CustomPacketPayload {
     public static void handleOnServer(OpenLanternGuiPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer serverPlayer) {
-                LanternMenu.openFirstEquipped(serverPlayer);
+                LanternGuiController.openFirstEquipped(serverPlayer);
             }
         });
     }

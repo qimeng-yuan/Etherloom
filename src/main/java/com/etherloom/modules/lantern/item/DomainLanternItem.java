@@ -3,9 +3,10 @@ package com.etherloom.modules.lantern.item;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
-import com.etherloom.modules.lantern.menu.LanternMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -28,8 +29,8 @@ import java.util.Optional;
  * Attuned Light-Domain Lantern bound to a specific {@link LanternFuelType}.
  * <ul>
  *   <li>Right-click: toggle ON / OFF</li>
- *   <li>Sneak + Right-click (or keybind V): open the modern Lantern Control GUI</li>
- *   <li>Hover tooltip: intentionally minimal; full details &amp; fuel controls live inside the GUI</li>
+ *   <li>Sneak + Right-click (or keybind V): open the standalone modern Lantern Control GUI</li>
+ *   <li>Hover tooltip: strictly minimal; full details, upgrades, and tuning live inside the GUI</li>
  * </ul>
  */
 public class DomainLanternItem extends Item {
@@ -65,6 +66,14 @@ public class DomainLanternItem extends Item {
         stack.set(LanternComponents.LANTERN_FUEL.get(), component);
     }
 
+    public static LanternUpgradeComponent getUpgradeData(ItemStack stack) {
+        return stack.getOrDefault(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT);
+    }
+
+    public static void setUpgradeData(ItemStack stack, LanternUpgradeComponent component) {
+        stack.set(LanternComponents.LANTERN_UPGRADES.get(), component);
+    }
+
     public static boolean isActiveLantern(ItemStack stack) {
         return stack.getItem() instanceof DomainLanternItem && getFuelData(stack).isActive();
     }
@@ -90,10 +99,10 @@ public class DomainLanternItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
 
-        // Sneak + Right-click opens the modern Lantern Control GUI
+        // Sneak + Right-click opens the standalone modern Lantern Control GUI
         if (player.isShiftKeyDown()) {
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-                LanternMenu.openForStack(serverPlayer, stack);
+                LanternGuiController.openForStack(serverPlayer, stack);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
@@ -144,6 +153,10 @@ public class DomainLanternItem extends Item {
         return current.fuelTicks() < incoming.maxFuelTicks();
     }
 
+    /**
+     * Strict rule: Omni Lantern accepts Ether Amalgam ONLY when empty OR when adding an
+     * amalgam with the exact same effect set (must clear fuel before switching effects).
+     */
     public boolean canAcceptOmniFuel(LanternFuelComponent current, EtherAmalgamComponent amalgam, int maxFuelTicks) {
         if (!isOmniLantern() || !amalgam.isValid()) {
             return false;
@@ -151,10 +164,7 @@ public class DomainLanternItem extends Item {
         if (!current.hasFuel()) {
             return true;
         }
-        if (current.activeEffects().equals(amalgam.effects())) {
-            return current.fuelTicks() < maxFuelTicks;
-        }
-        return !current.enabled();
+        return current.activeEffects().equals(amalgam.effects()) && current.fuelTicks() < maxFuelTicks;
     }
 
     @Override
@@ -182,7 +192,7 @@ public class DomainLanternItem extends Item {
 
     /**
      * Minimal hover tooltip: displays only status + remaining time, compact Omni tags,
-     * auto-refuel badge, and a single-line hint to open the modern GUI for full details.
+     * auto-refuel badge, and a single-line hint to open the standalone GUI.
      */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {

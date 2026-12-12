@@ -2,28 +2,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "GSG",
-    "APB",
-    "GNG"
+    "GDG",
+    "PLP",
+    "GEG"
   ],
   "key": {
     "G": {
       "item": "minecraft:gold_ingot"
     },
-    "S": {
-      "item": "etherloom:soul_domain_lantern"
-    },
-    "A": {
-      "item": "etherloom:amethyst_domain_lantern"
-    },
-    "B": {
-      "item": "etherloom:blaze_domain_lantern"
-    },
-    "N": {
-      "item": "etherloom:night_vision_domain_lantern"
+    "D": {
+      "item": "minecraft:diamond"
     },
     "P": {
       "item": "etherloom:prism_core"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
     }
   },
   "result": {

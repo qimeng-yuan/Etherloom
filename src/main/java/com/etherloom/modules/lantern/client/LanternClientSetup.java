@@ -1,7 +1,6 @@
 package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.ModConstants;
-import com.etherloom.modules.lantern.menu.LanternMenus;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -11,12 +10,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Client-only screen &amp; keybind registrations for the Lantern &amp; Light Domain module.
+ * Client-only keybind registration and tick polling for opening the standalone Lantern Screen.
  */
 @EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
 public final class LanternClientSetup {
@@ -29,11 +27,6 @@ public final class LanternClientSetup {
     );
 
     private LanternClientSetup() {
-    }
-
-    @SubscribeEvent
-    public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
-        event.register(LanternMenus.LANTERN_MENU.get(), LanternScreen::new);
     }
 
     @SubscribeEvent
