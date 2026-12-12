@@ -42,7 +42,7 @@
   "tooltip.etherloom.lantern.state_on": "Lit",
   "tooltip.etherloom.lantern.state_off": "Off",
   "tooltip.etherloom.lantern.compact_auto": "✦ Auto-Refuel",
-  "tooltip.etherloom.lantern.open_gui_hint": "Sneak + Right-click or press [V] to open Control GUI",
+  "tooltip.etherloom.lantern.open_gui_hint": "Sneak + Right-click or press [%s] to open Control GUI",
 
   "tooltip.etherloom.omni_lantern.dynamic_hint": "Select an Ether Amalgam from your inventory below to load its exact domain effects. Upgrade & tune domains using the tabs above.",
   "tooltip.etherloom.omni_lantern.loaded_effects": "Domains: %s",

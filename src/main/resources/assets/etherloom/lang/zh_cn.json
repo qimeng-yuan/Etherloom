@@ -42,7 +42,7 @@
   "tooltip.etherloom.lantern.state_on": "已点亮",
   "tooltip.etherloom.lantern.state_off": "已熄灭",
   "tooltip.etherloom.lantern.compact_auto": "✦ 自动续燃",
-  "tooltip.etherloom.lantern.open_gui_hint": "潜行+右键 或 按 [V] 打开详情与控制界面",
+  "tooltip.etherloom.lantern.open_gui_hint": "潜行+右键 或 按 [%s] 打开详情与控制界面",
 
   "tooltip.etherloom.omni_lantern.dynamic_hint": "在下方背包燃料栏选中「万象灵烬」后点击装填，仅激活投入材料对应的光域效果（可在上方标签页升级并调谐各项光域）",
   "tooltip.etherloom.omni_lantern.loaded_effects": "光域：%s",

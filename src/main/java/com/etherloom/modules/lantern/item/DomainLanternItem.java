@@ -231,7 +231,8 @@ public class DomainLanternItem extends Item {
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_auto").withStyle(ChatFormatting.GOLD));
         }
 
-        tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint").withStyle(ChatFormatting.DARK_GRAY));
+        Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
+        tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltip, flag);
     }
 
