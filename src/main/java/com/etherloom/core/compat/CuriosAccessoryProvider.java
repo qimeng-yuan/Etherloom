@@ -12,36 +12,67 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Soft-dependency runtime bridge for Curios API (Curios Fabric / Accessories Curios compat).
- * <p>
- * Resolves {@code top.theillusivec4.curios.api.CuriosApi} once on startup and caches
- * reflective {@link Method} handles so per-tick queries remain lightweight while
- * avoiding a hard compile-time or runtime dependency on Curios.
+ * Soft-dependency runtime bridge for both Curios Fabric ({@code dev.arakiel.curiosfabric.api})
+ * and classic Curios API ({@code top.theillusivec4.curios.api}).
  */
 public final class CuriosAccessoryProvider implements AccessoryProvider {
 
+    private static final String[][] API_CANDIDATES = {
+            {
+                    "curiosfabric",
+                    "dev.arakiel.curiosfabric.api.CuriosApi",
+                    "dev.arakiel.curiosfabric.api.type.capability.ICuriosItemHandler",
+                    "dev.arakiel.curiosfabric.api.SlotResult"
+            },
+            {
+                    "curios",
+                    "top.theillusivec4.curios.api.CuriosApi",
+                    "top.theillusivec4.curios.api.type.capability.ICuriosItemHandler",
+                    "top.theillusivec4.curios.api.SlotResult"
+            }
+    };
+
+    private final String providerId;
     private final Method getCuriosInventoryMethod;
     private final Method findCuriosMethod;
     private final Method slotResultStackMethod;
 
     private CuriosAccessoryProvider(
+            String providerId,
             Method getCuriosInventoryMethod,
             Method findCuriosMethod,
             Method slotResultStackMethod
     ) {
+        this.providerId = providerId;
         this.getCuriosInventoryMethod = getCuriosInventoryMethod;
         this.findCuriosMethod = findCuriosMethod;
         this.slotResultStackMethod = slotResultStackMethod;
     }
 
     /**
-     * Attempts to bind to Curios API classes at runtime. Returns empty if unavailable.
+     * Attempts to bind to either Curios Fabric or standard Curios API classes at runtime.
      */
     public static Optional<CuriosAccessoryProvider> tryCreate() {
+        for (String[] candidate : API_CANDIDATES) {
+            Optional<CuriosAccessoryProvider> bound = tryBind(candidate[0], candidate[1], candidate[2], candidate[3]);
+            if (bound.isPresent()) {
+                return bound;
+            }
+        }
+        ModConstants.LOGGER.warn("[Etherloom] Curios mod detected, but no supported Curios API classes could be bound.");
+        return Optional.empty();
+    }
+
+    private static Optional<CuriosAccessoryProvider> tryBind(
+            String id,
+            String apiClassName,
+            String handlerClassName,
+            String slotResultClassName
+    ) {
         try {
-            Class<?> curiosApiClass = Class.forName("top.theillusivec4.curios.api.CuriosApi");
-            Class<?> handlerClass = Class.forName("top.theillusivec4.curios.api.type.capability.ICuriosItemHandler");
-            Class<?> slotResultClass = Class.forName("top.theillusivec4.curios.api.SlotResult");
+            Class<?> curiosApiClass = Class.forName(apiClassName);
+            Class<?> handlerClass = Class.forName(handlerClassName);
+            Class<?> slotResultClass = Class.forName(slotResultClassName);
 
             Method getInventory = curiosApiClass.getMethod("getCuriosInventory", LivingEntity.class);
             Method findCurios = handlerClass.getMethod("findCurios", Predicate.class);
@@ -53,20 +84,19 @@ public final class CuriosAccessoryProvider implements AccessoryProvider {
                 stackAccessor = slotResultClass.getMethod("getStack");
             }
 
-            ModConstants.LOGGER.info("[Etherloom] Successfully linked with Curios API.");
-            return Optional.of(new CuriosAccessoryProvider(getInventory, findCurios, stackAccessor));
+            ModConstants.LOGGER.info("[Etherloom] Successfully linked with {} ({}).", id, apiClassName);
+            return Optional.of(new CuriosAccessoryProvider(id, getInventory, findCurios, stackAccessor));
+        } catch (ClassNotFoundException ignored) {
+            return Optional.empty();
         } catch (Throwable throwable) {
-            ModConstants.LOGGER.warn(
-                    "[Etherloom] Curios mod detected, but Curios API bridge failed to bind: {}",
-                    throwable.getMessage()
-            );
+            ModConstants.LOGGER.warn("[Etherloom] Failed to bind {}: {}", apiClassName, throwable.getMessage());
             return Optional.empty();
         }
     }
 
     @Override
     public String id() {
-        return "curios";
+        return providerId;
     }
 
     @Override

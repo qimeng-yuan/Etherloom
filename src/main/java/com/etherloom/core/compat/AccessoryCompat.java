@@ -40,7 +40,7 @@ public final class AccessoryCompat {
 
         FabricLoader loader = FabricLoader.getInstance();
 
-        if (loader.isModLoaded("curios")) {
+        if (loader.isModLoaded("curiosfabric") || loader.isModLoaded("curios")) {
             CuriosAccessoryProvider.tryCreate().ifPresent(provider -> {
                 PROVIDERS.add(provider);
                 curiosLoaded = true;

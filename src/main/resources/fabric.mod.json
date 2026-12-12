@@ -33,6 +33,7 @@
     "fabric-api": ">=0.116.19"
   },
   "suggests": {
+    "curiosfabric": "*",
     "curios": "*",
     "accessories": "*",
     "trinkets": "*"
