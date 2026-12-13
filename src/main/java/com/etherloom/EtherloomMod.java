@@ -2,6 +2,7 @@ package com.etherloom;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.compat.AccessoryCompat;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.core.module.ModuleManager;
 import com.etherloom.core.registry.CreativeTabManager;
@@ -10,6 +11,7 @@ import com.etherloom.modules.lantern.LanternModule;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -32,7 +34,8 @@ public final class EtherloomMod {
 
         IEventBus gameEventBus = NeoForge.EVENT_BUS;
 
-        // 1. Initialize shared core services
+        // 1. Register configuration and initialize shared core services
+        modContainer.registerConfig(ModConfig.Type.COMMON, EtherloomConfig.SPEC);
         AccessoryCompat.initialize();
         PlayerTickBus.initialize(gameEventBus);
 

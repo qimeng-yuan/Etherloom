@@ -1,6 +1,8 @@
 package com.etherloom.modules.lantern.fuel;
 
 import com.etherloom.core.ModBlockTags;
+import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.modules.general.GeneralBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -39,9 +41,10 @@ public final class OreTrackingHelper {
     public static List<OreOption> collectAvailableOreOptions() {
         Map<String, OreOption> grouped = new LinkedHashMap<>();
 
+        boolean allowUpgradeOres = EtherloomConfig.isAmethystDetectUpgradeOres();
         for (Holder<Block> holder : BuiltInRegistries.BLOCK.getTagOrEmpty(Tags.Blocks.ORES)) {
-            if (holder.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
-                continue; // Etherloom upgrade ores cannot be tracked by Amethyst
+            if (!allowUpgradeOres && holder.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
+                continue; // Etherloom upgrade ores are excluded unless developer mode enables them
             }
             Block block = holder.value();
             ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
@@ -80,7 +83,10 @@ public final class OreTrackingHelper {
      * An empty filter list matches every trackable block in {@code #c:ores}.
      */
     public static boolean matchesFilter(BlockState state, List<String> trackedOres) {
-        if (!state.is(Tags.Blocks.ORES) || state.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
+        if (!state.is(Tags.Blocks.ORES)) {
+            return false;
+        }
+        if (!EtherloomConfig.isAmethystDetectUpgradeOres() && state.is(ModBlockTags.AMETHYST_UNTRACKABLE)) {
             return false;
         }
         if (trackedOres == null || trackedOres.isEmpty()) {
@@ -180,6 +186,9 @@ public final class OreTrackingHelper {
         if (block == Blocks.EMERALD_ORE || block == Blocks.DEEPSLATE_EMERALD_ORE) return 0x17DD62;
         if (block == Blocks.NETHER_QUARTZ_ORE) return 0xF0ECE4;
         if (block == Blocks.ANCIENT_DEBRIS) return 0x8C583A;
+        if (block == GeneralBlocks.ASTRAL_ORE.get() || block == GeneralBlocks.DEEPSLATE_ASTRAL_ORE.get()) return 0xC084FC;
+        if (block == GeneralBlocks.EMBER_ORE.get() || block == GeneralBlocks.DEEPSLATE_EMBER_ORE.get()) return 0xFB923C;
+        if (block == GeneralBlocks.SOULSTONE_ORE.get() || block == GeneralBlocks.DEEPSLATE_SOULSTONE_ORE.get()) return 0x22D3EE;
         return -1;
     }
 

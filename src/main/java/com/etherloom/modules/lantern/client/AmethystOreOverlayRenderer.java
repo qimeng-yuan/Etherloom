@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.domain.LanternDomainTicker;
@@ -149,6 +150,7 @@ public final class AmethystOreOverlayRenderer {
     private static ActiveAmethystConfig resolveActiveAmethyst(LocalPlayer player) {
         List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanternsInternal(player);
         ActiveAmethystConfig fallbackNormal = null;
+        boolean devDetectUpgradeOres = EtherloomConfig.isAmethystDetectUpgradeOres();
 
         for (ItemStack stack : equipped) {
             if (!DomainLanternItem.isActiveLantern(stack)) {
@@ -167,7 +169,8 @@ public final class AmethystOreOverlayRenderer {
                                 u.trackedOres(),
                                 u.customParticleColor(),
                                 u.oreColors(),
-                                u.hasAmethystXray()
+                                u.hasAmethystXray(),
+                                devDetectUpgradeOres
                         );
                     }
                 }
@@ -177,7 +180,8 @@ public final class AmethystOreOverlayRenderer {
                         List.of(),
                         LanternUpgradeComponent.AUTO_PARTICLE_COLOR,
                         Map.of(),
-                        false
+                        false,
+                        devDetectUpgradeOres
                 );
             }
         }
@@ -555,7 +559,8 @@ public final class AmethystOreOverlayRenderer {
             List<String> trackedOres,
             int globalCustomColor,
             Map<String, Integer> oreColors,
-            boolean throughWalls
+            boolean throughWalls,
+            boolean devDetectUpgradeOres
     ) {
     }
 

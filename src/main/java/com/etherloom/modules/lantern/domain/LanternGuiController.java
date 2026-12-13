@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.domain;
 
 import com.etherloom.core.compat.EquippedSlot;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -61,17 +62,11 @@ public final class LanternGuiController {
     }
 
     /**
-     * Escalating upgrade cost per tier:
-     * Lv.0->1 needs 1, Lv.1->2 needs 4, Lv.2->3 needs 16, Lv.3->4 needs 32.
+     * Upgrade core cost per tier (configured in {@code config/etherloom-common.toml},
+     * defaults: Lv.0->1 = 1, Lv.1->2 = 4, Lv.2->3 = 16, Lv.3->4 = 32).
      */
     public static int getUpgradeCost(int currentLevel) {
-        return switch (currentLevel) {
-            case 0 -> 1;
-            case 1 -> 4;
-            case 2 -> 16;
-            case 3 -> 32;
-            default -> 32;
-        };
+        return EtherloomConfig.getUpgradeCost(currentLevel);
     }
 
     public static Optional<LanternFuelType> findMatchingNormalFuel(ItemStack candidate) {
