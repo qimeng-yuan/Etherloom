@@ -22,6 +22,12 @@ public final class EtherloomConfig {
     private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_Y;
     private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_SCALE;
 
+    private static final ModConfigSpec.BooleanValue SKY_OVERFLOW_COMPRESSED_FALLBACK;
+    private static final ModConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
+
+    public static final String PRIORITY_COMPRESSED_FIRST = "compressed_first";
+    public static final String PRIORITY_FEATHER_FIRST = "feather_first";
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -42,6 +48,11 @@ public final class EtherloomConfig {
         FLIGHT_HUD_SCALE = builder.define("scale", 100, EtherloomConfig::isValidScale);
         builder.pop();
 
+        builder.push("sky_charging");
+        SKY_OVERFLOW_COMPRESSED_FALLBACK = builder.define("allow_compressed_overflow_fallback", false);
+        SKY_LAST_QUARTER_PRIORITY = builder.define("last_quarter_priority", PRIORITY_COMPRESSED_FIRST, EtherloomConfig::isValidLastQuarterPriority);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -58,6 +69,11 @@ public final class EtherloomConfig {
 
     private static boolean isValidScale(Object value) {
         return value instanceof Integer i && i >= 50 && i <= 200;
+    }
+
+    private static boolean isValidLastQuarterPriority(Object value) {
+        return value instanceof String s
+                && (PRIORITY_COMPRESSED_FIRST.equals(s) || PRIORITY_FEATHER_FIRST.equals(s));
     }
 
     public static int getUpgradeCost(int currentLevel) {
@@ -129,6 +145,39 @@ public final class EtherloomConfig {
         int cs = Mth.clamp(scalePercent, 50, 200);
         if (SPEC.isLoaded() && FLIGHT_HUD_SCALE.get() != cs) {
             FLIGHT_HUD_SCALE.set(cs);
+            SPEC.save();
+        }
+    }
+
+    public static boolean isSkyOverflowCompressedFallback() {
+        return SPEC.isLoaded() && SKY_OVERFLOW_COMPRESSED_FALLBACK.get();
+    }
+
+    public static void setSkyOverflowCompressedFallback(boolean allow) {
+        if (SPEC.isLoaded() && SKY_OVERFLOW_COMPRESSED_FALLBACK.get() != allow) {
+            SKY_OVERFLOW_COMPRESSED_FALLBACK.set(allow);
+            SPEC.save();
+        }
+    }
+
+    public static String getSkyLastQuarterPriority() {
+        if (!SPEC.isLoaded()) {
+            return PRIORITY_COMPRESSED_FIRST;
+        }
+        String val = SKY_LAST_QUARTER_PRIORITY.get();
+        return PRIORITY_FEATHER_FIRST.equals(val) ? PRIORITY_FEATHER_FIRST : PRIORITY_COMPRESSED_FIRST;
+    }
+
+    public static boolean isSkyLastQuarterFeatherFirst() {
+        return PRIORITY_FEATHER_FIRST.equals(getSkyLastQuarterPriority());
+    }
+
+    public static void setSkyLastQuarterPriority(String priority) {
+        String normalized = PRIORITY_FEATHER_FIRST.equals(priority)
+                ? PRIORITY_FEATHER_FIRST
+                : PRIORITY_COMPRESSED_FIRST;
+        if (SPEC.isLoaded() && !normalized.equals(SKY_LAST_QUARTER_PRIORITY.get())) {
+            SKY_LAST_QUARTER_PRIORITY.set(normalized);
             SPEC.save();
         }
     }

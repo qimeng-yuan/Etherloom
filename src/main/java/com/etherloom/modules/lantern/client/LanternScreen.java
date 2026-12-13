@@ -1587,7 +1587,11 @@ public class LanternScreen extends Screen {
         SmoothTextRenderer.drawCenteredString(graphics, compTxt, compX + cw * 0.5f, y + 41.2f, FONT_TINY, true, 0xFF0369A1);
 
         Component ruleLine = Component.translatable(
-                hasCore ? "gui.etherloom.sky.rule_auto" : "gui.etherloom.sky.rule_need_core"
+                !hasCore
+                        ? "gui.etherloom.sky.rule_need_core"
+                        : (upgrades.skyLevel() == 0
+                                ? "gui.etherloom.sky.rule_auto_lv0"
+                                : "gui.etherloom.sky.rule_auto")
         );
         SmoothTextRenderer.drawString(graphics, ruleLine, barX, y + 57.0f, FONT_TINY, false,
                 hasCore ? COL_TEXT_SECONDARY : COL_DANGER_TEXT);
@@ -1635,6 +1639,52 @@ public class LanternScreen extends Screen {
                 upgrades.skyLevel(),
                 Component.translatable("gui.etherloom.sky.upgrade_title"),
                 capLabel
+        );
+        y += 7.0f;
+
+        // Sky charging strategy settings (bidirectional sync with config/etherloom-common.toml)
+        boolean featherFirst = EtherloomConfig.isSkyLastQuarterFeatherFirst();
+        float prioH = 34.0f;
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, prioH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+        SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.sky.cfg_priority"),
+                x + 13.0f, y + 11.5f, FONT_BODY, false, COL_TEXT_PRIMARY);
+
+        float pillW = 52.0f;
+        float pillH = 18.0f;
+        float pillY = y + (prioH - pillH) * 0.5f;
+        float rightPillX = x + w - 10.0f - pillW;
+        float leftPillX = rightPillX - 4.0f - pillW;
+        renderInfoBadge(graphics, mouseX, mouseY, clipTop, clipBottom, leftPillX - 16.0f, y + 11.0f,
+                Component.translatable("gui.etherloom.sky.cfg_priority_tip"));
+
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, leftPillX, pillY, pillW, pillH,
+                Component.translatable("gui.etherloom.sky.priority_compressed"), null,
+                !featherFirst ? PillStyle.PRIMARY_BLUE : PillStyle.NEUTRAL,
+                () -> {
+                    EtherloomConfig.setSkyLastQuarterPriority(EtherloomConfig.PRIORITY_COMPRESSED_FIRST);
+                    sendControl(LanternGuiController.Action.SET_SKY_LAST_QUARTER_PRIORITY, 0, EtherloomConfig.PRIORITY_COMPRESSED_FIRST);
+                });
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, rightPillX, pillY, pillW, pillH,
+                Component.translatable("gui.etherloom.sky.priority_feather"), null,
+                featherFirst ? PillStyle.PRIMARY_BLUE : PillStyle.NEUTRAL,
+                () -> {
+                    EtherloomConfig.setSkyLastQuarterPriority(EtherloomConfig.PRIORITY_FEATHER_FIRST);
+                    sendControl(LanternGuiController.Action.SET_SKY_LAST_QUARTER_PRIORITY, 0, EtherloomConfig.PRIORITY_FEATHER_FIRST);
+                });
+        y += prioH + 7.0f;
+
+        boolean allowOverflow = EtherloomConfig.isSkyOverflowCompressedFallback();
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "sky_overflow_fallback",
+                Component.translatable("gui.etherloom.sky.cfg_overflow"),
+                Component.translatable("gui.etherloom.sky.cfg_overflow_tip"),
+                allowOverflow,
+                () -> {
+                    boolean next = !EtherloomConfig.isSkyOverflowCompressedFallback();
+                    EtherloomConfig.setSkyOverflowCompressedFallback(next);
+                    sendControl(LanternGuiController.Action.SET_SKY_OVERFLOW_FALLBACK, next ? 1 : 0, "");
+                }
         );
         y += 7.0f;
 

@@ -158,6 +158,8 @@ public final class LanternGuiController {
             case SET_SOUL_STRENGTH -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulStrength(payload.arg1()));
             case TOGGLE_AMBIENT_PARTICLES -> handleToggleAmbientParticles(player, lanternStack);
             case TOGGLE_OMNI_EFFECT -> handleToggleOmniEffect(player, lanternStack, lanternItem, payload.textArg());
+            case SET_SKY_OVERFLOW_FALLBACK -> handleSetSkyOverflowFallback(player, payload.arg1() != 0);
+            case SET_SKY_LAST_QUARTER_PRIORITY -> handleSetSkyLastQuarterPriority(player, payload.textArg());
             default -> "";
         };
 
@@ -615,6 +617,22 @@ public final class LanternGuiController {
                 : "gui.etherloom.lantern.feedback.effect_off";
     }
 
+    private static String handleSetSkyOverflowFallback(ServerPlayer player, boolean allow) {
+        if (player.server.isSingleplayer() || player.hasPermissions(2)) {
+            EtherloomConfig.setSkyOverflowCompressedFallback(allow);
+        }
+        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, allow ? 1.15f : 0.9f);
+        return "";
+    }
+
+    private static String handleSetSkyLastQuarterPriority(ServerPlayer player, String priority) {
+        if (player.server.isSingleplayer() || player.hasPermissions(2)) {
+            EtherloomConfig.setSkyLastQuarterPriority(priority);
+        }
+        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, 1.1f);
+        return "";
+    }
+
     private static boolean hasAnyOtherActiveNightVision(ServerPlayer player, ItemStack excluded) {
         for (ItemStack stack : LanternDomainTicker.findAllEquippedLanterns(player)) {
             if (stack == excluded || !DomainLanternItem.isActiveLantern(stack)) {
@@ -775,7 +793,9 @@ public final class LanternGuiController {
         SYNC_POLL(14),
         TOGGLE_AMBIENT_PARTICLES(15),
         SET_ORE_COLOR(16),
-        TOGGLE_OMNI_EFFECT(17);
+        TOGGLE_OMNI_EFFECT(17),
+        SET_SKY_OVERFLOW_FALLBACK(18),
+        SET_SKY_LAST_QUARTER_PRIORITY(19);
 
         private final int id;
 

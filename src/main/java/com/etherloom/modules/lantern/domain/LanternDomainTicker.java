@@ -4,6 +4,7 @@ import com.etherloom.core.ModConstants;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -336,7 +337,7 @@ public final class LanternDomainTicker {
             return;
         }
 
-        // Not flying: auto-charge using Compressed Feather (2.5s -> +20s) or Feather (5s -> +10s)
+        // Not flying: auto-charge with tier gating, 75% threshold, overflow rules, and configurable last-25% priority
         if (skyModuleActive && curTicks < maxTicks) {
             long lastCharge = LAST_SKY_CHARGE_TICK.getOrDefault(player.getUUID(), 0L);
             long elapsed = serverTick - lastCharge;
@@ -344,35 +345,104 @@ public final class LanternDomainTicker {
                 elapsed = SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS;
             }
 
-            int added = 0;
-            if (elapsed >= SkyDomainFuel.COMPRESSED_REFUEL_INTERVAL_TICKS
-                    && consumeSkyFuel(player, LanternItems.COMPRESSED_FEATHER.get(), data.backpackLink())) {
-                added = SkyDomainFuel.TICKS_PER_COMPRESSED_FEATHER;
-            } else if (elapsed >= SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS
-                    && consumeSkyFuel(player, Items.FEATHER, data.backpackLink())) {
-                added = SkyDomainFuel.TICKS_PER_FEATHER;
-            }
-
-            if (added > 0) {
-                int charged = Math.min(maxTicks, curTicks + added);
-                writeSkyTicks(skyStack, data, isOmniSky, charged, maxTicks);
-                LAST_SKY_CHARGE_TICK.put(player.getUUID(), serverTick);
-                curTicks = charged;
-                if (charged >= maxTicks) {
-                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
-                    player.displayClientMessage(
-                            Component.translatable("message.etherloom.sky.charged_full").withStyle(ChatFormatting.AQUA),
-                            true
-                    );
-                } else {
-                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.35f, 1.3f);
+            Item chosenFuel = selectSkyChargeFuel(player, data.backpackLink(), upgrades.skyLevel(), curTicks, maxTicks);
+            if (chosenFuel != null) {
+                boolean isCompressed = chosenFuel == LanternItems.COMPRESSED_FEATHER.get();
+                int requiredInterval = isCompressed
+                        ? SkyDomainFuel.COMPRESSED_REFUEL_INTERVAL_TICKS
+                        : SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS;
+                if (elapsed >= requiredInterval && consumeSkyFuel(player, chosenFuel, data.backpackLink())) {
+                    int added = isCompressed
+                            ? SkyDomainFuel.TICKS_PER_COMPRESSED_FEATHER
+                            : SkyDomainFuel.TICKS_PER_FEATHER;
+                    int charged = Math.min(maxTicks, curTicks + added);
+                    writeSkyTicks(skyStack, data, isOmniSky, charged, maxTicks);
+                    LAST_SKY_CHARGE_TICK.put(player.getUUID(), serverTick);
+                    curTicks = charged;
+                    if (charged >= maxTicks) {
+                        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
+                        player.displayClientMessage(
+                                Component.translatable("message.etherloom.sky.charged_full").withStyle(ChatFormatting.AQUA),
+                                true
+                        );
+                    } else {
+                        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.35f, 1.3f);
+                    }
                 }
             }
         }
 
         setFlightAttribute(player, skyEnabled && curTicks > 0);
+    }
+
+    /**
+     * Selects the next Sky charging fuel according to tier, 75% threshold, and config rules:
+     * <ul>
+     *   <li>Initial 20s tier ({@code skyLevel == 0}) cannot use Compressed Feathers</li>
+     *   <li>Below 75% charge: prioritizes Compressed Feather, falls back to normal Feather</li>
+     *   <li>At or above 75% charge (last 25%): honors {@code last_quarter_priority} and
+     *       {@code allow_compressed_overflow_fallback}</li>
+     * </ul>
+     */
+    private static Item selectSkyChargeFuel(
+            ServerPlayer player,
+            boolean allowBackpack,
+            int skyLevel,
+            int curTicks,
+            int maxTicks
+    ) {
+        Item compressedItem = LanternItems.COMPRESSED_FEATHER.get();
+        boolean hasFeather = hasSkyFuel(player, Items.FEATHER, allowBackpack);
+        boolean canUseCompressed = skyLevel >= 1;
+        boolean hasCompressed = canUseCompressed && hasSkyFuel(player, compressedItem, allowBackpack);
+
+        if (!hasFeather && !hasCompressed) {
+            return null;
+        }
+
+        // Below 75%: prioritize Compressed Feather
+        if ((long) curTicks * 4L < (long) maxTicks * 3L) {
+            return hasCompressed ? compressedItem : Items.FEATHER;
+        }
+
+        // Last 25% (>= 75%)
+        boolean wouldOverflow = curTicks + SkyDomainFuel.TICKS_PER_COMPRESSED_FEATHER > maxTicks;
+        boolean allowOverflowFallback = EtherloomConfig.isSkyOverflowCompressedFallback();
+        boolean featherFirst = EtherloomConfig.isSkyLastQuarterFeatherFirst();
+
+        if (featherFirst) {
+            if (hasFeather) {
+                return Items.FEATHER;
+            }
+            if (hasCompressed && (!wouldOverflow || allowOverflowFallback)) {
+                return compressedItem;
+            }
+            return null;
+        }
+
+        // compressed_first: use Compressed Feather if it won't overflow, otherwise fill with normal Feather
+        if (!wouldOverflow) {
+            return hasCompressed ? compressedItem : Items.FEATHER;
+        }
+        if (hasFeather) {
+            return Items.FEATHER;
+        }
+        if (hasCompressed && allowOverflowFallback) {
+            return compressedItem;
+        }
+        return null;
+    }
+
+    private static boolean hasSkyFuel(ServerPlayer player, Item targetItem, boolean allowBackpack) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack invStack = player.getInventory().getItem(i);
+            if (invStack.is(targetItem) && !invStack.isEmpty()) {
+                return true;
+            }
+        }
+        return allowBackpack && SophisticatedBackpackCompat.countMatching(player, stack -> stack.is(targetItem)) > 0;
     }
 
     private static void writeSkyTicks(
