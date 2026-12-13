@@ -142,9 +142,11 @@
   "tooltip.etherloom.pedestal_core.target": "Powers Domain: %s",
   "tooltip.etherloom.pedestal_core.pedestal_only": "Pedestal only · Permanent zero-fuel power",
   "tooltip.etherloom.soulstone_charm.charge": "Soul Charge: %s / %s",
-  "tooltip.etherloom.soulstone_charm.ready": "✦ Soul Charge Full · %s / %s",
-  "tooltip.etherloom.soulstone_charm.desc_charge": "Slay hostile enemies while equipped to charge; activates at %s",
-  "tooltip.etherloom.soulstone_charm.desc_totem": "Prevents fatal damage using all charge: restores 50% HP, cleanses debuffs, grants strong buffs & soul knockback",
+  "tooltip.etherloom.soulstone_charm.ready_tier": "✦ Undying Ward Ready · %s / %s · Heals %s%%",
+  "tooltip.etherloom.soulstone_charm.next_tier": "Next Tier: %s Charge · Heals %s%%",
+  "tooltip.etherloom.soulstone_charm.need_min": "Slay hostiles to reach %s charge · Base heal %s%%",
+  "tooltip.etherloom.soulstone_charm.tiers_overview": "Tiers: 50/75/100/150/200/400 → 20%/30%/40%/50%/60%/70% HP",
+  "tooltip.etherloom.soulstone_charm.desc_totem": "High-priority fatal rescue using all charge: tiered heal, cleanses debuffs, grants strong buffs, grace shield & soul knockback",
   "tooltip.etherloom.soulstone_charm.slot_hint": "Fits in Charm slot or hands · Reusable after recharge",
 
   "gui.etherloom.lantern.title": "Lantern Control",
@@ -381,8 +383,8 @@
   "message.etherloom.lantern.no_fuel_to_toggle": "No equipped lantern has fuel or a Sky core ready.",
   "message.etherloom.verdant.chest_bound": "Bound harvest storage: %s · %s, %s, %s",
   "message.etherloom.pedestal.no_lantern_for_gui": "No Domain Lantern is mounted on this pedestal.",
-  "message.etherloom.soulstone_charm.full": "✦ Soulstone Charm fully charged. Undying ward ready.",
-  "message.etherloom.soulstone_charm.triggered": "✦ Soulstone Charm averted fatal damage using all charges!",
+  "message.etherloom.soulstone_charm.tier_reached": "✦ Soulstone Charm reached %s charge · Triggers %s%% heal",
+  "message.etherloom.soulstone_charm.triggered_tier": "✦ Soulstone Charm averted death · Used %s charge to heal %s%% HP!",
 
   "gui.etherloom.pedestal.title": "Light-Domain Pedestal",
   "gui.etherloom.pedestal.status.redstone": "Redstone Paused",
@@ -496,7 +498,7 @@
   "rv.etherloom.info.sky.line1": "Requires Sky Auto-Refuel Core. Auto-charges Feathers or Compressed Feathers while landed and pauses mid-air.",
   "rv.etherloom.info.sky.line2": "Lv.1+ accepts Compressed Feathers. Customize HUD position, scale, and last-25% charge rules in the panel.",
   "rv.etherloom.info.soulstone_charm.title": "Soulstone Charm",
-  "rv.etherloom.info.soulstone_charm.line1": "Crafted from 4 Soulstone Ward Cores, 4 Soulstone Ingots, and 1 Totem of Undying. Equippable in the Charm slot or hands.",
-  "rv.etherloom.info.soulstone_charm.line2": "Gains +1 charge per hostile enemy slain. At 30 charges, consumes all charge on fatal damage for an enhanced reusable Totem rescue.",
-  "rv.etherloom.info.soulstone_charm.line3": "Restores at least 50% HP, cleanses debuffs while keeping buffs, grants Regen III, Absorption IV, Resistance II, Fire Res & pushes back enemies."
+  "rv.etherloom.info.soulstone_charm.line1": "Crafted from Soulstone Ward Cores, Nether Star, Soulstone Ingots, Totem of Undying, Diamonds, and Netherite Ingot. Fits in Charm slot or hands.",
+  "rv.etherloom.info.soulstone_charm.line2": "Charges up to 400 on hostile kills; triggers from 50/75/100/150/200/400 to heal 20%/30%/40%/50%/60%/70% HP, consuming all charge.",
+  "rv.etherloom.info.soulstone_charm.line3": "Outranks vanilla Totems and standard lethal mechanics, cleanses debuffs while keeping buffs, adds a 2s grace shield & knocks enemies back."
 }

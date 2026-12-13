@@ -142,9 +142,11 @@
   "tooltip.etherloom.pedestal_core.target": "适配光域：%s",
   "tooltip.etherloom.pedestal_core.pedestal_only": "仅用于光域基座，提供永久零消耗供能",
   "tooltip.etherloom.soulstone_charm.charge": "冥魂充能：%s / %s",
-  "tooltip.etherloom.soulstone_charm.ready": "✦ 冥魂充能已满 · %s / %s",
-  "tooltip.etherloom.soulstone_charm.desc_charge": "佩戴后击杀敌方生物充能，满 %s 层激活加强不死庇护",
-  "tooltip.etherloom.soulstone_charm.desc_totem": "抵御致命伤害并消耗全部充能：恢复 50% 生命、清除负面保留增益、赋予强效庇护并震退敌方",
+  "tooltip.etherloom.soulstone_charm.ready_tier": "✦ 死兆庇护就绪 · %s / %s · 触发回血 %s%%",
+  "tooltip.etherloom.soulstone_charm.next_tier": "下一档位：%s 充能 · 触发回血 %s%%",
+  "tooltip.etherloom.soulstone_charm.need_min": "击杀敌方充能至 %s 激活 · 基础回血 %s%%",
+  "tooltip.etherloom.soulstone_charm.tiers_overview": "档位：50/75/100/150/200/400 → 20%/30%/40%/50%/60%/70% 生命",
+  "tooltip.etherloom.soulstone_charm.desc_totem": "高优先级抵御致命伤害并消耗全部充能：按档回血、清负面留增益、赋予强效庇护与无敌护盾并震退敌方",
   "tooltip.etherloom.soulstone_charm.slot_hint": "可佩戴于护符栏或手持生效，触发后不销毁可重复充能",
 
   "gui.etherloom.lantern.title": "光域提灯",
@@ -381,8 +383,8 @@
   "message.etherloom.lantern.no_fuel_to_toggle": "已装备提灯暂无可用燃料或未安装苍穹核心。",
   "message.etherloom.verdant.chest_bound": "已绑定收获容器：%s · %s, %s, %s",
   "message.etherloom.pedestal.no_lantern_for_gui": "基座上尚未放置光域提灯。",
-  "message.etherloom.soulstone_charm.full": "✦ 冥魂护符充能已满，死兆庇护已就绪。",
-  "message.etherloom.soulstone_charm.triggered": "✦ 冥魂护符抵御了致命一击，已消耗全部充能！",
+  "message.etherloom.soulstone_charm.tier_reached": "✦ 冥魂护符充能达 %s · 当前触发回血 %s%%",
+  "message.etherloom.soulstone_charm.triggered_tier": "✦ 冥魂护符抵御了致命一击 · 消耗 %s 充能恢复 %s%% 生命！",
 
   "gui.etherloom.pedestal.title": "光域基座",
   "gui.etherloom.pedestal.status.redstone": "红石暂停",
@@ -496,7 +498,7 @@
   "rv.etherloom.info.sky.line1": "须先安装苍穹续燃核心，未飞行时自动消耗羽毛或压缩羽毛充能，飞行时暂停充能。",
   "rv.etherloom.info.sky.line2": "Lv.1 起支持使用压缩羽毛，控制面板可调整进度条位置、缩放与后 25% 充能策略。",
   "rv.etherloom.info.soulstone_charm.title": "冥魂护符",
-  "rv.etherloom.info.soulstone_charm.line1": "由 4 冥魂镇核、4 冥魂锭与 1 不死图腾合成，可佩戴于饰品栏的护符槽或手持生效。",
-  "rv.etherloom.info.soulstone_charm.line2": "击杀敌方生物每次充能 1 点，满 30 点后在受到致命伤害时消耗全部充能触发加强不死图腾且不销毁护符。",
-  "rv.etherloom.info.soulstone_charm.line3": "触发后恢复至少 50% 生命、仅清除负面效果保留增益、赋予再生 III / 伤害吸收 IV / 抗性 II / 防火并震退周围敌人。"
+  "rv.etherloom.info.soulstone_charm.line1": "由冥魂镇核、下界之星、冥魂锭、不死图腾、钻石与下界合金锭合成，可佩戴于护符栏或手持生效。",
+  "rv.etherloom.info.soulstone_charm.line2": "击杀敌方自动分段充能，上限 400；达到 50/75/100/150/200/400 触发分别回血 20%/30%/40%/50%/60%/70% 并消耗全部充能。",
+  "rv.etherloom.info.soulstone_charm.line3": "具备极高免死优先级，优先于原版图腾与常规致死机制生效，清除负面保留增益、附加 2 秒无敌盾并震退周围敌人。"
 }

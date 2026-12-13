@@ -3,7 +3,8 @@
   "package": "com.etherloom.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "EntityVelocityMixin"
+    "EntityVelocityMixin",
+    "SoulstoneCharmLivingMixin"
   ],
   "injectors": {
     "defaultRequire": 1
