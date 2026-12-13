@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.fuel.impl;
 
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import net.minecraft.core.particles.ParticleTypes;
@@ -91,7 +92,7 @@ public final class SoulDomainFuel implements LanternFuelType {
     @Override
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
-            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            EtherloomEffectAuthority.removeEffectInternally(player, MobEffects.MOVEMENT_SLOWDOWN);
         }
 
         if (serverTick % 10 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
@@ -123,10 +124,10 @@ public final class SoulDomainFuel implements LanternFuelType {
         );
 
         for (LivingEntity undead : undeadEntities) {
-            undead.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true));
+            EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true), player);
             if (strength >= 4) {
                 int weakAmplifier = strength >= 6 ? 2 : (strength >= 5 ? 1 : 0);
-                undead.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false));
+                EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false), player);
             }
             level.sendParticles(
                     ParticleTypes.SOUL_FIRE_FLAME,

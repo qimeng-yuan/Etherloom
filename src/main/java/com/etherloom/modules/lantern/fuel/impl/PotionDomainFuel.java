@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.fuel.impl;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
@@ -143,14 +144,18 @@ public final class PotionDomainFuel implements LanternFuelType {
                             || (existing.getAmplifier() == amp
                                     && existing.getDuration() != MobEffectInstance.INFINITE_DURATION
                                     && existing.getDuration() <= refreshThreshold)) {
-                        player.addEffect(new MobEffectInstance(
-                                holder,
-                                targetDuration,
-                                amp,
-                                true,
-                                fuelData.ambientParticles(),
-                                true
-                        ));
+                        EtherloomEffectAuthority.applyEffect(
+                                player,
+                                new MobEffectInstance(
+                                        holder,
+                                        targetDuration,
+                                        amp,
+                                        true,
+                                        fuelData.ambientParticles(),
+                                        true
+                                ),
+                                player
+                        );
                     }
                 }
             }
@@ -207,14 +212,18 @@ public final class PotionDomainFuel implements LanternFuelType {
                         enemyTimers.put(targetId, serverTick);
                         for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
                             EnemyEffectSpec spec = entry.getValue();
-                            target.addEffect(new MobEffectInstance(
-                                    entry.getKey(),
-                                    spec.duration,
-                                    spec.amplifier,
-                                    false,
-                                    true,
-                                    true
-                            ));
+                            EtherloomEffectAuthority.applyEffect(
+                                    target,
+                                    new MobEffectInstance(
+                                            entry.getKey(),
+                                            spec.duration,
+                                            spec.amplifier,
+                                            false,
+                                            true,
+                                            true
+                                    ),
+                                    player
+                            );
                         }
                         level.sendParticles(
                                 ParticleTypes.WITCH,

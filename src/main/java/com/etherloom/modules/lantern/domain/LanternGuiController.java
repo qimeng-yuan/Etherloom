@@ -661,7 +661,7 @@ public final class LanternGuiController {
         if (!nowEnabled && "night_vision".equals(effectId)) {
             MobEffectInstance nv = player.getEffect(MobEffects.NIGHT_VISION);
             if (nv != null && nv.getDuration() <= 250 && !hasAnyOtherActiveNightVision(player, lanternStack)) {
-                player.removeEffect(MobEffects.NIGHT_VISION);
+                EtherloomEffectAuthority.removeEffectInternally(player, MobEffects.NIGHT_VISION);
             }
         }
         playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, nowEnabled ? 1.15f : 0.9f);
@@ -898,7 +898,7 @@ public final class LanternGuiController {
                 }
                 MobEffectInstance active = player.getEffect(eff);
                 if (active != null && active.isAmbient() && active.getDuration() <= 270) {
-                    player.removeEffect(eff);
+                    EtherloomEffectAuthority.removeEffectInternally(player, eff);
                 }
             }
         }

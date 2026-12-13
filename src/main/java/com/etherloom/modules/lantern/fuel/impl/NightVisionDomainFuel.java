@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
+import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -63,7 +64,7 @@ public final class NightVisionDomainFuel implements LanternFuelType {
     public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
         // Refresh Night Vision at 240 ticks (12s) every 10 ticks so it stays above the 200-tick flicker threshold
         if (serverTick % 10 == 0) {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false, true));
+            EtherloomEffectAuthority.applyEffect(player, new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, true, false, true), player);
             if (DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
                 level.sendParticles(
                         NOCTURNE_DUST,

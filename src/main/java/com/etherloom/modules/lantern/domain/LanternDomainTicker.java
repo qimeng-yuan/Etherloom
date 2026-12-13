@@ -26,7 +26,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,7 +34,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.ArrayList;
@@ -70,13 +68,7 @@ public final class LanternDomainTicker {
 
     public static void registerGameEvents(IEventBus gameEventBus) {
         PlayerTickBus.register(LanternDomainTicker::onPlayerTick);
-
-        gameEventBus.addListener(MobEffectEvent.Applicable.class, event -> {
-            if (event.getEffectInstance().is(MobEffects.MOVEMENT_SLOWDOWN)
-                    && SoulDomainFuel.hasActiveAntiSlowness(event.getEntity())) {
-                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
-            }
-        });
+        EtherloomEffectAuthority.registerGameEvents(gameEventBus);
 
         gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             UUID id = event.getEntity().getUUID();

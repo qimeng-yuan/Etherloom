@@ -1,6 +1,7 @@
 package com.etherloom.core.event;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -23,7 +24,8 @@ public final class PlayerTickBus {
         }
         initialized = true;
 
-        gameEventBus.addListener(PlayerTickEvent.Post.class, event -> {
+        // LOW runs right after vanilla and NORMAL/HIGH mods (preserving LOWEST for high-authority mods)
+        gameEventBus.addListener(EventPriority.LOW, PlayerTickEvent.Post.class, event -> {
             if (LISTENERS.isEmpty()) {
                 return;
             }

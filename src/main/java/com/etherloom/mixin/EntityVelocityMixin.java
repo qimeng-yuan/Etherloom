@@ -11,8 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Eliminates block-induced horizontal slowdown (such as Soul Sand and Honey Blocks)
  * on both client and server while the bearer has an active Soul or Omni Domain Lantern.
+ * Priority 1200 runs after default (1000) mixins without preempting extreme-priority framework mixins.
  */
-@Mixin(Entity.class)
+@Mixin(value = Entity.class, priority = 1200)
 public abstract class EntityVelocityMixin {
 
     @Inject(method = "getBlockSpeedFactor", at = @At("RETURN"), cancellable = true)
