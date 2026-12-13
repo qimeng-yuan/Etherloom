@@ -40,6 +40,7 @@
   "item.etherloom.soulstone_ingot": "Soulstone Ingot",
   "item.etherloom.raw_sky_crystal": "Raw Sky Crystal",
   "item.etherloom.sky_ingot": "Sky Ingot",
+  "item.etherloom.soulstone_charm": "Soulstone Charm",
 
   "item.etherloom.domain_lantern": "Domain Lantern",
   "item.etherloom.soul_domain_lantern": "Domain Lantern · Soul",
@@ -140,6 +141,11 @@
   "tooltip.etherloom.verdant.bound_chest": "Bound Storage: %s, %s, %s",
   "tooltip.etherloom.pedestal_core.target": "Powers Domain: %s",
   "tooltip.etherloom.pedestal_core.pedestal_only": "Pedestal only · Permanent zero-fuel power",
+  "tooltip.etherloom.soulstone_charm.charge": "Soul Charge: %s / %s",
+  "tooltip.etherloom.soulstone_charm.ready": "✦ Soul Charge Full · %s / %s",
+  "tooltip.etherloom.soulstone_charm.desc_charge": "Slay hostile enemies while equipped to charge; activates at %s",
+  "tooltip.etherloom.soulstone_charm.desc_totem": "Prevents fatal damage using all charge: restores 50% HP, cleanses debuffs, grants strong buffs & soul knockback",
+  "tooltip.etherloom.soulstone_charm.slot_hint": "Fits in Charm slot or hands · Reusable after recharge",
 
   "gui.etherloom.lantern.title": "Lantern Control",
   "gui.etherloom.lantern.tab_prefix": "%s",
@@ -375,6 +381,8 @@
   "message.etherloom.lantern.no_fuel_to_toggle": "No equipped lantern has fuel or a Sky core ready.",
   "message.etherloom.verdant.chest_bound": "Bound harvest storage: %s · %s, %s, %s",
   "message.etherloom.pedestal.no_lantern_for_gui": "No Domain Lantern is mounted on this pedestal.",
+  "message.etherloom.soulstone_charm.full": "✦ Soulstone Charm fully charged. Undying ward ready.",
+  "message.etherloom.soulstone_charm.triggered": "✦ Soulstone Charm averted fatal damage using all charges!",
 
   "gui.etherloom.pedestal.title": "Light-Domain Pedestal",
   "gui.etherloom.pedestal.status.redstone": "Redstone Paused",
@@ -486,5 +494,9 @@
   "rv.etherloom.info.potion.line2": "Stacking identical enemy potions adds +5% duration per bottle up to 100%, with per-enemy 20s timers.",
   "rv.etherloom.info.sky.title": "Domain Lantern · Sky",
   "rv.etherloom.info.sky.line1": "Requires Sky Auto-Refuel Core. Auto-charges Feathers or Compressed Feathers while landed and pauses mid-air.",
-  "rv.etherloom.info.sky.line2": "Lv.1+ accepts Compressed Feathers. Customize HUD position, scale, and last-25% charge rules in the panel."
+  "rv.etherloom.info.sky.line2": "Lv.1+ accepts Compressed Feathers. Customize HUD position, scale, and last-25% charge rules in the panel.",
+  "rv.etherloom.info.soulstone_charm.title": "Soulstone Charm",
+  "rv.etherloom.info.soulstone_charm.line1": "Crafted from 4 Soulstone Ward Cores, 4 Soulstone Ingots, and 1 Totem of Undying. Equippable in the Charm slot or hands.",
+  "rv.etherloom.info.soulstone_charm.line2": "Gains +1 charge per hostile enemy slain. At 30 charges, consumes all charge on fatal damage for an enhanced reusable Totem rescue.",
+  "rv.etherloom.info.soulstone_charm.line3": "Restores at least 50% HP, cleanses debuffs while keeping buffs, grants Regen III, Absorption IV, Resistance II, Fire Res & pushes back enemies."
 }

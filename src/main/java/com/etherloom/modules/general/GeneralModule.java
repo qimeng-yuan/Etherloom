@@ -20,8 +20,14 @@ public final class GeneralModule implements ModModule {
 
     @Override
     public void register(IEventBus modEventBus) {
+        GeneralComponents.register(modEventBus);
         GeneralBlocks.register(modEventBus);
         GeneralItems.register(modEventBus);
+    }
+
+    @Override
+    public void registerGameEvents(IEventBus gameEventBus) {
+        SoulstoneCharmHandler.registerGameEvents(gameEventBus);
     }
 
     @Override
@@ -45,7 +51,9 @@ public final class GeneralModule implements ModModule {
                 GeneralItems.SKY_ORE,
                 GeneralItems.DEEPSLATE_SKY_ORE,
                 GeneralItems.RAW_SKY_CRYSTAL,
-                GeneralItems.SKY_INGOT
+                GeneralItems.SKY_INGOT,
+                GeneralItems.SOULSTONE_CHARM
         );
+        tabManager.addStack(TAB_ID, SoulstoneCharmItem::createChargedStack);
     }
 }

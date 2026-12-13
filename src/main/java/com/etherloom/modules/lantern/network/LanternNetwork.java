@@ -14,7 +14,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("5");
+            PayloadRegistrar registrar = event.registrar("6");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
@@ -50,6 +50,12 @@ public final class LanternNetwork {
                     PedestalGuiSyncPayload.TYPE,
                     PedestalGuiSyncPayload.STREAM_CODEC,
                     PedestalGuiSyncPayload::handleOnClient
+            );
+
+            registrar.playToClient(
+                    SoulstoneCharmActivatePayload.TYPE,
+                    SoulstoneCharmActivatePayload.STREAM_CODEC,
+                    SoulstoneCharmActivatePayload::handleOnClient
             );
         });
     }

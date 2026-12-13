@@ -3,6 +3,7 @@ package com.etherloom.modules.general;
 import com.etherloom.core.ModConstants;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -37,6 +38,16 @@ public final class GeneralItems {
     public static final DeferredItem<Item> EMBER_INGOT = ITEMS.registerSimpleItem("ember_ingot");
     public static final DeferredItem<Item> SOULSTONE_INGOT = ITEMS.registerSimpleItem("soulstone_ingot");
     public static final DeferredItem<Item> SKY_INGOT = ITEMS.registerSimpleItem("sky_ingot");
+
+    // Relics & Charms
+    public static final DeferredItem<SoulstoneCharmItem> SOULSTONE_CHARM = ITEMS.register(
+            "soulstone_charm",
+            () -> new SoulstoneCharmItem(new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(Rarity.EPIC)
+                    .fireResistant()
+                    .component(GeneralComponents.SOULSTONE_CHARM_CHARGE.get(), 0))
+    );
 
     private GeneralItems() {
     }

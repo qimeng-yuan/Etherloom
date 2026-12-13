@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import com.etherloom.modules.lantern.network.PedestalGuiSyncPayload;
+import com.etherloom.modules.lantern.network.SoulstoneCharmActivatePayload;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -57,6 +58,13 @@ public final class LanternClientHandlers {
                     payload.redstonePaused(),
                     payload.showRange()
             ));
+        }
+    }
+
+    public static void handleSoulstoneCharmActivate(SoulstoneCharmActivatePayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameRenderer != null && !payload.charmStack().isEmpty()) {
+            mc.gameRenderer.displayItemActivation(payload.charmStack());
         }
     }
 }

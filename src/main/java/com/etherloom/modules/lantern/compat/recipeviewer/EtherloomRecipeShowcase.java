@@ -2,6 +2,8 @@ package com.etherloom.modules.lantern.compat.recipeviewer;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.modules.general.GeneralItems;
+import com.etherloom.modules.general.SoulstoneCharmItem;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.component.LanternVerdantComponent;
@@ -330,6 +332,19 @@ public final class EtherloomRecipeShowcase {
                 List.of(
                         Component.translatable("rv.etherloom.info.sky.line1"),
                         Component.translatable("rv.etherloom.info.sky.line2")
+                )
+        ));
+        list.add(new InfoEntry(
+                ModConstants.id("info/soulstone_charm"),
+                List.of(
+                        new ItemStack(GeneralItems.SOULSTONE_CHARM.get()),
+                        SoulstoneCharmItem.createChargedStack()
+                ),
+                Component.translatable("rv.etherloom.info.soulstone_charm.title"),
+                List.of(
+                        Component.translatable("rv.etherloom.info.soulstone_charm.line1"),
+                        Component.translatable("rv.etherloom.info.soulstone_charm.line2"),
+                        Component.translatable("rv.etherloom.info.soulstone_charm.line3")
                 )
         ));
         return list;
