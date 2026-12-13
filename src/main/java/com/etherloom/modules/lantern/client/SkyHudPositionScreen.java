@@ -15,9 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Interactive drag-to-place screen for the Sky Flight HUD bar.
- * Changes write immediately to {@link EtherloomConfig#setFlightHudPosition(int, int)},
- * keeping {@code config/etherloom-common.toml} and the in-game UI continuously synced.
+ * Interactive drag-to-place &amp; live-scale editor for the Sky Flight HUD bar.
+ * Changes write immediately to {@link EtherloomConfig}, keeping
+ * {@code config/etherloom-common.toml} and the in-game UI continuously synced.
  */
 public class SkyHudPositionScreen extends Screen {
 
@@ -51,8 +51,12 @@ public class SkyHudPositionScreen extends Screen {
 
         int posX = EtherloomConfig.getFlightHudX();
         int posY = EtherloomConfig.getFlightHudY();
-        float hudX = SkyFlightHudOverlay.computeX(this.width, posX);
-        float hudY = SkyFlightHudOverlay.computeY(this.height, posY);
+        int scalePct = EtherloomConfig.getFlightHudScale();
+        float scale = scalePct / 100.0f;
+        float hudW = SkyFlightHudOverlay.scaledWidth(scale);
+        float hudH = SkyFlightHudOverlay.scaledHeight(scale);
+        float hudX = SkyFlightHudOverlay.computeX(this.width, posX, scale);
+        float hudY = SkyFlightHudOverlay.computeY(this.height, posY, scale);
 
         // Subtle alignment guides when close to horizontal/vertical center
         float hair = Math.max(0.55f, SmoothVectorGui.pixelUnit());
@@ -63,9 +67,9 @@ public class SkyHudPositionScreen extends Screen {
             SmoothVectorGui.fillRect(graphics, 0, this.height * 0.5f, this.width, hair, 0x883478F6);
         }
 
-        // Top floating control bar
+        // Top (or bottom) floating control bar
         buttons.clear();
-        float barW = 312.0f;
+        float barW = 356.0f;
         float barH = 54.0f;
         float barX = (this.width - barW) * 0.5f;
         float barY = posY < 26 ? (this.height - barH - 14.0f) : 14.0f;
@@ -74,29 +78,38 @@ public class SkyHudPositionScreen extends Screen {
         SmoothVectorGui.drawRoundedCard(graphics, barX, barY, barW, barH, 10.0f, 0xF8FFFFFF, 0xFFDCE3EE);
 
         SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.sky.hud_editor_hint"),
-                barX + 12.0f, barY + 8.5f, 8.0f, true, 0xFF1E293B);
-        String coords = "X: " + posX + "%   Y: " + posY + "%";
-        SmoothTextRenderer.drawRightAlignedString(graphics, coords, barX + barW - 12.0f, barY + 8.8f, 7.6f, true, 0xFF2563EB);
+                barX + 12.0f, barY + 8.5f, 7.8f, true, 0xFF1E293B);
+        String coords = "X: " + posX + "%  Y: " + posY + "%  " + scalePct + "%";
+        SmoothTextRenderer.drawRightAlignedString(graphics, coords, barX + barW - 12.0f, barY + 8.8f, 7.4f, true, 0xFF2563EB);
 
-        // Quick preset buttons + Done
+        // Quick preset buttons + Scale stepper + Done
         float py = barY + 26.5f;
         float ph = 19.0f;
         float px = barX + 10.0f;
-        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 54.0f, ph,
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 48.0f, ph,
                 Component.translatable("gui.etherloom.sky.preset_hotbar"), false, () -> EtherloomConfig.setFlightHudPosition(50, 82));
-        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 54.0f, ph,
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 44.0f, ph,
                 Component.translatable("gui.etherloom.sky.preset_top"), false, () -> EtherloomConfig.setFlightHudPosition(50, 5));
-        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 44.0f, ph,
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 36.0f, ph,
                 Component.translatable("gui.etherloom.sky.preset_tl"), false, () -> EtherloomConfig.setFlightHudPosition(2, 5));
-        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 44.0f, ph,
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 36.0f, ph,
                 Component.translatable("gui.etherloom.sky.preset_tr"), false, () -> EtherloomConfig.setFlightHudPosition(98, 5));
-        drawPresetBtn(graphics, mouseX, mouseY, barX + barW - 76.0f, py, 66.0f, ph,
+
+        px += 3.0f;
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 19.0f, ph,
+                Component.literal("-"), false, () -> EtherloomConfig.setFlightHudScale(EtherloomConfig.getFlightHudScale() - 10));
+        px = drawPresetBtn(graphics, mouseX, mouseY, px, py, 36.0f, ph,
+                Component.literal("100%"), false, () -> EtherloomConfig.setFlightHudScale(100));
+        drawPresetBtn(graphics, mouseX, mouseY, px, py, 19.0f, ph,
+                Component.literal("+"), false, () -> EtherloomConfig.setFlightHudScale(EtherloomConfig.getFlightHudScale() + 10));
+
+        drawPresetBtn(graphics, mouseX, mouseY, barX + barW - 68.0f, py, 58.0f, ph,
                 Component.translatable("gui.etherloom.sky.hud_done"), true, this::onClose);
 
-        // Render draggable live HUD preview with active highlight ring
-        boolean hoverHud = isHover(mouseX, mouseY, hudX, hudY, SkyFlightHudOverlay.HUD_W, SkyFlightHudOverlay.HUD_H);
+        // Render draggable scaled live HUD preview with active highlight ring
+        boolean hoverHud = isHover(mouseX, mouseY, hudX, hudY, hudW, hudH);
         SkyFlightHudOverlay.renderCard(
-                graphics, hudX, hudY, 0.72f,
+                graphics, hudX, hudY, scale, 0.72f,
                 Component.translatable("hud.etherloom.sky.flying"),
                 "14.4s / 20s",
                 0xFF3478F6,
@@ -105,8 +118,8 @@ public class SkyHudPositionScreen extends Screen {
         if (dragging || hoverHud) {
             SmoothVectorGui.drawRoundedStroke(
                     graphics, hudX - 1.5f, hudY - 1.5f,
-                    SkyFlightHudOverlay.HUD_W + 3.0f, SkyFlightHudOverlay.HUD_H + 3.0f,
-                    10.5f, dragging ? 1.4f : 1.0f, 0xFF3478F6
+                    hudW + 3.0f, hudH + 3.0f,
+                    9.0f * scale + 1.5f, dragging ? 1.4f : 1.0f, 0xFF3478F6
             );
         }
     }
@@ -124,7 +137,17 @@ public class SkyHudPositionScreen extends Screen {
         SmoothTextRenderer.drawCenteredString(graphics, label, x + w * 0.5f,
                 y + (h - SmoothTextRenderer.lineHeight(7.2f)) * 0.5f, 7.2f, primary, fg);
         buttons.add(new ButtonHit(x, y, w, h, action));
-        return x + w + 4.5f;
+        return x + w + 4.0f;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0.0) {
+            int delta = scrollY > 0.0 ? 5 : -5;
+            EtherloomConfig.setFlightHudScale(EtherloomConfig.getFlightHudScale() + delta);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
@@ -138,10 +161,13 @@ public class SkyHudPositionScreen extends Screen {
                 return true;
             }
         }
-        float hudX = SkyFlightHudOverlay.computeX(this.width, EtherloomConfig.getFlightHudX());
-        float hudY = SkyFlightHudOverlay.computeY(this.height, EtherloomConfig.getFlightHudY());
-        if (mouseX >= hudX - 4 && mouseX <= hudX + SkyFlightHudOverlay.HUD_W + 4
-                && mouseY >= hudY - 4 && mouseY <= hudY + SkyFlightHudOverlay.HUD_H + 4) {
+        float scale = EtherloomConfig.getFlightHudScaleFactor();
+        float hudW = SkyFlightHudOverlay.scaledWidth(scale);
+        float hudH = SkyFlightHudOverlay.scaledHeight(scale);
+        float hudX = SkyFlightHudOverlay.computeX(this.width, EtherloomConfig.getFlightHudX(), scale);
+        float hudY = SkyFlightHudOverlay.computeY(this.height, EtherloomConfig.getFlightHudY(), scale);
+        if (mouseX >= hudX - 4 && mouseX <= hudX + hudW + 4
+                && mouseY >= hudY - 4 && mouseY <= hudY + hudH + 4) {
             dragging = true;
             dragOffsetX = (float) mouseX - hudX;
             dragOffsetY = (float) mouseY - hudY;
@@ -153,8 +179,9 @@ public class SkyHudPositionScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (button == 0 && dragging) {
-            float availW = Math.max(1.0f, this.width - SkyFlightHudOverlay.HUD_W);
-            float availH = Math.max(1.0f, this.height - SkyFlightHudOverlay.HUD_H);
+            float scale = EtherloomConfig.getFlightHudScaleFactor();
+            float availW = Math.max(1.0f, this.width - SkyFlightHudOverlay.scaledWidth(scale));
+            float availH = Math.max(1.0f, this.height - SkyFlightHudOverlay.scaledHeight(scale));
             int pctX = Mth.clamp(Math.round(((float) mouseX - dragOffsetX) / availW * 100.0f), 0, 100);
             int pctY = Mth.clamp(Math.round(((float) mouseY - dragOffsetY) / availH * 100.0f), 0, 100);
             // Gentle magnetic snap to horizontal center (50%)

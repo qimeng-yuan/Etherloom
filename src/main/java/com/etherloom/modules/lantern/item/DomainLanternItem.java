@@ -54,6 +54,10 @@ public class DomainLanternItem extends Item {
         return "sky".equals(boundFuelId);
     }
 
+    public boolean hasSkyFlightModule(ItemStack stack) {
+        return isSkyLantern() || (isOmniLantern() && getUpgradeData(stack).skyInstalled());
+    }
+
     /**
      * Passive armor granted while equipped in hand or any accessory slot:
      * +1 Armor for normal attuned lanterns, +2 Armor for Domain Lantern · Omni.
@@ -100,14 +104,14 @@ public class DomainLanternItem extends Item {
             if (lanternItem.isSkyLantern()) {
                 setFuelData(
                         stack,
-                        new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, List.of(), true, true)
+                        new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, List.of(), true, false, 0)
                 );
                 return;
             }
             List<String> effects = lanternItem.isOmniLantern() ? LanternFuelRegistry.allBaseFuelIds() : List.of();
             setFuelData(
                     stack,
-                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true, false)
+                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true, false, 0)
             );
         });
         return stack;
@@ -147,9 +151,8 @@ public class DomainLanternItem extends Item {
             if (!level.isClientSide()) {
                 LanternUpgradeComponent u = getUpgradeData(stack);
                 int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
-                boolean ready = u.isSkyPermanent() || data.skyReady();
                 int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
-                setFuelData(stack, data.withSkyState(ticks, cap, nextState, ready));
+                setFuelData(stack, data.withSkyState(ticks, cap, nextState));
                 level.playSound(
                         null, player.getX(), player.getY(), player.getZ(),
                         nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
@@ -157,9 +160,7 @@ public class DomainLanternItem extends Item {
                         0.7f,
                         nextState ? 1.2f : 1.0f
                 );
-                String key = !nextState
-                        ? "message.etherloom.lantern.disabled"
-                        : (ready ? "message.etherloom.lantern.enabled" : "message.etherloom.sky.charging_start");
+                String key = nextState ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled";
                 player.displayClientMessage(
                         Component.translatable(key).withStyle(nextState ? ChatFormatting.AQUA : ChatFormatting.GRAY),
                         true
@@ -168,7 +169,8 @@ public class DomainLanternItem extends Item {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
 
-        if (!data.hasFuel()) {
+        boolean omniHasSky = isOmniLantern() && getUpgradeData(stack).skyInstalled();
+        if (!data.hasFuel() && !omniHasSky) {
             if (!level.isClientSide()) {
                 Component fuelName = getBoundFuelType()
                         .map(LanternFuelType::displayName)
@@ -185,7 +187,7 @@ public class DomainLanternItem extends Item {
 
         boolean nextState = !data.enabled();
         if (!level.isClientSide()) {
-            setFuelData(stack, data.withEnabled(nextState));
+            setFuelData(stack, omniHasSky ? data.withEnabledForce(nextState) : data.withEnabled(nextState));
             level.playSound(
                     null, player.getX(), player.getY(), player.getZ(),
                     nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
@@ -256,15 +258,18 @@ public class DomainLanternItem extends Item {
     public boolean isFoil(ItemStack stack) {
         LanternFuelComponent data = getFuelData(stack);
         if (isSkyLantern()) {
-            return (data.enabled() && data.autoRefuel() && (data.skyReady() || getUpgradeData(stack).isSkyPermanent()))
+            return (data.enabled() && data.autoRefuel() && (data.fuelTicks() > 0 || getUpgradeData(stack).isSkyPermanent()))
                     || super.isFoil(stack);
+        }
+        if (isOmniLantern() && getUpgradeData(stack).skyInstalled() && data.enabled()) {
+            return true;
         }
         return data.isActive() || super.isFoil(stack);
     }
 
     /**
      * Minimal hover tooltip: displays only status + remaining time, compact Omni tags,
-     * auto-refuel badge, and a single-line hint to open the standalone GUI.
+     * upgrade badges, and a single-line hint to open the standalone GUI.
      */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
@@ -285,14 +290,11 @@ public class DomainLanternItem extends Item {
                 tooltip.add(line);
             } else {
                 int cap = LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
-                MutableComponent line = data.skyReady()
-                        ? (data.enabled()
-                                ? Component.literal("● ").withStyle(ChatFormatting.GREEN)
-                                        .append(Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.GREEN))
-                                : Component.literal("○ ").withStyle(ChatFormatting.GRAY)
-                                        .append(Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY)))
-                        : Component.literal("○ ").withStyle(ChatFormatting.YELLOW)
-                                .append(Component.translatable("tooltip.etherloom.sky.charging").withStyle(ChatFormatting.YELLOW));
+                MutableComponent line = data.enabled()
+                        ? Component.literal("● ").withStyle(ChatFormatting.GREEN)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.GREEN))
+                        : Component.literal("○ ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY));
                 line.append(Component.literal(" · " + formatSeconds(data.fuelTicks()) + " / " + formatSeconds(cap))
                         .withStyle(ChatFormatting.GRAY));
                 tooltip.add(line);
@@ -301,6 +303,9 @@ public class DomainLanternItem extends Item {
             if (data.autoRefuel()) {
                 tooltip.add(Component.translatable("tooltip.etherloom.sky.core_installed").withStyle(ChatFormatting.AQUA));
             }
+            if (data.backpackLink()) {
+                tooltip.add(Component.translatable("tooltip.etherloom.lantern.backpack_linked").withStyle(ChatFormatting.GOLD));
+            }
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));
             Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
@@ -308,8 +313,24 @@ public class DomainLanternItem extends Item {
             return;
         }
 
+        LanternUpgradeComponent upgrades = getUpgradeData(stack);
+        boolean omniHasSky = isOmniLantern() && upgrades.skyInstalled();
+
         if (!data.hasFuel()) {
-            tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_empty").withStyle(ChatFormatting.DARK_GRAY));
+            if (omniHasSky) {
+                MutableComponent line = data.enabled()
+                        ? Component.literal("● ").withStyle(ChatFormatting.AQUA)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.AQUA))
+                        : Component.literal("○ ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY));
+                String skyText = upgrades.isSkyPermanent()
+                        ? Component.translatable("tooltip.etherloom.sky.permanent").getString()
+                        : formatSeconds(data.skyTicks()) + " / " + formatSeconds(LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel()));
+                line.append(Component.literal(" · " + skyText).withStyle(ChatFormatting.GRAY));
+                tooltip.add(line);
+            } else {
+                tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_empty").withStyle(ChatFormatting.DARK_GRAY));
+            }
         } else {
             MutableComponent line = data.enabled()
                     ? Component.literal("● ").withStyle(ChatFormatting.GREEN)
@@ -320,24 +341,39 @@ public class DomainLanternItem extends Item {
             tooltip.add(line);
         }
 
-        if (isOmniLantern() && data.hasFuel() && !data.activeEffects().isEmpty()) {
-            LanternUpgradeComponent upgrades = getUpgradeData(stack);
+        if (isOmniLantern() && ((data.hasFuel() && !data.activeEffects().isEmpty()) || omniHasSky)) {
             MutableComponent compactEffects = Component.empty();
-            for (int i = 0; i < data.activeEffects().size(); i++) {
-                String effId = data.activeEffects().get(i);
-                Optional<LanternFuelType> subOpt = LanternFuelRegistry.findById(effId);
-                if (subOpt.isEmpty()) {
-                    continue;
+            int appended = 0;
+            if (data.hasFuel()) {
+                for (String effId : data.activeEffects()) {
+                    Optional<LanternFuelType> subOpt = LanternFuelRegistry.findById(effId);
+                    if (subOpt.isEmpty()) {
+                        continue;
+                    }
+                    LanternFuelType sub = subOpt.get();
+                    if (appended++ > 0) {
+                        compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    boolean enabled = upgrades.isEffectEnabled(effId);
+                    Style style = enabled
+                            ? Style.EMPTY.withColor(sub.colorRgb())
+                            : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
+                    compactEffects.append(sub.shortName().copy().withStyle(style));
                 }
-                LanternFuelType sub = subOpt.get();
-                if (i > 0) {
-                    compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+            }
+            if (omniHasSky) {
+                Optional<LanternFuelType> skyOpt = LanternFuelRegistry.findById("sky");
+                if (skyOpt.isPresent()) {
+                    LanternFuelType sky = skyOpt.get();
+                    if (appended > 0) {
+                        compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    boolean enabled = upgrades.isEffectEnabled("sky");
+                    Style style = enabled
+                            ? Style.EMPTY.withColor(sky.colorRgb())
+                            : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
+                    compactEffects.append(sky.shortName().copy().withStyle(style));
                 }
-                boolean enabled = upgrades.isEffectEnabled(effId);
-                Style style = enabled
-                        ? Style.EMPTY.withColor(sub.colorRgb())
-                        : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
-                compactEffects.append(sub.shortName().copy().withStyle(style));
             }
             tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.loaded_effects", compactEffects)
                     .withStyle(ChatFormatting.GRAY));
@@ -345,6 +381,9 @@ public class DomainLanternItem extends Item {
 
         if (data.autoRefuel()) {
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_auto").withStyle(ChatFormatting.GOLD));
+        }
+        if (data.backpackLink()) {
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.backpack_linked").withStyle(ChatFormatting.GOLD));
         }
 
         tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));

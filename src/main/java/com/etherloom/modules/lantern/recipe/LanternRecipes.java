@@ -25,6 +25,12 @@ public final class LanternRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EtherAmalgamRecipe>> ETHER_AMALGAM_CRAFTING =
             RECIPE_SERIALIZERS.register("ether_amalgam_crafting", () -> new SimpleCraftingRecipeSerializer<>(EtherAmalgamRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<OmniSkyFusionRecipe>> OMNI_SKY_FUSION =
+            RECIPE_SERIALIZERS.register("omni_sky_fusion", () -> new SimpleCraftingRecipeSerializer<>(OmniSkyFusionRecipe::new));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<LanternBackpackUpgradeRecipe>> LANTERN_BACKPACK_UPGRADE =
+            RECIPE_SERIALIZERS.register("lantern_backpack_upgrade", () -> new SimpleCraftingRecipeSerializer<>(LanternBackpackUpgradeRecipe::new));
+
     private LanternRecipes() {
     }
 

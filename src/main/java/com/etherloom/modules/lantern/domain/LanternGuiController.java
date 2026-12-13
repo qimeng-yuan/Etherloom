@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.domain;
 
 import com.etherloom.core.compat.EquippedSlot;
+import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -174,21 +175,18 @@ public final class LanternGuiController {
             boolean next = !data.enabled();
             LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(lanternStack);
             int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
-            boolean ready = u.isSkyPermanent() || data.skyReady();
             int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
-            DomainLanternItem.setFuelData(lanternStack, data.withSkyState(ticks, cap, next, ready));
+            DomainLanternItem.setFuelData(lanternStack, data.withSkyState(ticks, cap, next));
             playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.2f : 1.0f);
-            if (!next) {
-                return "gui.etherloom.lantern.feedback.extinguished";
-            }
-            return ready ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.sky_charging";
+            return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
         }
-        if (!data.hasFuel()) {
+        boolean omniHasSky = lanternItem.isOmniLantern() && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled();
+        if (!data.hasFuel() && !omniHasSky) {
             playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
             return "gui.etherloom.lantern.feedback.no_fuel";
         }
         boolean next = !data.enabled();
-        DomainLanternItem.setFuelData(lanternStack, data.withEnabled(next));
+        DomainLanternItem.setFuelData(lanternStack, omniHasSky ? data.withEnabledForce(next) : data.withEnabled(next));
         playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.15f : 1.0f);
         return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
     }
@@ -259,6 +257,20 @@ public final class LanternGuiController {
             }
 
             ItemStack source = pickFuelStack(player, preferredInvSlot, lanternItem, fuelType, current);
+            boolean pulledFromBackpack = false;
+            if (source.isEmpty() && current.backpackLink()) {
+                final DomainLanternItem curItem = lanternItem;
+                final LanternFuelType curFuelType = fuelType;
+                final LanternFuelComponent curData = current;
+                Optional<ItemStack> extracted = SophisticatedBackpackCompat.extractOneMatching(
+                        player,
+                        candidate -> isMatchingForAdd(candidate, curItem, curFuelType, curData)
+                );
+                if (extracted.isPresent()) {
+                    source = extracted.get();
+                    pulledFromBackpack = true;
+                }
+            }
             if (source.isEmpty()) {
                 if (lanternItem.isOmniLantern() && current.hasFuel() && isDifferentOmniAmalgamInSlot(player, preferredInvSlot, current)) {
                     return addedCount > 0
@@ -285,7 +297,7 @@ public final class LanternGuiController {
             }
 
             DomainLanternItem.setFuelData(lanternStack, nextData);
-            if (!creative) {
+            if (!creative && !pulledFromBackpack) {
                 source.shrink(1);
             }
             addedCount++;
@@ -402,7 +414,8 @@ public final class LanternGuiController {
                 return "gui.etherloom.lantern.feedback.less_than_unit";
             }
             ItemStack refund = EtherAmalgamItem.createStack(current.activeEffects(), OMNI_COMPLETE_UNIT_TICKS);
-            DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(OMNI_COMPLETE_UNIT_TICKS));
+            boolean keepEnabled = DomainLanternItem.getUpgradeData(lanternStack).skyInstalled() && current.enabled();
+            DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(OMNI_COMPLETE_UNIT_TICKS, keepEnabled));
             player.getInventory().placeItemBackInInventory(refund);
             playSound(player, SoundEvents.BUNDLE_REMOVE_ONE, 0.75f, 1.05f);
             return "gui.etherloom.lantern.feedback.extracted";
@@ -464,7 +477,10 @@ public final class LanternGuiController {
             }
         }
 
-        DomainLanternItem.setFuelData(lanternStack, current.emptyKeepingUpgrades());
+        boolean keepEnabled = lanternItem.isOmniLantern()
+                && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled()
+                && current.enabled();
+        DomainLanternItem.setFuelData(lanternStack, current.emptyKeepingUpgrades(keepEnabled));
         playSound(player, SoundEvents.FIRE_EXTINGUISH, 0.65f, 0.9f);
         return refundedAny
                 ? "gui.etherloom.lantern.feedback.cleared_refund"
@@ -478,10 +494,11 @@ public final class LanternGuiController {
             int domainId
     ) {
         if (domainId == DOMAIN_SKY) {
-            if (!lanternItem.isSkyLantern()) {
+            LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+            boolean canUpgradeSky = lanternItem.isSkyLantern() || (lanternItem.isOmniLantern() && current.skyInstalled());
+            if (!canUpgradeSky) {
                 return "";
             }
-            LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
             int curLvl = current.skyLevel();
             if (curLvl >= LanternUpgradeComponent.SKY_MAX_LEVEL) {
                 return "gui.etherloom.lantern.feedback.max_level";
@@ -498,15 +515,17 @@ public final class LanternGuiController {
             LanternUpgradeComponent upgraded = current.upgradeSky();
             DomainLanternItem.setUpgradeData(lanternStack, upgraded);
 
-            // Sync Sky Lantern cap & readiness to new tier
+            // Sync Sky cap to new tier
             LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
-            if (upgraded.isSkyPermanent()) {
-                int cap = 4_800;
-                DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(cap, cap, fuelData.enabled(), fuelData.autoRefuel()));
-            } else {
-                int newCap = LanternUpgradeComponent.maxSkyFlightTicks(upgraded.skyLevel());
-                boolean stillFull = fuelData.fuelTicks() >= newCap;
-                DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(fuelData.fuelTicks(), newCap, fuelData.enabled(), stillFull));
+            if (lanternItem.isSkyLantern()) {
+                if (upgraded.isSkyPermanent()) {
+                    DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(4_800, 4_800, fuelData.enabled()));
+                } else {
+                    int newCap = LanternUpgradeComponent.maxSkyFlightTicks(upgraded.skyLevel());
+                    DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(fuelData.fuelTicks(), newCap, fuelData.enabled()));
+                }
+            } else if (upgraded.isSkyPermanent()) {
+                DomainLanternItem.setFuelData(lanternStack, fuelData.withOmniSkyTicks(4_800));
             }
             playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
             return "gui.etherloom.lantern.feedback.upgraded";
@@ -578,6 +597,9 @@ public final class LanternGuiController {
             return "";
         }
         LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+        if ("sky".equals(effectId) && !current.skyInstalled()) {
+            return "";
+        }
         LanternUpgradeComponent next = current.toggleEffectEnabled(effectId);
         DomainLanternItem.setUpgradeData(lanternStack, next);
         boolean nowEnabled = next.isEffectEnabled(effectId);

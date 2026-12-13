@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.domain;
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
+import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -13,6 +14,7 @@ import com.etherloom.modules.lantern.fuel.impl.SkyDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
+import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -26,19 +28,24 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Server-side tick processor and NeoForge event handler supporting MULTIPLE
@@ -53,6 +60,7 @@ public final class LanternDomainTicker {
             ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_armor");
     private static final ResourceLocation LANTERN_FLIGHT_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_sky_flight");
+    private static final Map<UUID, Long> LAST_SKY_CHARGE_TICK = new ConcurrentHashMap<>();
 
     private LanternDomainTicker() {
     }
@@ -66,6 +74,10 @@ public final class LanternDomainTicker {
                 event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         });
+
+        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event ->
+                LAST_SKY_CHARGE_TICK.remove(event.getEntity().getUUID())
+        );
     }
 
     /**
@@ -189,7 +201,9 @@ public final class LanternDomainTicker {
                 continue;
             }
 
-            LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL);
+            boolean keepEnabledForSky = fuelType.isOmniOnly()
+                    && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled();
+            LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL, keepEnabledForSky);
             if (fuelData.autoRefuel() && nextData.fuelTicks() <= AUTO_REFUEL_THRESHOLD_TICKS) {
                 LanternFuelComponent refueled = tryAutoRefuel(level, player, fuelData, nextData, fuelType);
                 if (refueled != null) {
@@ -216,20 +230,31 @@ public final class LanternDomainTicker {
     }
 
     /**
-     * Exact 1-tick flight &amp; 5-second auto-refuel processor for {@code sky_domain_lantern}.
+     * Exact 1-tick flight &amp; auto-charging processor for both standalone {@code sky_domain_lantern}
+     * and Sky-fused {@code omni_domain_lantern}.
      * <ul>
-     *   <li>Applies only in non-Creative / non-Spectator modes via {@link NeoForgeMod#CREATIVE_FLIGHT}</li>
-     *   <li>Requires {@code sky_auto_refuel_core} installed; consumes 1 Feather every 5s (+10s flight)</li>
-     *   <li>Flight unlocks ONLY when charge reaches 100% ({@code skyReady == true}); drains 1 tick/tick while flying</li>
-     *   <li>Tier caps: Lv.0 = 20s, Lv.1 = 60s, Lv.2 = 240s, Lv.3 = Permanent flight</li>
+     *   <li>Flight works at any charge &gt; 0 (or permanently at Lv.3) in non-Creative modes</li>
+     *   <li>Auto-charging is strictly paused whenever actively flying ({@code abilities.flying})</li>
+     *   <li>Compressed Feather: 2.5s interval, +20s charge; Normal Feather: 5s interval, +10s charge</li>
+     *   <li>Also pulls Feathers from Sophisticated Backpacks if {@code backpackLink} is installed</li>
      * </ul>
      */
     private static void tickSkyFlightLantern(ServerPlayer player, List<ItemStack> equipped, long serverTick) {
         boolean nonCreative = !player.isCreative() && !player.isSpectator();
         ItemStack skyStack = ItemStack.EMPTY;
+        boolean isOmniSky = false;
         for (ItemStack stack : equipped) {
-            if (stack.getItem() instanceof DomainLanternItem dl && dl.isSkyLantern()) {
+            if (!(stack.getItem() instanceof DomainLanternItem dl)) {
+                continue;
+            }
+            if (dl.isSkyLantern() && DomainLanternItem.getFuelData(stack).autoRefuel()) {
                 skyStack = stack;
+                isOmniSky = false;
+                break;
+            }
+            if (dl.isOmniLantern() && DomainLanternItem.getUpgradeData(stack).skyInstalled()) {
+                skyStack = stack;
+                isOmniSky = true;
                 break;
             }
         }
@@ -241,52 +266,58 @@ public final class LanternDomainTicker {
 
         LanternFuelComponent data = DomainLanternItem.getFuelData(skyStack);
         LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(skyStack);
-
-        if (!data.autoRefuel()) {
-            setFlightAttribute(player, false);
-            return;
-        }
-
         ServerLevel level = player.serverLevel();
+
+        boolean skyModuleActive = !isOmniSky || upgrades.isEffectEnabled("sky");
+        boolean skyEnabled = data.enabled() && skyModuleActive;
         boolean isPermanent = upgrades.isSkyPermanent();
         int maxTicks = isPermanent ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
 
         // Lv.3 Permanent flight
         if (isPermanent) {
-            if (data.fuelTicks() != maxTicks || data.maxFuelTicks() != maxTicks || !data.skyReady()) {
-                DomainLanternItem.setFuelData(skyStack, data.withSkyState(maxTicks, maxTicks, data.enabled(), true));
-                data = DomainLanternItem.getFuelData(skyStack);
+            if (isOmniSky) {
+                if (data.skyTicks() != maxTicks) {
+                    DomainLanternItem.setFuelData(skyStack, data.withOmniSkyTicks(maxTicks));
+                }
+            } else if (data.fuelTicks() != maxTicks || data.maxFuelTicks() != maxTicks) {
+                DomainLanternItem.setFuelData(skyStack, data.withSkyState(maxTicks, maxTicks, data.enabled()));
             }
-            boolean grantFlight = data.enabled();
-            setFlightAttribute(player, grantFlight);
-            if (grantFlight && player.getAbilities().flying && data.ambientParticles() && serverTick % 4 == 0) {
+            setFlightAttribute(player, skyEnabled);
+            if (skyEnabled && player.getAbilities().flying && data.ambientParticles() && serverTick % 4 == 0) {
                 emitSkyParticles(level, player);
             }
             return;
         }
 
         // Normalize cap after upgrade or stale data
-        int curTicks = Math.min(data.fuelTicks(), maxTicks);
-        boolean curReady = data.skyReady();
-        if (curTicks <= 0) {
-            curReady = false;
-        }
-        if (data.maxFuelTicks() != maxTicks || data.fuelTicks() != curTicks || data.skyReady() != curReady) {
-            data = data.withSkyState(curTicks, maxTicks, data.enabled(), curReady);
+        int rawTicks = isOmniSky ? data.skyTicks() : data.fuelTicks();
+        int curTicks = Math.max(0, Math.min(rawTicks, maxTicks));
+        if (isOmniSky) {
+            if (data.skyTicks() != curTicks) {
+                data = data.withOmniSkyTicks(curTicks);
+                DomainLanternItem.setFuelData(skyStack, data);
+            }
+        } else if (data.maxFuelTicks() != maxTicks || data.fuelTicks() != curTicks) {
+            data = data.withSkyState(curTicks, maxTicks, data.enabled());
             DomainLanternItem.setFuelData(skyStack, data);
         }
 
-        boolean canFlyNow = data.enabled() && curReady && curTicks > 0;
-        boolean activelyFlying = canFlyNow && player.getAbilities().flying;
+        boolean canFlyNow = skyEnabled && curTicks > 0;
+        boolean playerFlying = player.getAbilities().flying;
 
-        if (activelyFlying) {
+        // Rule: while actively flying, drain charge and NEVER auto-refuel
+        if (playerFlying) {
+            LAST_SKY_CHARGE_TICK.put(player.getUUID(), serverTick);
+            if (!canFlyNow) {
+                setFlightAttribute(player, false);
+                return;
+            }
             int nextTicks = curTicks - 1;
             if (data.ambientParticles() && serverTick % 4 == 0) {
                 emitSkyParticles(level, player);
             }
             if (nextTicks <= 0) {
-                // Flight time exhausted: disable flight and require full recharge back to maxTicks
-                DomainLanternItem.setFuelData(skyStack, data.withSkyState(0, maxTicks, data.enabled(), false));
+                writeSkyTicks(skyStack, data, isOmniSky, 0, maxTicks);
                 setFlightAttribute(player, false);
                 if (player.getAbilities().flying) {
                     player.getAbilities().flying = false;
@@ -300,21 +331,34 @@ public final class LanternDomainTicker {
                 );
                 return;
             }
-            DomainLanternItem.setFuelData(skyStack, data.withSkyState(nextTicks, maxTicks, data.enabled(), true));
+            writeSkyTicks(skyStack, data, isOmniSky, nextTicks, maxTicks);
             setFlightAttribute(player, true);
             return;
         }
 
-        // Not actively flying: auto-refuel 1 Feather (+10s) every 5 seconds until full
-        if (curTicks < maxTicks && serverTick % SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS == 0) {
-            if (consumeOneFeather(player)) {
-                int charged = Math.min(maxTicks, curTicks + SkyDomainFuel.TICKS_PER_FEATHER);
-                boolean becameFull = charged >= maxTicks;
-                boolean nextReady = curReady || becameFull;
-                DomainLanternItem.setFuelData(skyStack, data.withSkyState(charged, maxTicks, data.enabled(), nextReady));
+        // Not flying: auto-charge using Compressed Feather (2.5s -> +20s) or Feather (5s -> +10s)
+        if (skyModuleActive && curTicks < maxTicks) {
+            long lastCharge = LAST_SKY_CHARGE_TICK.getOrDefault(player.getUUID(), 0L);
+            long elapsed = serverTick - lastCharge;
+            if (elapsed < 0L) {
+                elapsed = SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS;
+            }
+
+            int added = 0;
+            if (elapsed >= SkyDomainFuel.COMPRESSED_REFUEL_INTERVAL_TICKS
+                    && consumeSkyFuel(player, LanternItems.COMPRESSED_FEATHER.get(), data.backpackLink())) {
+                added = SkyDomainFuel.TICKS_PER_COMPRESSED_FEATHER;
+            } else if (elapsed >= SkyDomainFuel.AUTO_REFUEL_INTERVAL_TICKS
+                    && consumeSkyFuel(player, Items.FEATHER, data.backpackLink())) {
+                added = SkyDomainFuel.TICKS_PER_FEATHER;
+            }
+
+            if (added > 0) {
+                int charged = Math.min(maxTicks, curTicks + added);
+                writeSkyTicks(skyStack, data, isOmniSky, charged, maxTicks);
+                LAST_SKY_CHARGE_TICK.put(player.getUUID(), serverTick);
                 curTicks = charged;
-                curReady = nextReady;
-                if (becameFull) {
+                if (charged >= maxTicks) {
                     level.playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
                     player.displayClientMessage(
@@ -328,8 +372,21 @@ public final class LanternDomainTicker {
             }
         }
 
-        boolean grantFlight = data.enabled() && curReady && curTicks > 0;
-        setFlightAttribute(player, grantFlight);
+        setFlightAttribute(player, skyEnabled && curTicks > 0);
+    }
+
+    private static void writeSkyTicks(
+            ItemStack skyStack,
+            LanternFuelComponent data,
+            boolean isOmniSky,
+            int ticks,
+            int maxTicks
+    ) {
+        if (isOmniSky) {
+            DomainLanternItem.setFuelData(skyStack, data.withOmniSkyTicks(ticks));
+        } else {
+            DomainLanternItem.setFuelData(skyStack, data.withSkyState(ticks, maxTicks, data.enabled()));
+        }
     }
 
     private static void setFlightAttribute(ServerPlayer player, boolean allowFlight) {
@@ -355,13 +412,16 @@ public final class LanternDomainTicker {
         }
     }
 
-    private static boolean consumeOneFeather(ServerPlayer player) {
+    private static boolean consumeSkyFuel(ServerPlayer player, Item targetItem, boolean allowBackpack) {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack invStack = player.getInventory().getItem(i);
-            if (invStack.is(Items.FEATHER) && !invStack.isEmpty()) {
+            if (invStack.is(targetItem) && !invStack.isEmpty()) {
                 invStack.shrink(1);
                 return true;
             }
+        }
+        if (allowBackpack) {
+            return SophisticatedBackpackCompat.consumeOne(player, stack -> stack.is(targetItem));
         }
         return false;
     }
@@ -433,7 +493,26 @@ public final class LanternDomainTicker {
                     previousData.enabled(),
                     true,
                     List.of(),
-                    previousData.ambientParticles()
+                    previousData.ambientParticles(),
+                    previousData.backpackLink(),
+                    previousData.skyTicks()
+            );
+        }
+
+        if (previousData.backpackLink() && SophisticatedBackpackCompat.consumeOne(player, fuelType::matchesIngredient)) {
+            int baseTicks = afterConsume.hasFuel() ? afterConsume.fuelTicks() : 0;
+            int updatedTicks = Math.min(fuelType.maxFuelTicks(), baseTicks + fuelType.ticksPerIngredient());
+            notifyAutoRefuel(level, player, fuelType);
+            return new LanternFuelComponent(
+                    fuelType.id(),
+                    updatedTicks,
+                    fuelType.maxFuelTicks(),
+                    previousData.enabled(),
+                    true,
+                    List.of(),
+                    previousData.ambientParticles(),
+                    true,
+                    previousData.skyTicks()
             );
         }
         return null;
@@ -471,13 +550,42 @@ public final class LanternDomainTicker {
                         previousData.enabled(),
                         true,
                         amalgam.effects(),
-                        previousData.ambientParticles()
+                        previousData.ambientParticles(),
+                        previousData.backpackLink(),
+                        previousData.skyTicks()
                 );
             }
 
             if (fallbackStack.isEmpty()) {
                 fallbackStack = invStack;
                 fallbackAmalgam = amalgam;
+            }
+        }
+
+        // Prefer exact-effect amalgam from Sophisticated Backpacks before switching effects
+        if (previousData.backpackLink()) {
+            Optional<ItemStack> exactFromBp = SophisticatedBackpackCompat.extractOneMatching(
+                    player,
+                    stack -> fuelType.matchesIngredient(stack)
+                            && EtherAmalgamItem.getAmalgamData(stack).isValid()
+                            && EtherAmalgamItem.getAmalgamData(stack).effects().equals(previousData.activeEffects())
+            );
+            if (exactFromBp.isPresent()) {
+                EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(exactFromBp.get());
+                int baseTicks = afterConsume.hasFuel() ? afterConsume.fuelTicks() : 0;
+                int updatedTicks = Math.min(fuelType.maxFuelTicks(), baseTicks + amalgam.burnTicks());
+                notifyAutoRefuel(level, player, fuelType);
+                return new LanternFuelComponent(
+                        fuelType.id(),
+                        updatedTicks,
+                        fuelType.maxFuelTicks(),
+                        previousData.enabled(),
+                        true,
+                        amalgam.effects(),
+                        previousData.ambientParticles(),
+                        true,
+                        previousData.skyTicks()
+                );
             }
         }
 
@@ -492,8 +600,33 @@ public final class LanternDomainTicker {
                     previousData.enabled(),
                     true,
                     fallbackAmalgam.effects(),
-                    previousData.ambientParticles()
+                    previousData.ambientParticles(),
+                    previousData.backpackLink(),
+                    previousData.skyTicks()
             );
+        }
+
+        if (previousData.backpackLink()) {
+            Optional<ItemStack> anyFromBp = SophisticatedBackpackCompat.extractOneMatching(
+                    player,
+                    stack -> fuelType.matchesIngredient(stack) && EtherAmalgamItem.getAmalgamData(stack).isValid()
+            );
+            if (anyFromBp.isPresent()) {
+                EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(anyFromBp.get());
+                int updatedTicks = Math.min(fuelType.maxFuelTicks(), amalgam.burnTicks());
+                notifyAutoRefuel(level, player, fuelType);
+                return new LanternFuelComponent(
+                        fuelType.id(),
+                        updatedTicks,
+                        fuelType.maxFuelTicks(),
+                        previousData.enabled(),
+                        true,
+                        amalgam.effects(),
+                        previousData.ambientParticles(),
+                        true,
+                        previousData.skyTicks()
+                );
+            }
         }
         return null;
     }

@@ -42,11 +42,10 @@ public class LanternAutoRefuelUpgradeRecipe extends CustomRecipe {
         if (result.getItem() instanceof DomainLanternItem dl && dl.isSkyLantern()) {
             LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(result);
             int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
-            boolean ready = u.isSkyPermanent() || (current.fuelTicks() >= cap && cap > 0);
             int ticks = u.isSkyPermanent() ? cap : current.fuelTicks();
             DomainLanternItem.setFuelData(
                     result,
-                    new LanternFuelComponent("sky", ticks, cap, current.enabled(), true, java.util.List.of(), current.ambientParticles(), ready)
+                    new LanternFuelComponent("sky", ticks, cap, current.enabled(), true, java.util.List.of(), current.ambientParticles(), current.backpackLink(), 0)
             );
         } else {
             DomainLanternItem.setFuelData(result, current.withAutoRefuel(true));

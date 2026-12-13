@@ -11,6 +11,7 @@ import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.recipe.LanternRecipes;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 
 /**
  * Feature module #1: Lanterns &amp; Light Domains (提灯与光域).
@@ -62,16 +63,22 @@ public final class LanternModule implements ModModule {
         tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        // Auto-Refuel Cores, processed domain upgrade cores, and sample 4-effect Ether Amalgam
+        // Auto-Refuel Cores, compressed feather, processed domain upgrade cores, and sample 4-effect Ether Amalgam
         tabManager.addItems(
                 TAB_ID,
                 LanternItems.AUTO_REFUEL_CORE,
                 LanternItems.SKY_AUTO_REFUEL_CORE,
+                LanternItems.COMPRESSED_FEATHER,
                 LanternItems.ASTRAL_UPGRADE_CORE,
                 LanternItems.EMBER_UPGRADE_CORE,
                 LanternItems.SOULSTONE_UPGRADE_CORE,
                 LanternItems.SKY_UPGRADE_CORE
         );
+        tabManager.addEntries(TAB_ID, output -> {
+            if (ModList.get().isLoaded("sophisticatedbackpacks")) {
+                output.accept(LanternItems.BACKPACK_FEED_MODULE.get());
+            }
+        });
         tabManager.addStack(TAB_ID, () -> EtherAmalgamItem.createStack(LanternFuelRegistry.allBaseFuelIds(), 46_800));
     }
 }

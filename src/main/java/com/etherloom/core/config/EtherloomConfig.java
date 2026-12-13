@@ -20,6 +20,7 @@ public final class EtherloomConfig {
 
     private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_X;
     private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_Y;
+    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_SCALE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -38,6 +39,7 @@ public final class EtherloomConfig {
         builder.push("flight_hud");
         FLIGHT_HUD_POS_X = builder.define("pos_x", 50, EtherloomConfig::isValidPercent);
         FLIGHT_HUD_POS_Y = builder.define("pos_y", 82, EtherloomConfig::isValidPercent);
+        FLIGHT_HUD_SCALE = builder.define("scale", 100, EtherloomConfig::isValidScale);
         builder.pop();
 
         SPEC = builder.build();
@@ -52,6 +54,10 @@ public final class EtherloomConfig {
 
     private static boolean isValidPercent(Object value) {
         return value instanceof Integer i && i >= 0 && i <= 100;
+    }
+
+    private static boolean isValidScale(Object value) {
+        return value instanceof Integer i && i >= 50 && i <= 200;
     }
 
     public static int getUpgradeCost(int currentLevel) {
@@ -90,6 +96,14 @@ public final class EtherloomConfig {
         return SPEC.isLoaded() ? Mth.clamp(FLIGHT_HUD_POS_Y.get(), 0, 100) : 82;
     }
 
+    public static int getFlightHudScale() {
+        return SPEC.isLoaded() ? Mth.clamp(FLIGHT_HUD_SCALE.get(), 50, 200) : 100;
+    }
+
+    public static float getFlightHudScaleFactor() {
+        return getFlightHudScale() / 100.0f;
+    }
+
     /**
      * Updates flight HUD coordinates in memory and persists them directly to
      * {@code config/etherloom-common.toml} (bidirectional sync between file and in-game UI).
@@ -104,6 +118,18 @@ public final class EtherloomConfig {
                 FLIGHT_HUD_POS_Y.set(cy);
                 SPEC.save();
             }
+        }
+    }
+
+    /**
+     * Updates flight HUD scale percentage (50..200) in memory and persists directly to
+     * {@code config/etherloom-common.toml}.
+     */
+    public static void setFlightHudScale(int scalePercent) {
+        int cs = Mth.clamp(scalePercent, 50, 200);
+        if (SPEC.isLoaded() && FLIGHT_HUD_SCALE.get() != cs) {
+            FLIGHT_HUD_SCALE.set(cs);
+            SPEC.save();
         }
     }
 }

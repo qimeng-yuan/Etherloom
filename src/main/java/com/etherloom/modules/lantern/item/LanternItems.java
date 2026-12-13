@@ -78,6 +78,16 @@ public final class LanternItems {
             () -> new SkyAutoRefuelCoreItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE))
     );
 
+    public static final DeferredItem<CompressedFeatherItem> COMPRESSED_FEATHER = ITEMS.register(
+            "compressed_feather",
+            () -> new CompressedFeatherItem(new Item.Properties().rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<BackpackFeedModuleItem> BACKPACK_FEED_MODULE = ITEMS.register(
+            "backpack_feed_module",
+            () -> new BackpackFeedModuleItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE))
+    );
+
     public static final DeferredItem<EtherAmalgamItem> ETHER_AMALGAM = ITEMS.register(
             "ether_amalgam",
             () -> new EtherAmalgamItem(new Item.Properties()
