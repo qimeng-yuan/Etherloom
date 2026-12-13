@@ -1974,6 +1974,20 @@ public class LanternScreen extends ThrottledScreen {
                 x + 12.0f, y + 9.5f, FONT_BODY, true, COL_TEXT_PRIMARY);
 
         boolean hasSelected = selectedPotionInvSlot >= 0;
+        ItemStack selectedPotionStack = ItemStack.EMPTY;
+        if (hasSelected) {
+            for (InvFuelEntry e : invPotions) {
+                if (e.invSlot == selectedPotionInvSlot) {
+                    selectedPotionStack = e.stack;
+                    break;
+                }
+            }
+        }
+        boolean stacksIntoExistingEnemy = enemyUnlocked && !selectedPotionStack.isEmpty()
+                && potions.findMatchingEnemySlot(selectedPotionStack) >= 0;
+        boolean canAddEnemy = hasSelected && enemyUnlocked
+                && (stacksIntoExistingEnemy || potions.enemyPotions().size() < maxEnemySlots);
+
         float btnH = 16.5f;
         float btnW = 54.0f;
         float enemyBtnX = x + w - 10.0f - btnW;
@@ -1984,9 +1998,11 @@ public class LanternScreen extends ThrottledScreen {
                 hasSelected ? PillStyle.PRIMARY_BLUE : PillStyle.DISABLED,
                 () -> sendControl(LanternGuiController.Action.ADD_POTION_SLOT, selectedPotionInvSlot, "player"));
         renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, enemyBtnX, y + 6.5f, btnW, btnH,
-                Component.translatable("gui.etherloom.potion.btn.add_enemy"),
-                Component.translatable("gui.etherloom.potion.tip.enemy_module"),
-                (hasSelected && enemyUnlocked) ? PillStyle.SOFT_BLUE : PillStyle.DISABLED,
+                Component.translatable(stacksIntoExistingEnemy
+                        ? "gui.etherloom.potion.btn.stack_enemy"
+                        : "gui.etherloom.potion.btn.add_enemy"),
+                Component.translatable("gui.etherloom.potion.tip.enemy_stack_rule"),
+                canAddEnemy ? (stacksIntoExistingEnemy ? PillStyle.PRIMARY_BLUE : PillStyle.SOFT_BLUE) : PillStyle.DISABLED,
                 () -> sendControl(LanternGuiController.Action.ADD_POTION_SLOT, selectedPotionInvSlot, "enemy"));
 
         if (invPotions.isEmpty()) {
@@ -2060,7 +2076,7 @@ public class LanternScreen extends ThrottledScreen {
         int cols = 2;
         float gap = 5.5f;
         float cellW = (w - 24.0f - gap) / cols;
-        float cellH = 26.0f;
+        float cellH = isEnemy ? 31.0f : 26.0f;
         int rows = entries.isEmpty() ? 1 : (int) Math.ceil(entries.size() / (double) cols);
         float cardH = entries.isEmpty() ? 46.0f : (28.0f + rows * (cellH + 4.5f) + 5.0f);
         SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
@@ -2101,7 +2117,7 @@ public class LanternScreen extends ThrottledScreen {
 
             // Real potion item icon (supports vanilla & modded textures)
             graphics.pose().pushPose();
-            graphics.pose().translate(cx + 4.0f, cy + 5.0f, 0.0f);
+            graphics.pose().translate(cx + 4.0f, cy + (cellH - 13.6f) * 0.5f, 0.0f);
             graphics.pose().scale(0.85f, 0.85f, 1.0f);
             graphics.renderItem(entry.stack(), 0, 0);
             graphics.pose().popPose();
@@ -2112,8 +2128,17 @@ public class LanternScreen extends ThrottledScreen {
                     FONT_SMALL,
                     on
             );
-            SmoothTextRenderer.drawString(graphics, summary, cx + 21.0f, cy + (cellH - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f,
-                    FONT_SMALL, on, on ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+            if (isEnemy) {
+                SmoothTextRenderer.drawString(graphics, summary, cx + 21.0f, cy + 4.8f,
+                        FONT_SMALL, on, on ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+                int pct = LanternPotionComponent.enemyDurationPercent(entry.count());
+                String sub = "×" + entry.count() + " · " + pct + "%";
+                SmoothTextRenderer.drawString(graphics, sub, cx + 21.0f, cy + 16.5f,
+                        FONT_TINY, true, on ? COL_BLUE_TEXT : COL_TEXT_MUTED);
+            } else {
+                SmoothTextRenderer.drawString(graphics, summary, cx + 21.0f, cy + (cellH - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f,
+                        FONT_SMALL, on, on ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+            }
 
             // Individual potion ON/OFF power dot button
             SmoothVectorGui.fillCircle(graphics, toggleX + 6.0f, toggleY + 6.0f, 5.5f,
@@ -2128,20 +2153,32 @@ public class LanternScreen extends ThrottledScreen {
                     removeHover ? COL_DANGER_TEXT : COL_TEXT_SECONDARY);
 
             if (removeHover) {
-                queueTooltip(List.of(Component.translatable("gui.etherloom.potion.tip.remove")));
+                queueTooltip(List.of(Component.translatable(
+                        (isEnemy && entry.count() > 1)
+                                ? "gui.etherloom.potion.tip.remove_stacked"
+                                : "gui.etherloom.potion.tip.remove"
+                )));
             } else if (toggleHover) {
                 queueTooltip(List.of(Component.translatable(
                         on ? "gui.etherloom.potion.tip.toggle_off" : "gui.etherloom.potion.tip.toggle_on"
                 )));
             } else if (bodyHover) {
-                queueTooltip(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack()));
+                List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack()));
+                if (isEnemy) {
+                    int pct = LanternPotionComponent.enemyDurationPercent(entry.count());
+                    lines.add(Component.translatable("gui.etherloom.potion.tip.enemy_stack_info", entry.count(), pct));
+                }
+                queueTooltip(lines);
             }
 
             final int idx = i;
+            final boolean stackedEnemy = isEnemy && entry.count() > 1;
             regions.add(new InteractiveRegion(toggleX, toggleY, 12.0f, 12.0f,
                     () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_SLOT, idx, sideArg)));
-            regions.add(new InteractiveRegion(removeX, removeY, 12.0f, 12.0f,
-                    () -> sendControl(LanternGuiController.Action.REMOVE_POTION_SLOT, idx, sideArg)));
+            regions.add(new InteractiveRegion(removeX, removeY, 12.0f, 12.0f, () -> {
+                String removeArg = (stackedEnemy && Screen.hasShiftDown()) ? "enemy_all" : sideArg;
+                sendControl(LanternGuiController.Action.REMOVE_POTION_SLOT, idx, removeArg);
+            }));
         }
 
         return y + cardH;

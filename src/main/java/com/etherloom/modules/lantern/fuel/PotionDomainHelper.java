@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.fuel;
 
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -83,18 +84,23 @@ public final class PotionDomainHelper {
     }
 
     /**
-     * Computes the enemy aura effect duration: exactly 10% of the potion's own effect duration
-     * (respecting vanilla's 0.25x duration scale on Lingering Potions; minimum 1s = 20 ticks).
+     * Computes the enemy aura effect duration: 10% for 1 bottle, +5% for each additional identical
+     * bottle stacked in the same slot (capped at 100%), respecting vanilla's 0.25x scale on Lingering Potions.
      */
     public static int computeEnemyDurationTicks(ItemStack potionStack, MobEffectInstance raw) {
+        return computeEnemyDurationTicks(potionStack, raw, 1);
+    }
+
+    public static int computeEnemyDurationTicks(ItemStack potionStack, MobEffectInstance raw, int stackCount) {
+        int percent = LanternPotionComponent.enemyDurationPercent(stackCount);
         int base = raw.getDuration();
         if (base == MobEffectInstance.INFINITE_DURATION) {
-            return 200; // 10s fallback for infinite-duration modded potions
+            return Math.max(20, Math.round(200 * (percent / 10.0f)));
         }
         if (potionStack.getItem() instanceof LingeringPotionItem) {
             base = Math.max(1, Math.round(base * 0.25f));
         }
-        return Math.max(20, Math.round(base * 0.10f));
+        return Math.max(20, Math.round(base * (percent / 100.0f)));
     }
 
     public static int getPotionColorRgb(ItemStack stack) {

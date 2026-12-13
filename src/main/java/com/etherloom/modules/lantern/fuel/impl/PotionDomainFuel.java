@@ -20,6 +20,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,7 +104,7 @@ public final class PotionDomainFuel implements LanternFuelType {
             ItemStack lanternStack,
             long serverTick,
             Set<String> executedEffects,
-            Map<UUID, Long> lastEnemyPulseMap
+            Map<UUID, Map<UUID, Long>> lastEnemyPulsePerTarget
     ) {
         LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
         LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
@@ -162,15 +163,23 @@ public final class PotionDomainFuel implements LanternFuelType {
             }
         }
 
-        // 2. Hostile Enemy Aura Module (fixed 20s interval, 10% potion duration)
+        // 2. Hostile Enemy Aura Module (per-enemy individual 20s cooldown; 10% + 5% per stacked bottle)
         int enemyRadius = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
         if (enemyRadius > 0 && potions.hasAnyEnabledEnemyPotion() && executedEffects.add("potion_enemy")) {
             contributed = true;
-            long lastPulse = lastEnemyPulseMap.getOrDefault(player.getUUID(), -ENEMY_PULSE_INTERVAL_TICKS);
-            if (serverTick - lastPulse >= ENEMY_PULSE_INTERVAL_TICKS || serverTick < lastPulse) {
+            if (serverTick % 10 == 0) {
+                Map<UUID, Long> enemyTimers = lastEnemyPulsePerTarget.computeIfAbsent(player.getUUID(), k -> new HashMap<>());
+
+                // Periodically prune stale per-enemy cooldown timestamps to keep memory tiny
+                if (serverTick % 200 == 0 && !enemyTimers.isEmpty()) {
+                    enemyTimers.entrySet().removeIf(e ->
+                            serverTick - e.getValue() >= ENEMY_PULSE_INTERVAL_TICKS * 2L || serverTick < e.getValue()
+                    );
+                }
+
                 AABB box = player.getBoundingBox().inflate(enemyRadius);
                 double maxDistSq = (double) enemyRadius * (double) enemyRadius;
-                List<LivingEntity> targets = level.getEntitiesOfClass(
+                List<LivingEntity> candidates = level.getEntitiesOfClass(
                         LivingEntity.class,
                         box,
                         entity -> entity != player
@@ -179,57 +188,72 @@ public final class PotionDomainFuel implements LanternFuelType {
                                 && isHostileTarget(player, entity)
                 );
 
-                if (!targets.isEmpty()) {
-                    lastEnemyPulseMap.put(player.getUUID(), serverTick);
-                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = new LinkedHashMap<>();
-                    for (LanternPotionComponent.StoredPotionEntry entry : potions.enemyPotions()) {
-                        if (!entry.enabled() || entry.stack().isEmpty()) {
+                if (!candidates.isEmpty()) {
+                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = null;
+                    for (LivingEntity target : candidates) {
+                        UUID targetId = target.getUUID();
+                        long lastHit = enemyTimers.getOrDefault(targetId, -ENEMY_PULSE_INTERVAL_TICKS);
+                        if (serverTick - lastHit < ENEMY_PULSE_INTERVAL_TICKS && serverTick >= lastHit) {
                             continue;
                         }
-                        for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                            Holder<MobEffect> effect = inst.getEffect();
-                            if (effect.value().isInstantenous()) {
-                                continue;
-                            }
-                            int dur = PotionDomainHelper.computeEnemyDurationTicks(entry.stack(), inst);
-                            int amp = inst.getAmplifier();
-                            bestEnemyEffects.merge(effect, new EnemyEffectSpec(dur, amp), (a, b) -> {
-                                if (b.amplifier > a.amplifier) {
-                                    return b;
-                                }
-                                if (b.amplifier == a.amplifier && b.duration > a.duration) {
-                                    return b;
-                                }
-                                return a;
-                            });
-                        }
-                    }
 
-                    if (!bestEnemyEffects.isEmpty()) {
-                        for (LivingEntity target : targets) {
-                            for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
-                                EnemyEffectSpec spec = entry.getValue();
-                                target.addEffect(new MobEffectInstance(
-                                        entry.getKey(),
-                                        spec.duration,
-                                        spec.amplifier,
-                                        false,
-                                        true,
-                                        true
-                                ));
+                        if (bestEnemyEffects == null) {
+                            bestEnemyEffects = collectBestEnemyEffects(potions);
+                            if (bestEnemyEffects.isEmpty()) {
+                                break;
                             }
-                            level.sendParticles(
-                                    ParticleTypes.WITCH,
-                                    target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
-                                    4, 0.3, 0.3, 0.3, 0.02
-                            );
                         }
+
+                        enemyTimers.put(targetId, serverTick);
+                        for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
+                            EnemyEffectSpec spec = entry.getValue();
+                            target.addEffect(new MobEffectInstance(
+                                    entry.getKey(),
+                                    spec.duration,
+                                    spec.amplifier,
+                                    false,
+                                    true,
+                                    true
+                            ));
+                        }
+                        level.sendParticles(
+                                ParticleTypes.WITCH,
+                                target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
+                                4, 0.3, 0.3, 0.3, 0.02
+                        );
                     }
                 }
             }
         }
 
         return contributed;
+    }
+
+    private static Map<Holder<MobEffect>, EnemyEffectSpec> collectBestEnemyEffects(LanternPotionComponent potions) {
+        Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = new LinkedHashMap<>();
+        for (LanternPotionComponent.StoredPotionEntry entry : potions.enemyPotions()) {
+            if (!entry.enabled() || entry.stack().isEmpty()) {
+                continue;
+            }
+            for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                Holder<MobEffect> effect = inst.getEffect();
+                if (effect.value().isInstantenous()) {
+                    continue;
+                }
+                int dur = PotionDomainHelper.computeEnemyDurationTicks(entry.stack(), inst, entry.count());
+                int amp = inst.getAmplifier();
+                bestEnemyEffects.merge(effect, new EnemyEffectSpec(dur, amp), (a, b) -> {
+                    if (b.amplifier > a.amplifier) {
+                        return b;
+                    }
+                    if (b.amplifier == a.amplifier && b.duration > a.duration) {
+                        return b;
+                    }
+                    return a;
+                });
+            }
+        }
+        return bestEnemyEffects;
     }
 
     private static boolean isHostileTarget(ServerPlayer player, LivingEntity entity) {

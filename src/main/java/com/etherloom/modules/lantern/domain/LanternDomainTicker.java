@@ -63,7 +63,7 @@ public final class LanternDomainTicker {
     private static final ResourceLocation LANTERN_FLIGHT_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_sky_flight");
     private static final Map<UUID, Long> LAST_SKY_CHARGE_TICK = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> LAST_POTION_ENEMY_PULSE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<UUID, Long>> LAST_POTION_ENEMY_PULSE = new ConcurrentHashMap<>();
 
     private LanternDomainTicker() {
     }

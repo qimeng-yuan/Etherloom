@@ -171,7 +171,11 @@ public final class LanternGuiController {
             case TOGGLE_POTION_PLAYER_MODULE -> handleTogglePotionModule(player, lanternStack, lanternItem, true);
             case TOGGLE_POTION_ENEMY_MODULE -> handleTogglePotionModule(player, lanternStack, lanternItem, false);
             case ADD_POTION_SLOT -> handleAddPotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
-            case REMOVE_POTION_SLOT -> handleRemovePotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
+            case REMOVE_POTION_SLOT -> handleRemovePotionSlot(
+                    player, lanternStack, lanternItem, payload.arg1(),
+                    "enemy".equals(payload.textArg()) || "enemy_all".equals(payload.textArg()),
+                    "enemy_all".equals(payload.textArg())
+            );
             case TOGGLE_POTION_SLOT -> handleTogglePotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
             default -> "";
         };
@@ -725,22 +729,10 @@ public final class LanternGuiController {
         }
         LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
         LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
-        if (forEnemy) {
-            if (!upgrades.isPotionEnemyUnlocked()) {
-                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
-                return "gui.etherloom.potion.feedback.enemy_locked";
-            }
-            int maxEnemy = LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
-            if (potions.enemyPotions().size() >= maxEnemy) {
-                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
-                return "gui.etherloom.potion.feedback.slots_full";
-            }
-        } else {
-            int maxPlayer = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel());
-            if (potions.playerPotions().size() >= maxPlayer) {
-                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
-                return "gui.etherloom.potion.feedback.slots_full";
-            }
+
+        if (forEnemy && !upgrades.isPotionEnemyUnlocked()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.potion.feedback.enemy_locked";
         }
 
         ItemStack candidate = getInventorySlot(player, invSlot);
@@ -754,10 +746,38 @@ public final class LanternGuiController {
             return "gui.etherloom.potion.feedback.invalid_potion";
         }
 
-        LanternPotionComponent updated = forEnemy
-                ? potions.addEnemyPotion(candidate)
-                : potions.addPlayerPotion(candidate);
-        DomainLanternItem.setPotionData(lanternStack, updated);
+        if (forEnemy) {
+            // Stack identical potion into the same enemy slot (+5% duration per additional bottle, up to 100%)
+            int matchingIdx = potions.findMatchingEnemySlot(candidate);
+            if (matchingIdx >= 0) {
+                LanternPotionComponent.StoredPotionEntry existing = potions.enemyPotions().get(matchingIdx);
+                if (existing.count() >= LanternPotionComponent.MAX_ENEMY_STACK_COUNT) {
+                    playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                    return "gui.etherloom.potion.feedback.enemy_stack_max";
+                }
+                DomainLanternItem.setPotionData(lanternStack, potions.incrementEnemyPotion(matchingIdx));
+                if (!player.getAbilities().instabuild) {
+                    candidate.shrink(1);
+                }
+                playSound(player, SoundEvents.BOTTLE_FILL, 0.65f, 1.25f);
+                return "gui.etherloom.potion.feedback.stacked";
+            }
+
+            int maxEnemy = LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
+            if (potions.enemyPotions().size() >= maxEnemy) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.slots_full";
+            }
+            DomainLanternItem.setPotionData(lanternStack, potions.addEnemyPotion(candidate));
+        } else {
+            int maxPlayer = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel());
+            if (potions.playerPotions().size() >= maxPlayer) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.slots_full";
+            }
+            DomainLanternItem.setPotionData(lanternStack, potions.addPlayerPotion(candidate));
+        }
+
         if (!player.getAbilities().instabuild) {
             candidate.shrink(1);
         }
@@ -770,7 +790,8 @@ public final class LanternGuiController {
             ItemStack lanternStack,
             DomainLanternItem lanternItem,
             int slotIndex,
-            boolean forEnemy
+            boolean forEnemy,
+            boolean removeAll
     ) {
         if (!lanternItem.hasPotionModule(lanternStack)) {
             return "";
@@ -780,18 +801,32 @@ public final class LanternGuiController {
         if (slotIndex < 0 || slotIndex >= list.size()) {
             return "";
         }
-        LanternPotionComponent.StoredPotionEntry removed = list.get(slotIndex);
-        LanternPotionComponent updated = forEnemy
-                ? potions.removeEnemyPotion(slotIndex)
-                : potions.removePlayerPotion(slotIndex);
-        DomainLanternItem.setPotionData(lanternStack, updated);
+        LanternPotionComponent.StoredPotionEntry target = list.get(slotIndex);
 
-        if (!removed.stack().isEmpty()) {
-            player.getInventory().placeItemBackInInventory(removed.stack().copyWithCount(1));
+        if (forEnemy) {
+            if (removeAll || target.count() <= 1) {
+                DomainLanternItem.setPotionData(lanternStack, potions.removeEnemyPotion(slotIndex));
+                if (!target.stack().isEmpty()) {
+                    for (int n = 0; n < target.count(); n++) {
+                        player.getInventory().placeItemBackInInventory(target.stack().copyWithCount(1));
+                    }
+                }
+            } else {
+                DomainLanternItem.setPotionData(lanternStack, potions.decrementEnemyPotion(slotIndex));
+                if (!target.stack().isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(target.stack().copyWithCount(1));
+                }
+            }
+        } else {
+            DomainLanternItem.setPotionData(lanternStack, potions.removePlayerPotion(slotIndex));
+            if (!target.stack().isEmpty()) {
+                player.getInventory().placeItemBackInInventory(target.stack().copyWithCount(1));
+            }
+            if (target.enabled()) {
+                cleanupDisabledPlayerEffects(player, List.of(target));
+            }
         }
-        if (!forEnemy && removed.enabled()) {
-            cleanupDisabledPlayerEffects(player, List.of(removed));
-        }
+
         playSound(player, SoundEvents.BOTTLE_EMPTY, 0.65f, 1.05f);
         return "gui.etherloom.potion.feedback.removed";
     }
