@@ -49,6 +49,16 @@ public final class GeneralBlocks {
             () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps(MapColor.COLOR_CYAN))
     );
 
+    public static final DeferredBlock<Block> SKY_ORE = BLOCKS.register(
+            "sky_ore",
+            () -> new DropExperienceBlock(UniformInt.of(4, 7), stoneOreProps(MapColor.COLOR_LIGHT_BLUE))
+    );
+
+    public static final DeferredBlock<Block> DEEPSLATE_SKY_ORE = BLOCKS.register(
+            "deepslate_sky_ore",
+            () -> new DropExperienceBlock(UniformInt.of(4, 7), deepslateOreProps(MapColor.COLOR_LIGHT_BLUE))
+    );
+
     private GeneralBlocks() {
     }
 

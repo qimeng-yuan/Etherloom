@@ -129,6 +129,11 @@ public class LanternFuelingRecipe extends CustomRecipe {
             return null;
         }
 
+        // Sky Lantern strictly forbids manual fueling & fuel switching
+        if (lanternItem.isSkyLantern() || detectedFuel.isSpecialStandalone()) {
+            return null;
+        }
+
         LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
         int cappedAddedTicks = (int) Math.min(detectedFuel.maxFuelTicks(), totalAddedTicks);
 

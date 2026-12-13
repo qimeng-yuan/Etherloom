@@ -6,6 +6,8 @@
     "etherloom:ember_ore",
     "etherloom:deepslate_ember_ore",
     "etherloom:soulstone_ore",
-    "etherloom:deepslate_soulstone_ore"
+    "etherloom:deepslate_soulstone_ore",
+    "etherloom:sky_ore",
+    "etherloom:deepslate_sky_ore"
   ]
 }

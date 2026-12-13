@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
+import com.etherloom.core.config.EtherloomConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -19,6 +20,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -81,6 +83,7 @@ public class LanternScreen extends Screen {
     private static final int TAB_AMETHYST = 2;
     private static final int TAB_BLAZE = 3;
     private static final int TAB_SOUL = 4;
+    private static final int TAB_SKY = 5;
 
     private static final int[] COLOR_PRESETS = {
             0x8B5CF6, // Amethyst
@@ -158,7 +161,7 @@ public class LanternScreen extends Screen {
             return;
         }
         this.selectedIndex = Mth.clamp(newIndex, 0, this.equippedLanterns.size() - 1);
-        if (!isSelectedLanternOmni() && activeTab >= TAB_AMETHYST) {
+        if (!isTabValidForCurrentLantern(this.activeTab)) {
             this.activeTab = TAB_OVERVIEW;
             this.contentScroll = 0.0;
             this.searchFocused = false;
@@ -181,6 +184,20 @@ public class LanternScreen extends Screen {
         return currentLantern().getItem() instanceof DomainLanternItem item && item.isOmniLantern();
     }
 
+    private boolean isSelectedLanternSky() {
+        return currentLantern().getItem() instanceof DomainLanternItem item && item.isSkyLantern();
+    }
+
+    private boolean isTabValidForCurrentLantern(int tabId) {
+        if (tabId == TAB_OVERVIEW || tabId == TAB_EFFECTS) {
+            return true;
+        }
+        if (tabId == TAB_SKY) {
+            return isSelectedLanternSky();
+        }
+        return isSelectedLanternOmni();
+    }
+
     private void sendControl(LanternGuiController.Action action, int arg1, String textArg) {
         PacketDistributor.sendToServer(new LanternControlPayload(this.selectedIndex, action.id(), arg1, textArg));
     }
@@ -190,7 +207,7 @@ public class LanternScreen extends Screen {
     }
 
     private void switchTab(int targetTab) {
-        if (targetTab >= TAB_AMETHYST && !isSelectedLanternOmni()) {
+        if (!isTabValidForCurrentLantern(targetTab)) {
             return;
         }
         if (this.activeTab != targetTab) {
@@ -244,7 +261,9 @@ public class LanternScreen extends Screen {
                 ? item.getBoundFuelType()
                 : Optional.empty();
 
-        float targetRatio = fuelData.fuelRatio();
+        float targetRatio = (isSelectedLanternSky() && upgrades.isSkyPermanent() && fuelData.autoRefuel())
+                ? 1.0f
+                : fuelData.fuelRatio();
         float lerpFactor = 1.0f - (float) Math.exp(-13.0 * dt);
         displayedFuelRatio = Mth.lerp(lerpFactor, displayedFuelRatio, targetRatio);
         if (Math.abs(displayedFuelRatio - targetRatio) < 0.001f) {
@@ -382,7 +401,7 @@ public class LanternScreen extends Screen {
                     this.selectedFuelInvSlot = -1;
                     this.contentScroll = 0.0;
                     this.editingOreColorKey = "";
-                    if (!isSelectedLanternOmni() && this.activeTab >= TAB_AMETHYST) {
+                    if (!isTabValidForCurrentLantern(this.activeTab)) {
                         this.activeTab = TAB_OVERVIEW;
                     }
                     sendControl(LanternGuiController.Action.SYNC_POLL);
@@ -405,6 +424,7 @@ public class LanternScreen extends Screen {
         float itemW = SIDEBAR_W - 14.0f;
         float itemH = 24.0f;
         boolean isOmni = isSelectedLanternOmni();
+        boolean isSky = isSelectedLanternSky();
 
         List<NavEntry> navEntries = new ArrayList<>();
         navEntries.add(new NavEntry(TAB_OVERVIEW, Component.translatable("gui.etherloom.lantern.nav.overview"), null));
@@ -413,6 +433,8 @@ public class LanternScreen extends Screen {
             navEntries.add(new NavEntry(TAB_AMETHYST, Component.translatable("gui.etherloom.lantern.nav.amethyst"), "Lv." + upgrades.amethystLevel()));
             navEntries.add(new NavEntry(TAB_BLAZE, Component.translatable("gui.etherloom.lantern.nav.blaze"), "Lv." + upgrades.blazeLevel()));
             navEntries.add(new NavEntry(TAB_SOUL, Component.translatable("gui.etherloom.lantern.nav.soul"), "Lv." + upgrades.soulLevel()));
+        } else if (isSky) {
+            navEntries.add(new NavEntry(TAB_SKY, Component.translatable("gui.etherloom.lantern.nav.sky"), "Lv." + upgrades.skyLevel()));
         }
 
         for (NavEntry entry : navEntries) {
@@ -440,12 +462,12 @@ public class LanternScreen extends Screen {
             sy += itemH + 3.0f;
         }
 
-        // Bottom left destructive action pill ("清空返还" matching "重置设置")
+        // Bottom left destructive action pill ("清空返还" disabled on Sky Lantern)
         float btnW = SIDEBAR_W - 14.0f;
         float btnH = 22.0f;
         float btnX = panelX + 7.0f;
         float btnY = panelY + PANEL_H - btnH - 9.0f;
-        boolean canClear = fuelData.hasFuel();
+        boolean canClear = !isSky && fuelData.hasFuel();
         boolean clearHover = isHover(mouseX, mouseY, btnX, btnY, btnW, btnH);
 
         int bg = !canClear ? 0xFFF5F7FA : (clearHover ? COL_DANGER_BG_HOVER : COL_SOFT_BTN);
@@ -457,9 +479,13 @@ public class LanternScreen extends Screen {
                 btnX + btnW * 0.5f, btnY + 6.2f, FONT_BODY, false, txtCol);
 
         if (clearHover) {
-            queueTooltip(List.of(Component.translatable("gui.etherloom.lantern.tip.clear")));
+            queueTooltip(List.of(Component.translatable(
+                    isSky ? "gui.etherloom.lantern.feedback.sky_auto_only" : "gui.etherloom.lantern.tip.clear"
+            )));
         }
-        regions.add(new InteractiveRegion(btnX, btnY, btnW, btnH, () -> sendControl(LanternGuiController.Action.CLEAR_FUEL)));
+        if (!isSky) {
+            regions.add(new InteractiveRegion(btnX, btnY, btnW, btnH, () -> sendControl(LanternGuiController.Action.CLEAR_FUEL)));
+        }
     }
 
     private void renderRightContent(
@@ -485,6 +511,7 @@ public class LanternScreen extends Screen {
             case TAB_AMETHYST -> Component.translatable("gui.etherloom.lantern.nav.amethyst");
             case TAB_BLAZE -> Component.translatable("gui.etherloom.lantern.nav.blaze");
             case TAB_SOUL -> Component.translatable("gui.etherloom.lantern.nav.soul");
+            case TAB_SKY -> Component.translatable("gui.etherloom.lantern.nav.sky_title");
             default -> Component.translatable("gui.etherloom.lantern.nav.overview");
         };
         SmoothTextRenderer.drawString(graphics, sectionTitle, areaX + padX, headerY + 2.5f, FONT_HEADING, true, COL_TEXT_PRIMARY);
@@ -492,7 +519,7 @@ public class LanternScreen extends Screen {
         if (activeTab == TAB_AMETHYST) {
             renderOreSearchPill(graphics, mouseX, mouseY, areaX + areaW - padX - 122.0f, headerY, 122.0f, 18.0f);
         } else {
-            renderLanternStatusPill(graphics, areaX + areaW - padX, headerY + 1.0f, fuelData);
+            renderLanternStatusPill(graphics, areaX + areaW - padX, headerY + 1.0f, fuelData, upgrades);
         }
 
         float viewX = areaX + padX;
@@ -519,6 +546,7 @@ public class LanternScreen extends Screen {
             case TAB_AMETHYST -> renderAmethystTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_BLAZE -> renderBlazeTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
+            case TAB_SKY -> renderSkyTab(graphics, mouseX, mouseY, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
         };
 
@@ -580,12 +608,39 @@ public class LanternScreen extends Screen {
         regions.add(new InteractiveRegion(x, y, oreSearchQuery.isEmpty() ? w : w - 15.0f, h, () -> searchFocused = true));
     }
 
-    private void renderLanternStatusPill(GuiGraphics graphics, float rightX, float y, LanternFuelComponent fuelData) {
+    private void renderLanternStatusPill(GuiGraphics graphics, float rightX, float y, LanternFuelComponent fuelData, LanternUpgradeComponent upgrades) {
         String label;
         int dotCol;
         int bg;
         int fg;
-        if (!fuelData.hasFuel()) {
+        if (isSelectedLanternSky()) {
+            if (!fuelData.autoRefuel()) {
+                label = Component.translatable("gui.etherloom.sky.status.no_core").getString();
+                dotCol = COL_DANGER_TEXT;
+                bg = COL_DANGER_BG_HOVER;
+                fg = COL_DANGER_TEXT;
+            } else if (!fuelData.enabled()) {
+                label = Component.translatable("gui.etherloom.lantern.status.off").getString();
+                dotCol = COL_TEXT_SECONDARY;
+                bg = 0xFFE9EEF5;
+                fg = COL_TEXT_SECONDARY;
+            } else if (upgrades.isSkyPermanent()) {
+                label = Component.translatable("tooltip.etherloom.sky.permanent").getString();
+                dotCol = COL_BLUE;
+                bg = COL_BLUE_SOFT;
+                fg = COL_BLUE_TEXT;
+            } else if (fuelData.skyReady()) {
+                label = Component.translatable("hud.etherloom.sky.ready").getString();
+                dotCol = COL_BLUE;
+                bg = COL_BLUE_SOFT;
+                fg = COL_BLUE_TEXT;
+            } else {
+                label = Component.translatable("hud.etherloom.sky.charging").getString();
+                dotCol = 0xFF0EA5E9;
+                bg = 0xFFE0F2FE;
+                fg = 0xFF0369A1;
+            }
+        } else if (!fuelData.hasFuel()) {
             label = Component.translatable("gui.etherloom.lantern.status.empty").getString();
             dotCol = COL_TEXT_MUTED;
             bg = 0xFFE9EEF5;
@@ -624,12 +679,16 @@ public class LanternScreen extends Screen {
             LanternUpgradeComponent upgrades,
             Optional<LanternFuelType> fuelOpt
     ) {
+        boolean isSky = isSelectedLanternSky();
+        boolean powerOn = isSky
+                ? (fuelData.autoRefuel() && fuelData.enabled())
+                : (fuelData.hasFuel() && fuelData.enabled());
         y = renderToggleSettingRow(
                 graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
                 "power",
                 Component.translatable("gui.etherloom.lantern.row.power"),
                 Component.translatable("gui.etherloom.lantern.tip.toggle"),
-                fuelData.hasFuel() && fuelData.enabled(),
+                powerOn,
                 () -> sendControl(LanternGuiController.Action.TOGGLE_POWER)
         );
         y += 7.0f;
@@ -643,6 +702,10 @@ public class LanternScreen extends Screen {
                 () -> sendControl(LanternGuiController.Action.TOGGLE_AMBIENT_PARTICLES)
         );
         y += 7.0f;
+
+        if (isSky) {
+            return renderSkyOverviewCards(graphics, x, y, w, fuelData, upgrades);
+        }
 
         // Omni quick per-effect toggle card when amalgam effects are loaded
         if (isSelectedLanternOmni() && fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) {
@@ -1366,6 +1429,154 @@ public class LanternScreen extends Screen {
         return y + 6.0f;
     }
 
+    private float renderSkyOverviewCards(
+            GuiGraphics graphics,
+            float x,
+            float y,
+            float w,
+            LanternFuelComponent fuelData,
+            LanternUpgradeComponent upgrades
+    ) {
+        boolean hasCore = fuelData.autoRefuel();
+        boolean isPermanent = upgrades.isSkyPermanent();
+        int capTicks = isPermanent ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
+
+        // Sky Charge Gauge Card (auto-refuel only; no manual fueling)
+        float cardH = 74.0f;
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, hasCore ? COL_CARD_BORDER : COL_DANGER_BORDER_HOVER);
+
+        Component title = Component.translatable("gui.etherloom.sky.charge_title");
+        SmoothTextRenderer.drawString(graphics, title, x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
+
+        String timeStr = !hasCore
+                ? Component.translatable("gui.etherloom.sky.status.no_core").getString()
+                : (isPermanent
+                        ? Component.translatable("tooltip.etherloom.sky.permanent").getString()
+                        : SkyFlightHudOverlay.formatHudDuration(fuelData.fuelTicks(), false)
+                                + " / " + SkyFlightHudOverlay.formatHudDuration(capTicks, false));
+        SmoothTextRenderer.drawRightAlignedString(graphics, timeStr, x + w - 12.0f, y + 9.5f, FONT_SMALL, true,
+                hasCore ? COL_BLUE_TEXT : COL_DANGER_TEXT);
+
+        float barX = x + 12.0f;
+        float barY = y + 25.5f;
+        float barW = w - 24.0f;
+        float barH = 6.5f;
+        SmoothVectorGui.fillRoundedRect(graphics, barX, barY, barW, barH, barH * 0.5f, 0xFFEAEEF6);
+        float fillW = hasCore ? (barW * displayedFuelRatio) : 0.0f;
+        if (fillW > 1.0f) {
+            int barCol = (isPermanent || fuelData.skyReady()) ? COL_BLUE : 0xFF0EA5E9;
+            SmoothVectorGui.fillRoundedRect(graphics, barX, barY, Math.max(barH, fillW), barH, barH * 0.5f, barCol);
+        }
+
+        // Feather inventory badge + rule hint
+        int feathers = countClientInventory(Items.FEATHER);
+        String featherTxt = Component.translatable("gui.etherloom.sky.inv_feathers", feathers).getString();
+        float fw = SmoothTextRenderer.measureWidth(featherTxt, FONT_TINY, true) + 12.0f;
+        SmoothVectorGui.fillRoundedRect(graphics, barX, y + 38.5f, fw, 14.0f, 7.0f, COL_BLUE_SOFT);
+        SmoothTextRenderer.drawCenteredString(graphics, featherTxt, barX + fw * 0.5f, y + 41.2f, FONT_TINY, true, COL_BLUE_TEXT);
+
+        Component ruleLine = Component.translatable(
+                hasCore ? "gui.etherloom.sky.rule_auto" : "gui.etherloom.sky.rule_need_core"
+        );
+        SmoothTextRenderer.drawString(graphics, ruleLine, barX, y + 57.0f, FONT_TINY, false,
+                hasCore ? COL_TEXT_SECONDARY : COL_DANGER_TEXT);
+
+        return y + cardH + 6.0f;
+    }
+
+    // ==================== TAB 5: SKY FLIGHT TUNING & HUD POSITION ====================
+
+    private float renderSkyTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float x,
+            float y,
+            float w,
+            float clipTop,
+            float clipBottom,
+            LanternUpgradeComponent upgrades
+    ) {
+        Component capLabel = upgrades.isSkyPermanent()
+                ? Component.translatable("gui.etherloom.sky.upgrade_cap_perm")
+                : Component.translatable("gui.etherloom.sky.upgrade_cap",
+                        SkyFlightHudOverlay.formatHudDuration(LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel()), false));
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_SKY,
+                upgrades.skyLevel(),
+                Component.translatable("gui.etherloom.sky.upgrade_title"),
+                capLabel
+        );
+        y += 7.0f;
+
+        // Live bidirectional Flight HUD X / Y sliders (sync immediately with config/etherloom-common.toml)
+        int hudX = EtherloomConfig.getFlightHudX();
+        int hudY = EtherloomConfig.getFlightHudY();
+
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                5,
+                Component.translatable("gui.etherloom.sky.hud_pos_x"),
+                hudX + "%",
+                Component.translatable("gui.etherloom.sky.hud_sync_tip"),
+                0,
+                100,
+                hudX,
+                val -> EtherloomConfig.setFlightHudPosition(val, EtherloomConfig.getFlightHudY())
+        );
+        y += 7.0f;
+
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                6,
+                Component.translatable("gui.etherloom.sky.hud_pos_y"),
+                hudY + "%",
+                Component.translatable("gui.etherloom.sky.hud_sync_tip"),
+                0,
+                100,
+                hudY,
+                val -> EtherloomConfig.setFlightHudPosition(EtherloomConfig.getFlightHudX(), val)
+        );
+        y += 7.0f;
+
+        // Quick Presets + Interactive Drag-on-Screen Mode Card
+        float presetCardH = 50.0f;
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, presetCardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+        SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.sky.hud_presets_title"),
+                x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
+        SmoothTextRenderer.drawRightAlignedString(graphics, Component.translatable("gui.etherloom.sky.hud_synced_badge"),
+                x + w - 12.0f, y + 9.5f, FONT_TINY, false, COL_BLUE_TEXT);
+
+        float by = y + 24.5f;
+        float bh = 18.5f;
+        float gap = 4.5f;
+        float bx = x + 12.0f;
+        float totalW = w - 24.0f;
+        float dragW = 64.0f;
+        float presetW = (totalW - dragW - gap * 4.0f) / 4.0f;
+
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, bx, by, presetW, bh,
+                Component.translatable("gui.etherloom.sky.preset_hotbar"), null, PillStyle.NEUTRAL,
+                () -> EtherloomConfig.setFlightHudPosition(50, 82));
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, bx + (presetW + gap), by, presetW, bh,
+                Component.translatable("gui.etherloom.sky.preset_top"), null, PillStyle.NEUTRAL,
+                () -> EtherloomConfig.setFlightHudPosition(50, 5));
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, bx + (presetW + gap) * 2.0f, by, presetW, bh,
+                Component.translatable("gui.etherloom.sky.preset_tl"), null, PillStyle.NEUTRAL,
+                () -> EtherloomConfig.setFlightHudPosition(2, 5));
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, bx + (presetW + gap) * 3.0f, by, presetW, bh,
+                Component.translatable("gui.etherloom.sky.preset_tr"), null, PillStyle.NEUTRAL,
+                () -> EtherloomConfig.setFlightHudPosition(98, 5));
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, x + w - 12.0f - dragW, by, dragW, bh,
+                Component.translatable("gui.etherloom.sky.hud_drag_btn"),
+                Component.translatable("gui.etherloom.sky.hud_sync_tip"),
+                PillStyle.PRIMARY_BLUE,
+                () -> Minecraft.getInstance().setScreen(new SkyHudPositionScreen(this)));
+
+        return y + presetCardH + 6.0f;
+    }
+
     // ==================== REUSABLE VECTOR SETTINGS WIDGETS ====================
 
     private float renderToggleSettingRow(
@@ -1481,14 +1692,17 @@ public class LanternScreen extends Screen {
         ItemStack matStack = new ItemStack(matItem);
         int owned = countClientInventory(matItem);
         int cost = LanternGuiController.getUpgradeCost(level);
-        boolean maxed = level >= LanternUpgradeComponent.MAX_LEVEL;
+        int maxLvl = (domainId == LanternGuiController.DOMAIN_SKY)
+                ? LanternUpgradeComponent.SKY_MAX_LEVEL
+                : LanternUpgradeComponent.MAX_LEVEL;
+        boolean maxed = level >= maxLvl;
         boolean creative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild;
         boolean canUpgrade = !maxed && (creative || owned >= cost);
 
         SmoothVectorGui.drawRoundedCard(graphics, x + 10.0f, y + 11.0f, 24.0f, 24.0f, 7.0f, COL_BLUE_SOFT, 0xFFD2E3FD);
         graphics.renderItem(matStack, Math.round(x + 14.0f), Math.round(y + 15.0f));
 
-        String header = title.getString() + "  Lv." + level + "/" + LanternUpgradeComponent.MAX_LEVEL;
+        String header = title.getString() + "  Lv." + level + "/" + maxLvl;
         SmoothTextRenderer.drawString(graphics, header, x + 40.0f, y + 10.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
         SmoothTextRenderer.drawString(graphics, capText, x + 40.0f, y + 24.5f, FONT_TINY, false, COL_TEXT_SECONDARY);
 
@@ -1994,6 +2208,10 @@ public class LanternScreen extends Screen {
                 String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 6)]).getString();
                 yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + tier;
             }
+            case "sky" -> upgrades.isSkyPermanent()
+                    ? Component.translatable("tooltip.etherloom.sky.permanent").getString()
+                    : Component.translatable("gui.etherloom.sky.stat_cap",
+                            SkyFlightHudOverlay.formatHudDuration(LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel()), false)).getString();
             default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();
         };
     }

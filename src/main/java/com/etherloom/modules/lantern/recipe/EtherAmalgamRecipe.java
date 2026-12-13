@@ -90,7 +90,7 @@ public class EtherAmalgamRecipe extends CustomRecipe {
             }
 
             Optional<LanternFuelType> fuelOpt = LanternFuelRegistry.findByIngredient(stack);
-            if (fuelOpt.isEmpty() || fuelOpt.get().isOmniOnly()) {
+            if (fuelOpt.isEmpty() || fuelOpt.get().isOmniOnly() || fuelOpt.get().isSpecialStandalone()) {
                 return null;
             }
 

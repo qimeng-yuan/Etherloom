@@ -50,6 +50,10 @@ public class DomainLanternItem extends Item {
         return "omni".equals(boundFuelId);
     }
 
+    public boolean isSkyLantern() {
+        return "sky".equals(boundFuelId);
+    }
+
     /**
      * Passive armor granted while equipped in hand or any accessory slot:
      * +1 Armor for normal attuned lanterns, +2 Armor for Domain Lantern · Omni.
@@ -93,10 +97,17 @@ public class DomainLanternItem extends Item {
     public static ItemStack createPrefilledStack(DomainLanternItem lanternItem, boolean enabled, boolean autoRefuel) {
         ItemStack stack = new ItemStack(lanternItem);
         lanternItem.getBoundFuelType().ifPresent(fuel -> {
+            if (lanternItem.isSkyLantern()) {
+                setFuelData(
+                        stack,
+                        new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, List.of(), true, true)
+                );
+                return;
+            }
             List<String> effects = lanternItem.isOmniLantern() ? LanternFuelRegistry.allBaseFuelIds() : List.of();
             setFuelData(
                     stack,
-                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true)
+                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true, false)
             );
         });
         return stack;
@@ -120,6 +131,43 @@ public class DomainLanternItem extends Item {
         }
 
         LanternFuelComponent data = getFuelData(stack);
+        if (isSkyLantern()) {
+            if (!data.autoRefuel()) {
+                if (!level.isClientSide()) {
+                    player.displayClientMessage(
+                            Component.translatable("message.etherloom.sky.need_core").withStyle(ChatFormatting.RED),
+                            true
+                    );
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.LANTERN_HIT, SoundSource.PLAYERS, 0.5f, 0.7f);
+                }
+                return InteractionResultHolder.fail(stack);
+            }
+            boolean nextState = !data.enabled();
+            if (!level.isClientSide()) {
+                LanternUpgradeComponent u = getUpgradeData(stack);
+                int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
+                boolean ready = u.isSkyPermanent() || data.skyReady();
+                int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
+                setFuelData(stack, data.withSkyState(ticks, cap, nextState, ready));
+                level.playSound(
+                        null, player.getX(), player.getY(), player.getZ(),
+                        nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
+                        SoundSource.PLAYERS,
+                        0.7f,
+                        nextState ? 1.2f : 1.0f
+                );
+                String key = !nextState
+                        ? "message.etherloom.lantern.disabled"
+                        : (ready ? "message.etherloom.lantern.enabled" : "message.etherloom.sky.charging_start");
+                player.displayClientMessage(
+                        Component.translatable(key).withStyle(nextState ? ChatFormatting.AQUA : ChatFormatting.GRAY),
+                        true
+                );
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+
         if (!data.hasFuel()) {
             if (!level.isClientSide()) {
                 Component fuelName = getBoundFuelType()
@@ -181,11 +229,18 @@ public class DomainLanternItem extends Item {
 
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        return getFuelData(stack).hasFuel();
+        LanternFuelComponent data = getFuelData(stack);
+        if (isSkyLantern()) {
+            return data.autoRefuel() && (data.fuelTicks() > 0 || getUpgradeData(stack).isSkyPermanent());
+        }
+        return data.hasFuel();
     }
 
     @Override
     public int getBarWidth(ItemStack stack) {
+        if (isSkyLantern() && getUpgradeData(stack).isSkyPermanent()) {
+            return 13;
+        }
         LanternFuelComponent data = getFuelData(stack);
         return Math.round(data.fuelRatio() * 13.0f);
     }
@@ -199,7 +254,12 @@ public class DomainLanternItem extends Item {
 
     @Override
     public boolean isFoil(ItemStack stack) {
-        return getFuelData(stack).isActive() || super.isFoil(stack);
+        LanternFuelComponent data = getFuelData(stack);
+        if (isSkyLantern()) {
+            return (data.enabled() && data.autoRefuel() && (data.skyReady() || getUpgradeData(stack).isSkyPermanent()))
+                    || super.isFoil(stack);
+        }
+        return data.isActive() || super.isFoil(stack);
     }
 
     /**
@@ -209,6 +269,44 @@ public class DomainLanternItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         LanternFuelComponent data = getFuelData(stack);
+
+        if (isSkyLantern()) {
+            LanternUpgradeComponent upgrades = getUpgradeData(stack);
+            if (!data.autoRefuel()) {
+                tooltip.add(Component.translatable("tooltip.etherloom.sky.no_core").withStyle(ChatFormatting.RED));
+            } else if (upgrades.isSkyPermanent()) {
+                MutableComponent line = data.enabled()
+                        ? Component.literal("● ").withStyle(ChatFormatting.AQUA)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.AQUA))
+                        : Component.literal("○ ").withStyle(ChatFormatting.GRAY)
+                                .append(Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY));
+                line.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                        .append(Component.translatable("tooltip.etherloom.sky.permanent").withStyle(ChatFormatting.AQUA));
+                tooltip.add(line);
+            } else {
+                int cap = LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
+                MutableComponent line = data.skyReady()
+                        ? (data.enabled()
+                                ? Component.literal("● ").withStyle(ChatFormatting.GREEN)
+                                        .append(Component.translatable("tooltip.etherloom.lantern.state_on").withStyle(ChatFormatting.GREEN))
+                                : Component.literal("○ ").withStyle(ChatFormatting.GRAY)
+                                        .append(Component.translatable("tooltip.etherloom.lantern.state_off").withStyle(ChatFormatting.GRAY)))
+                        : Component.literal("○ ").withStyle(ChatFormatting.YELLOW)
+                                .append(Component.translatable("tooltip.etherloom.sky.charging").withStyle(ChatFormatting.YELLOW));
+                line.append(Component.literal(" · " + formatSeconds(data.fuelTicks()) + " / " + formatSeconds(cap))
+                        .withStyle(ChatFormatting.GRAY));
+                tooltip.add(line);
+            }
+
+            if (data.autoRefuel()) {
+                tooltip.add(Component.translatable("tooltip.etherloom.sky.core_installed").withStyle(ChatFormatting.AQUA));
+            }
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));
+            Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
+            super.appendHoverText(stack, context, tooltip, flag);
+            return;
+        }
 
         if (!data.hasFuel()) {
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.compact_empty").withStyle(ChatFormatting.DARK_GRAY));
@@ -261,5 +359,10 @@ public class DomainLanternItem extends Item {
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
         return String.format("%d:%02d", minutes, seconds);
+    }
+
+    public static String formatSeconds(int ticks) {
+        int totalSeconds = Math.max(0, (ticks + 19) / 20);
+        return totalSeconds + "s";
     }
 }

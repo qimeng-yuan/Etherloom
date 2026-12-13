@@ -29,16 +29,19 @@ public record LanternUpgradeComponent(
         int soulLevel,
         int soulRadius,
         int soulStrength,
-        List<String> disabledEffects
+        List<String> disabledEffects,
+        int skyLevel
 ) {
     public static final int MAX_LEVEL = 4;
+    public static final int SKY_MAX_LEVEL = 3; // 0=20s, 1=60s, 2=240s, 3=Permanent
     public static final int AUTO_PARTICLE_COLOR = -1;
 
     public static final LanternUpgradeComponent DEFAULT = new LanternUpgradeComponent(
             0, 7, List.of(), AUTO_PARTICLE_COLOR, Map.of(),
             0, 4, false,
             0, 9, 2,
-            List.of()
+            List.of(),
+            0
     );
 
     public LanternUpgradeComponent {
@@ -69,6 +72,8 @@ public record LanternUpgradeComponent(
         disabledEffects = disabledEffects == null
                 ? List.of()
                 : List.copyOf(disabledEffects.stream().filter(s -> s != null && !s.isEmpty()).distinct().toList());
+
+        skyLevel = Mth.clamp(skyLevel, 0, SKY_MAX_LEVEL);
     }
 
     public static int maxAmethystRadius(int level) {
@@ -106,16 +111,26 @@ public record LanternUpgradeComponent(
     }
 
     /**
-     * At max Amethyst upgrade level (Lv.4), ore block outlines render through solid blocks.
+     * Flight time cap (in ticks) per Sky Lantern tier:
+     * Lv.0 = 20s (400t), Lv.1 = 60s (1200t), Lv.2 = 240s (4800t), Lv.3 = Permanent (-1).
      */
+    public static int maxSkyFlightTicks(int level) {
+        return switch (Mth.clamp(level, 0, SKY_MAX_LEVEL)) {
+            case 1 -> 1_200; // 60s
+            case 2 -> 4_800; // 240s
+            case 3 -> -1;    // Permanent
+            default -> 400;  // 20s
+        };
+    }
+
+    public boolean isSkyPermanent() {
+        return skyLevel >= SKY_MAX_LEVEL;
+    }
+
     public boolean hasAmethystXray() {
         return amethystLevel >= MAX_LEVEL;
     }
 
-    /**
-     * Returns true if the given base domain effect ID (e.g. {@code soul}, {@code amethyst},
-     * {@code blaze}, {@code night_vision}) is enabled on this Omni lantern.
-     */
     public boolean isEffectEnabled(String effectId) {
         return effectId != null && !effectId.isEmpty() && !disabledEffects.contains(effectId);
     }
@@ -132,7 +147,8 @@ public record LanternUpgradeComponent(
             Codec.INT.optionalFieldOf("soul_level", 0).forGetter(LanternUpgradeComponent::soulLevel),
             Codec.INT.optionalFieldOf("soul_radius", 9).forGetter(LanternUpgradeComponent::soulRadius),
             Codec.INT.optionalFieldOf("soul_strength", 2).forGetter(LanternUpgradeComponent::soulStrength),
-            Codec.STRING.listOf().optionalFieldOf("disabled_effects", List.of()).forGetter(LanternUpgradeComponent::disabledEffects)
+            Codec.STRING.listOf().optionalFieldOf("disabled_effects", List.of()).forGetter(LanternUpgradeComponent::disabledEffects),
+            Codec.INT.optionalFieldOf("sky_level", 0).forGetter(LanternUpgradeComponent::skyLevel)
     ).apply(instance, LanternUpgradeComponent::new));
 
     public static final StreamCodec<ByteBuf, LanternUpgradeComponent> STREAM_CODEC = new StreamCodec<>() {
@@ -165,7 +181,8 @@ public record LanternUpgradeComponent(
             for (int i = 0; i < disabledCount; i++) {
                 disabled.add(fbuf.readUtf(64));
             }
-            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr, disabled);
+            int skyLvl = fbuf.readVarInt();
+            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr, disabled, skyLvl);
         }
 
         @Override
@@ -193,8 +210,20 @@ public record LanternUpgradeComponent(
             for (String eff : val.disabledEffects()) {
                 fbuf.writeUtf(eff, 64);
             }
+            fbuf.writeVarInt(val.skyLevel());
         }
     };
+
+    public LanternUpgradeComponent upgradeSky() {
+        if (skyLevel >= SKY_MAX_LEVEL) {
+            return this;
+        }
+        return new LanternUpgradeComponent(
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
+                blazeLevel, blazeRadius, blazeDropString,
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel + 1
+        );
+    }
 
     public LanternUpgradeComponent toggleEffectEnabled(String effectId) {
         if (effectId == null || effectId.isEmpty() || "omni".equals(effectId)) {
@@ -209,7 +238,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, updated
+                soulLevel, soulRadius, soulStrength, updated, skyLevel
         );
     }
 
@@ -221,7 +250,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 nextLvl, maxAmethystRadius(nextLvl), trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -229,7 +258,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, newRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -238,7 +267,7 @@ public record LanternUpgradeComponent(
             return new LanternUpgradeComponent(
                     amethystLevel, amethystRadius, List.of(), customParticleColor, oreColors,
                     blazeLevel, blazeRadius, blazeDropString,
-                    soulLevel, soulRadius, soulStrength, disabledEffects
+                    soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
             );
         }
         List<String> updated = new ArrayList<>(trackedOres);
@@ -250,7 +279,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, updated, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -258,14 +287,10 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, color, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
-    /**
-     * Sets or clears a custom beam RGB color for a specific ore key (e.g. {@code #c:ores/diamond}
-     * or {@code modid:some_ore}). Passing a negative value resets that ore back to default/auto.
-     */
     public LanternUpgradeComponent withOreColor(String oreKey, int rgb) {
         if (oreKey == null || oreKey.isEmpty()) {
             return this;
@@ -279,7 +304,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, updated,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -291,7 +316,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 nextLvl, maxBlazeRadius(nextLvl), blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -299,7 +324,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, newRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -307,7 +332,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, dropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -319,7 +344,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                nextLvl, maxSoulRadius(nextLvl), maxSoulStrength(nextLvl), disabledEffects
+                nextLvl, maxSoulRadius(nextLvl), maxSoulStrength(nextLvl), disabledEffects, skyLevel
         );
     }
 
@@ -327,7 +352,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, newRadius, soulStrength, disabledEffects
+                soulLevel, newRadius, soulStrength, disabledEffects, skyLevel
         );
     }
 
@@ -335,7 +360,7 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, newStrength, disabledEffects
+                soulLevel, soulRadius, newStrength, disabledEffects, skyLevel
         );
     }
 }

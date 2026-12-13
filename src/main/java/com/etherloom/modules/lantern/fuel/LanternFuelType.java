@@ -34,6 +34,14 @@ public interface LanternFuelType {
         return false;
     }
 
+    /**
+     * Standalone special fuels (such as Sky Flight Lantern's Feather charge) cannot be mixed
+     * into Ether Amalgam, manually fueled, or converted to/from normal lanterns.
+     */
+    default boolean isSpecialStandalone() {
+        return false;
+    }
+
     default Component shortName() {
         return Component.translatable("lantern_fuel." + ModConstants.MOD_ID + "." + id() + ".short");
     }

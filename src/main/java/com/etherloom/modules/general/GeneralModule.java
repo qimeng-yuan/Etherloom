@@ -41,7 +41,11 @@ public final class GeneralModule implements ModModule {
                 GeneralItems.SOULSTONE_ORE,
                 GeneralItems.DEEPSLATE_SOULSTONE_ORE,
                 GeneralItems.RAW_SOULSTONE,
-                GeneralItems.SOULSTONE_INGOT
+                GeneralItems.SOULSTONE_INGOT,
+                GeneralItems.SKY_ORE,
+                GeneralItems.DEEPSLATE_SKY_ORE,
+                GeneralItems.RAW_SKY_CRYSTAL,
+                GeneralItems.SKY_INGOT
         );
     }
 }

@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Minecraft 1.21.1 Data Component storing the fuel state, upgrades, ambient particle toggle,
- * and (for Omni lanterns) dynamic active effect list of a Domain Lantern.
+ * sky flight readiness state, and (for Omni lanterns) dynamic active effect list of a Domain Lantern.
  */
 public record LanternFuelComponent(
         String fuelId,
@@ -21,10 +21,23 @@ public record LanternFuelComponent(
         boolean enabled,
         boolean autoRefuel,
         List<String> activeEffects,
-        boolean ambientParticles
+        boolean ambientParticles,
+        boolean skyReady
 ) {
     public static final LanternFuelComponent EMPTY =
-            new LanternFuelComponent("", 0, 0, false, false, List.of(), true);
+            new LanternFuelComponent("", 0, 0, false, false, List.of(), true, false);
+
+    public LanternFuelComponent(
+            String fuelId,
+            int fuelTicks,
+            int maxFuelTicks,
+            boolean enabled,
+            boolean autoRefuel,
+            List<String> activeEffects,
+            boolean ambientParticles
+    ) {
+        this(fuelId, fuelTicks, maxFuelTicks, enabled, autoRefuel, activeEffects, ambientParticles, false);
+    }
 
     public LanternFuelComponent {
         activeEffects = activeEffects == null ? List.of() : List.copyOf(activeEffects);
@@ -37,7 +50,8 @@ public record LanternFuelComponent(
             Codec.BOOL.fieldOf("enabled").forGetter(LanternFuelComponent::enabled),
             Codec.BOOL.optionalFieldOf("auto_refuel", false).forGetter(LanternFuelComponent::autoRefuel),
             Codec.STRING.listOf().optionalFieldOf("active_effects", List.of()).forGetter(LanternFuelComponent::activeEffects),
-            Codec.BOOL.optionalFieldOf("ambient_particles", true).forGetter(LanternFuelComponent::ambientParticles)
+            Codec.BOOL.optionalFieldOf("ambient_particles", true).forGetter(LanternFuelComponent::ambientParticles),
+            Codec.BOOL.optionalFieldOf("sky_ready", false).forGetter(LanternFuelComponent::skyReady)
     ).apply(instance, LanternFuelComponent::new));
 
     public static final StreamCodec<ByteBuf, LanternFuelComponent> STREAM_CODEC = new StreamCodec<>() {
@@ -55,7 +69,8 @@ public record LanternFuelComponent(
                 effects.add(fbuf.readUtf(64));
             }
             boolean ambient = fbuf.readBoolean();
-            return new LanternFuelComponent(fuelId, fuelTicks, maxTicks, enabled, autoRefuel, effects, ambient);
+            boolean skyReady = fbuf.readBoolean();
+            return new LanternFuelComponent(fuelId, fuelTicks, maxTicks, enabled, autoRefuel, effects, ambient, skyReady);
         }
 
         @Override
@@ -71,6 +86,7 @@ public record LanternFuelComponent(
                 fbuf.writeUtf(e, 64);
             }
             fbuf.writeBoolean(val.ambientParticles());
+            fbuf.writeBoolean(val.skyReady());
         }
     };
 
@@ -93,15 +109,46 @@ public record LanternFuelComponent(
         if (!hasFuel()) {
             return emptyKeepingUpgrades();
         }
-        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, newEnabled, autoRefuel, activeEffects, ambientParticles);
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, newEnabled, autoRefuel, activeEffects, ambientParticles, skyReady);
+    }
+
+    /**
+     * Toggles enabled state for the Sky Lantern without requiring pre-existing fuel
+     * (allows turning it ON so its special auto-refuel core can charge and display the HUD bar).
+     */
+    public LanternFuelComponent withSkyEnabled(boolean newEnabled) {
+        return new LanternFuelComponent(
+                fuelId.isEmpty() ? "sky" : fuelId,
+                fuelTicks,
+                maxFuelTicks,
+                newEnabled,
+                autoRefuel,
+                List.of(),
+                ambientParticles,
+                skyReady
+        );
+    }
+
+    public LanternFuelComponent withSkyState(int newTicks, int capTicks, boolean newEnabled, boolean newReady) {
+        int clamped = capTicks > 0 ? Math.max(0, Math.min(capTicks, newTicks)) : Math.max(0, newTicks);
+        return new LanternFuelComponent(
+                "sky",
+                clamped,
+                Math.max(0, capTicks),
+                newEnabled,
+                autoRefuel,
+                List.of(),
+                ambientParticles,
+                newReady
+        );
     }
 
     public LanternFuelComponent withAutoRefuel(boolean newAutoRefuel) {
-        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, newAutoRefuel, activeEffects, ambientParticles);
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, newAutoRefuel, activeEffects, ambientParticles, skyReady);
     }
 
     public LanternFuelComponent withAmbientParticles(boolean newAmbient) {
-        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, autoRefuel, activeEffects, newAmbient);
+        return new LanternFuelComponent(fuelId, fuelTicks, maxFuelTicks, enabled, autoRefuel, activeEffects, newAmbient, skyReady);
     }
 
     public LanternFuelComponent consumeTicks(int amount) {
@@ -112,33 +159,33 @@ public record LanternFuelComponent(
         if (remaining == 0) {
             return emptyKeepingUpgrades();
         }
-        return new LanternFuelComponent(fuelId, remaining, maxFuelTicks, enabled, autoRefuel, activeEffects, ambientParticles);
+        return new LanternFuelComponent(fuelId, remaining, maxFuelTicks, enabled, autoRefuel, activeEffects, ambientParticles, skyReady);
     }
 
     public LanternFuelComponent addFuel(String newFuelId, int addedTicks, int capTicks) {
         if (newFuelId.equals(this.fuelId) && hasFuel()) {
             int updated = Math.min(capTicks, this.fuelTicks + addedTicks);
-            return new LanternFuelComponent(newFuelId, updated, capTicks, this.enabled, this.autoRefuel, this.activeEffects, this.ambientParticles);
+            return new LanternFuelComponent(newFuelId, updated, capTicks, this.enabled, this.autoRefuel, this.activeEffects, this.ambientParticles, false);
         }
         int updated = Math.min(capTicks, addedTicks);
-        return new LanternFuelComponent(newFuelId, updated, capTicks, false, this.autoRefuel, List.of(), this.ambientParticles);
+        return new LanternFuelComponent(newFuelId, updated, capTicks, false, this.autoRefuel, List.of(), this.ambientParticles, false);
     }
 
     public LanternFuelComponent addOmniFuel(List<String> incomingEffects, int addedTicks, int capTicks) {
         List<String> normalized = normalizeEffects(incomingEffects);
         if ("omni".equals(this.fuelId) && hasFuel() && this.activeEffects.equals(normalized)) {
             int updated = Math.min(capTicks, this.fuelTicks + addedTicks);
-            return new LanternFuelComponent("omni", updated, capTicks, this.enabled, this.autoRefuel, normalized, this.ambientParticles);
+            return new LanternFuelComponent("omni", updated, capTicks, this.enabled, this.autoRefuel, normalized, this.ambientParticles, false);
         }
         int updated = Math.min(capTicks, addedTicks);
-        return new LanternFuelComponent("omni", updated, capTicks, false, this.autoRefuel, normalized, this.ambientParticles);
+        return new LanternFuelComponent("omni", updated, capTicks, false, this.autoRefuel, normalized, this.ambientParticles, false);
     }
 
     public LanternFuelComponent emptyKeepingUpgrades() {
-        if (!autoRefuel && ambientParticles) {
+        if (!autoRefuel && ambientParticles && !skyReady) {
             return EMPTY;
         }
-        return new LanternFuelComponent("", 0, 0, false, autoRefuel, List.of(), ambientParticles);
+        return new LanternFuelComponent("", 0, 0, false, autoRefuel, List.of(), ambientParticles, false);
     }
 
     public static List<String> normalizeEffects(List<String> effects) {

@@ -50,6 +50,15 @@ public final class LanternItems {
                     .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY))
     );
 
+    public static final DeferredItem<DomainLanternItem> SKY_DOMAIN_LANTERN = ITEMS.register(
+            "sky_domain_lantern",
+            () -> new DomainLanternItem("sky", new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(Rarity.RARE)
+                    .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
+                    .component(LanternComponents.LANTERN_UPGRADES.get(), com.etherloom.modules.lantern.component.LanternUpgradeComponent.DEFAULT))
+    );
+
     public static final DeferredItem<DomainLanternItem> OMNI_DOMAIN_LANTERN = ITEMS.register(
             "omni_domain_lantern",
             () -> new DomainLanternItem("omni", new Item.Properties()
@@ -62,6 +71,11 @@ public final class LanternItems {
     public static final DeferredItem<AutoRefuelCoreItem> AUTO_REFUEL_CORE = ITEMS.register(
             "auto_refuel_core",
             () -> new AutoRefuelCoreItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<SkyAutoRefuelCoreItem> SKY_AUTO_REFUEL_CORE = ITEMS.register(
+            "sky_auto_refuel_core",
+            () -> new SkyAutoRefuelCoreItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE))
     );
 
     public static final DeferredItem<EtherAmalgamItem> ETHER_AMALGAM = ITEMS.register(
@@ -86,6 +100,12 @@ public final class LanternItems {
     public static final DeferredItem<LanternUpgradeCoreItem> SOULSTONE_UPGRADE_CORE = ITEMS.register(
             "soulstone_upgrade_core",
             () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.soulstone",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> SKY_UPGRADE_CORE = ITEMS.register(
+            "sky_upgrade_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.sky",
                     new Item.Properties().rarity(Rarity.RARE))
     );
 

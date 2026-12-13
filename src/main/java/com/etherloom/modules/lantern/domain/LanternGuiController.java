@@ -48,6 +48,7 @@ public final class LanternGuiController {
     public static final int DOMAIN_AMETHYST = 0;
     public static final int DOMAIN_BLAZE = 1;
     public static final int DOMAIN_SOUL = 2;
+    public static final int DOMAIN_SKY = 3;
 
     private LanternGuiController() {
     }
@@ -57,6 +58,7 @@ public final class LanternGuiController {
             case DOMAIN_AMETHYST -> LanternItems.ASTRAL_UPGRADE_CORE.get();
             case DOMAIN_BLAZE -> LanternItems.EMBER_UPGRADE_CORE.get();
             case DOMAIN_SOUL -> LanternItems.SOULSTONE_UPGRADE_CORE.get();
+            case DOMAIN_SKY -> LanternItems.SKY_UPGRADE_CORE.get();
             default -> Items.AIR;
         };
     }
@@ -74,7 +76,7 @@ public final class LanternGuiController {
             return Optional.empty();
         }
         for (LanternFuelType type : LanternFuelRegistry.all()) {
-            if (!type.isOmniOnly() && type.matchesIngredient(candidate)) {
+            if (!type.isOmniOnly() && !type.isSpecialStandalone() && type.matchesIngredient(candidate)) {
                 return Optional.of(type);
             }
         }
@@ -138,7 +140,7 @@ public final class LanternGuiController {
         LanternFuelType fuelType = fuelTypeOpt.get();
 
         String feedback = switch (action) {
-            case TOGGLE_POWER -> handleTogglePower(player, lanternStack);
+            case TOGGLE_POWER -> handleTogglePower(player, lanternStack, lanternItem);
             case ADD_ONE -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), false);
             case FILL_MAX -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), true);
             case EXTRACT_ONE -> handleExtractOne(player, lanternStack, lanternItem, fuelType);
@@ -162,8 +164,25 @@ public final class LanternGuiController {
         sendSync(player, false, idx, feedback);
     }
 
-    private static String handleTogglePower(ServerPlayer player, ItemStack lanternStack) {
+    private static String handleTogglePower(ServerPlayer player, ItemStack lanternStack, DomainLanternItem lanternItem) {
         LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
+        if (lanternItem.isSkyLantern()) {
+            if (!data.autoRefuel()) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+                return "gui.etherloom.lantern.feedback.sky_need_core";
+            }
+            boolean next = !data.enabled();
+            LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(lanternStack);
+            int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
+            boolean ready = u.isSkyPermanent() || data.skyReady();
+            int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
+            DomainLanternItem.setFuelData(lanternStack, data.withSkyState(ticks, cap, next, ready));
+            playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.2f : 1.0f);
+            if (!next) {
+                return "gui.etherloom.lantern.feedback.extinguished";
+            }
+            return ready ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.sky_charging";
+        }
         if (!data.hasFuel()) {
             playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
             return "gui.etherloom.lantern.feedback.no_fuel";
@@ -182,6 +201,11 @@ public final class LanternGuiController {
             int preferredInvSlot,
             boolean fillMax
     ) {
+        if (initialLanternItem.isSkyLantern()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.lantern.feedback.sky_auto_only";
+        }
+
         int addedCount = 0;
         boolean switchedType = false;
         boolean creative = player.getAbilities().instabuild;
@@ -293,6 +317,10 @@ public final class LanternGuiController {
             LanternFuelType fuelType,
             int selectedInvSlot
     ) {
+        if (lanternItem.isSkyLantern()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.lantern.feedback.sky_auto_only";
+        }
         ItemStack lanternStack = equippedSlot.get();
         LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
         // Rule: must clear existing fuel before replacing!
@@ -360,6 +388,10 @@ public final class LanternGuiController {
             DomainLanternItem lanternItem,
             LanternFuelType fuelType
     ) {
+        if (lanternItem.isSkyLantern()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.lantern.feedback.sky_auto_only";
+        }
         LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
         if (!current.hasFuel()) {
             return "gui.etherloom.lantern.feedback.no_fuel";
@@ -401,6 +433,10 @@ public final class LanternGuiController {
             DomainLanternItem lanternItem,
             LanternFuelType fuelType
     ) {
+        if (lanternItem.isSkyLantern()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.lantern.feedback.sky_auto_only";
+        }
         LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
         if (!current.hasFuel()) {
             return "gui.etherloom.lantern.feedback.no_fuel";
@@ -441,6 +477,41 @@ public final class LanternGuiController {
             DomainLanternItem lanternItem,
             int domainId
     ) {
+        if (domainId == DOMAIN_SKY) {
+            if (!lanternItem.isSkyLantern()) {
+                return "";
+            }
+            LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+            int curLvl = current.skyLevel();
+            if (curLvl >= LanternUpgradeComponent.SKY_MAX_LEVEL) {
+                return "gui.etherloom.lantern.feedback.max_level";
+            }
+            Item requiredItem = getUpgradeItem(DOMAIN_SKY);
+            int requiredCount = getUpgradeCost(curLvl);
+            if (!player.getAbilities().instabuild) {
+                if (countItemInInventory(player, requiredItem) < requiredCount) {
+                    playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+                    return "gui.etherloom.lantern.feedback.missing_upgrade_mat";
+                }
+                consumeItemFromInventory(player, requiredItem, requiredCount);
+            }
+            LanternUpgradeComponent upgraded = current.upgradeSky();
+            DomainLanternItem.setUpgradeData(lanternStack, upgraded);
+
+            // Sync Sky Lantern cap & readiness to new tier
+            LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
+            if (upgraded.isSkyPermanent()) {
+                int cap = 4_800;
+                DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(cap, cap, fuelData.enabled(), fuelData.autoRefuel()));
+            } else {
+                int newCap = LanternUpgradeComponent.maxSkyFlightTicks(upgraded.skyLevel());
+                boolean stillFull = fuelData.fuelTicks() >= newCap;
+                DomainLanternItem.setFuelData(lanternStack, fuelData.withSkyState(fuelData.fuelTicks(), newCap, fuelData.enabled(), stillFull));
+            }
+            playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+            return "gui.etherloom.lantern.feedback.upgraded";
+        }
+
         if (!lanternItem.isOmniLantern()) {
             return "gui.etherloom.lantern.feedback.omni_only";
         }
@@ -611,7 +682,7 @@ public final class LanternGuiController {
      * </ul>
      */
     public static boolean isStrictlyCompatibleFuel(ItemStack candidate, DomainLanternItem lanternItem, LanternFuelType fuelType) {
-        if (candidate.isEmpty()) {
+        if (candidate.isEmpty() || lanternItem.isSkyLantern()) {
             return false;
         }
         if (lanternItem.isOmniLantern()) {

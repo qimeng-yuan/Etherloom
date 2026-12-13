@@ -54,17 +54,23 @@ public final class LanternModule implements ModModule {
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.BLAZE_DOMAIN_LANTERN.get(), false, false));
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.NIGHT_VISION_DOMAIN_LANTERN.get(), false, false));
 
+        // Sky Flight Lantern (base + core-installed charged showcase)
+        tabManager.addItems(TAB_ID, LanternItems.SKY_DOMAIN_LANTERN);
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.SKY_DOMAIN_LANTERN.get(), false, true));
+
         // Omni-Domain Lantern (empty + full 4-effect showcase stack)
         tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        // Auto-Refuel Core, processed domain upgrade cores, and sample 4-effect Ether Amalgam
+        // Auto-Refuel Cores, processed domain upgrade cores, and sample 4-effect Ether Amalgam
         tabManager.addItems(
                 TAB_ID,
                 LanternItems.AUTO_REFUEL_CORE,
+                LanternItems.SKY_AUTO_REFUEL_CORE,
                 LanternItems.ASTRAL_UPGRADE_CORE,
                 LanternItems.EMBER_UPGRADE_CORE,
-                LanternItems.SOULSTONE_UPGRADE_CORE
+                LanternItems.SOULSTONE_UPGRADE_CORE,
+                LanternItems.SKY_UPGRADE_CORE
         );
         tabManager.addStack(TAB_ID, () -> EtherAmalgamItem.createStack(LanternFuelRegistry.allBaseFuelIds(), 46_800));
     }

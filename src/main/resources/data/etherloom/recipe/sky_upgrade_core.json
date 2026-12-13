@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IFI",
+    "FPF",
+    "IFI"
+  ],
+  "key": {
+    "I": { "item": "etherloom:sky_ingot" },
+    "F": { "item": "minecraft:feather" },
+    "P": { "item": "etherloom:prism_core" }
+  },
+  "result": {
+    "id": "etherloom:sky_upgrade_core",
+    "count": 1
+  }
+}

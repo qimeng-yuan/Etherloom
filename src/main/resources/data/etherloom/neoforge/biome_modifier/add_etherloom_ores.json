@@ -4,7 +4,8 @@
   "features": [
     "etherloom:astral_ore_placed",
     "etherloom:ember_ore_placed",
-    "etherloom:soulstone_ore_placed"
+    "etherloom:soulstone_ore_placed",
+    "etherloom:sky_ore_placed"
   ],
   "step": "underground_ores"
 }

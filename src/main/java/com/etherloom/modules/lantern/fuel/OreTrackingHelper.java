@@ -189,6 +189,7 @@ public final class OreTrackingHelper {
         if (block == GeneralBlocks.ASTRAL_ORE.get() || block == GeneralBlocks.DEEPSLATE_ASTRAL_ORE.get()) return 0xC084FC;
         if (block == GeneralBlocks.EMBER_ORE.get() || block == GeneralBlocks.DEEPSLATE_EMBER_ORE.get()) return 0xFB923C;
         if (block == GeneralBlocks.SOULSTONE_ORE.get() || block == GeneralBlocks.DEEPSLATE_SOULSTONE_ORE.get()) return 0x22D3EE;
+        if (block == GeneralBlocks.SKY_ORE.get() || block == GeneralBlocks.DEEPSLATE_SKY_ORE.get()) return 0x38BDF8;
         return -1;
     }
 

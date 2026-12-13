@@ -1,5 +1,6 @@
 package com.etherloom.core.config;
 
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -17,6 +18,9 @@ public final class EtherloomConfig {
 
     private static final ModConfigSpec.BooleanValue DEV_AMETHYST_DETECT_UPGRADE_ORES;
 
+    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_X;
+    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_Y;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -31,6 +35,11 @@ public final class EtherloomConfig {
         DEV_AMETHYST_DETECT_UPGRADE_ORES = builder.define("amethyst_detect_upgrade_ores", false);
         builder.pop();
 
+        builder.push("flight_hud");
+        FLIGHT_HUD_POS_X = builder.define("pos_x", 50, EtherloomConfig::isValidPercent);
+        FLIGHT_HUD_POS_Y = builder.define("pos_y", 82, EtherloomConfig::isValidPercent);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -39,6 +48,10 @@ public final class EtherloomConfig {
 
     private static boolean isValidCost(Object value) {
         return value instanceof Integer i && i >= 1 && i <= 6400;
+    }
+
+    private static boolean isValidPercent(Object value) {
+        return value instanceof Integer i && i >= 0 && i <= 100;
     }
 
     public static int getUpgradeCost(int currentLevel) {
@@ -67,5 +80,30 @@ public final class EtherloomConfig {
 
     public static boolean isAmethystDetectUpgradeOres() {
         return SPEC.isLoaded() && DEV_AMETHYST_DETECT_UPGRADE_ORES.get();
+    }
+
+    public static int getFlightHudX() {
+        return SPEC.isLoaded() ? Mth.clamp(FLIGHT_HUD_POS_X.get(), 0, 100) : 50;
+    }
+
+    public static int getFlightHudY() {
+        return SPEC.isLoaded() ? Mth.clamp(FLIGHT_HUD_POS_Y.get(), 0, 100) : 82;
+    }
+
+    /**
+     * Updates flight HUD coordinates in memory and persists them directly to
+     * {@code config/etherloom-common.toml} (bidirectional sync between file and in-game UI).
+     */
+    public static void setFlightHudPosition(int xPercent, int yPercent) {
+        int cx = Mth.clamp(xPercent, 0, 100);
+        int cy = Mth.clamp(yPercent, 0, 100);
+        if (SPEC.isLoaded()) {
+            boolean changed = FLIGHT_HUD_POS_X.get() != cx || FLIGHT_HUD_POS_Y.get() != cy;
+            if (changed) {
+                FLIGHT_HUD_POS_X.set(cx);
+                FLIGHT_HUD_POS_Y.set(cy);
+                SPEC.save();
+            }
+        }
     }
 }
