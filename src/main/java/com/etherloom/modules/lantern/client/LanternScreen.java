@@ -7,11 +7,13 @@ import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.OreTrackingHelper;
+import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
@@ -87,6 +89,7 @@ public class LanternScreen extends ThrottledScreen {
     private static final int TAB_BLAZE = 3;
     private static final int TAB_SOUL = 4;
     private static final int TAB_SKY = 5;
+    private static final int TAB_POTION = 6;
 
     private static final int[] COLOR_PRESETS = {
             0x8B5CF6, // Amethyst
@@ -105,6 +108,7 @@ public class LanternScreen extends ThrottledScreen {
     private int selectedIndex;
     private int activeTab = TAB_OVERVIEW;
     private int selectedFuelInvSlot = -1;
+    private int selectedPotionInvSlot = -1;
 
     // Smooth animation state
     private float openAnim = 0.0f;
@@ -189,9 +193,18 @@ public class LanternScreen extends ThrottledScreen {
         return currentLantern().getItem() instanceof DomainLanternItem item && item.isSkyLantern();
     }
 
+    private boolean isSelectedLanternPotion() {
+        return currentLantern().getItem() instanceof DomainLanternItem item && item.isPotionLantern();
+    }
+
     private boolean hasSelectedSkyModule() {
         ItemStack stack = currentLantern();
         return stack.getItem() instanceof DomainLanternItem item && item.hasSkyFlightModule(stack);
+    }
+
+    private boolean hasSelectedPotionModule() {
+        ItemStack stack = currentLantern();
+        return stack.getItem() instanceof DomainLanternItem item && item.hasPotionModule(stack);
     }
 
     public static boolean isPreviewingSkyHud(Screen screen) {
@@ -204,6 +217,9 @@ public class LanternScreen extends ThrottledScreen {
         }
         if (tabId == TAB_SKY) {
             return hasSelectedSkyModule();
+        }
+        if (tabId == TAB_POTION) {
+            return hasSelectedPotionModule();
         }
         return isSelectedLanternOmni();
     }
@@ -491,11 +507,13 @@ public class LanternScreen extends ThrottledScreen {
             LanternUpgradeComponent upgrades
     ) {
         float sx = panelX + 7.0f;
-        float sy = panelY + TOP_BAR_H + 10.0f;
+        float sy = panelY + TOP_BAR_H + 8.0f;
         float itemW = SIDEBAR_W - 14.0f;
-        float itemH = 24.0f;
         boolean isOmni = isSelectedLanternOmni();
         boolean isSky = isSelectedLanternSky();
+        boolean isPotion = isSelectedLanternPotion();
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(currentLantern());
+        int loadedPotions = potions.playerPotions().size() + potions.enemyPotions().size();
 
         List<NavEntry> navEntries = new ArrayList<>();
         navEntries.add(new NavEntry(TAB_OVERVIEW, Component.translatable("gui.etherloom.lantern.nav.overview"), null));
@@ -507,9 +525,25 @@ public class LanternScreen extends ThrottledScreen {
             if (upgrades.skyInstalled()) {
                 navEntries.add(new NavEntry(TAB_SKY, Component.translatable("gui.etherloom.lantern.nav.sky"), "Lv." + upgrades.skyLevel()));
             }
+            if (upgrades.potionInstalled()) {
+                int maxPot = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel())
+                        + LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
+                navEntries.add(new NavEntry(TAB_POTION, Component.translatable("gui.etherloom.lantern.nav.potion"),
+                        loadedPotions > 0 ? loadedPotions + "/" + maxPot : "Lv." + upgrades.potionPlayerLevel()));
+            }
         } else if (isSky) {
             navEntries.add(new NavEntry(TAB_SKY, Component.translatable("gui.etherloom.lantern.nav.sky"), "Lv." + upgrades.skyLevel()));
+        } else if (isPotion) {
+            int maxPot = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel())
+                    + LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
+            navEntries.add(new NavEntry(TAB_POTION, Component.translatable("gui.etherloom.lantern.nav.potion"),
+                    loadedPotions > 0 ? loadedPotions + "/" + maxPot : "Lv." + upgrades.potionPlayerLevel()));
         }
+
+        float itemH = navEntries.size() >= 7 ? 21.0f : 24.0f;
+        float itemGap = navEntries.size() >= 7 ? 2.5f : 3.0f;
+        float bodyLineH = SmoothTextRenderer.lineHeight(FONT_BODY);
+        float smallLineH = SmoothTextRenderer.lineHeight(FONT_SMALL);
 
         for (NavEntry entry : navEntries) {
             boolean active = (activeTab == entry.tabId);
@@ -518,22 +552,22 @@ public class LanternScreen extends ThrottledScreen {
             if (active) {
                 SmoothVectorGui.fillRoundedRect(graphics, sx, sy, itemW, itemH, 7.0f, COL_BLUE_SOFT);
                 // Signature royal-blue rounded vertical bar on left edge
-                SmoothVectorGui.fillRoundedRect(graphics, sx + 2.5f, sy + 5.5f, 2.2f, itemH - 11.0f, 1.1f, COL_BLUE);
+                SmoothVectorGui.fillRoundedRect(graphics, sx + 2.5f, sy + 5.0f, 2.2f, itemH - 10.0f, 1.1f, COL_BLUE);
             } else if (hover) {
                 SmoothVectorGui.fillRoundedRect(graphics, sx, sy, itemW, itemH, 7.0f, COL_SOFT_BTN);
             }
 
-            SmoothTextRenderer.drawString(graphics, entry.label, sx + 10.5f, sy + 7.0f, FONT_BODY, active,
+            SmoothTextRenderer.drawString(graphics, entry.label, sx + 10.5f, sy + (itemH - bodyLineH) * 0.5f, FONT_BODY, active,
                     active ? COL_BLUE_TEXT : COL_TEXT_SECONDARY);
 
             if (entry.badge != null) {
-                SmoothTextRenderer.drawRightAlignedString(graphics, entry.badge, sx + itemW - 5.5f, sy + 7.5f,
+                SmoothTextRenderer.drawRightAlignedString(graphics, entry.badge, sx + itemW - 5.5f, sy + (itemH - smallLineH) * 0.5f,
                         FONT_SMALL, false, active ? COL_BLUE_TEXT : COL_TEXT_MUTED);
             }
 
             final int tid = entry.tabId;
             regions.add(new InteractiveRegion(sx, sy, itemW, itemH, () -> switchTab(tid)));
-            sy += itemH + 3.0f;
+            sy += itemH + itemGap;
         }
 
         // Bottom left destructive action pill ("清空返还" disabled on Sky Lantern)
@@ -586,6 +620,7 @@ public class LanternScreen extends ThrottledScreen {
             case TAB_BLAZE -> Component.translatable("gui.etherloom.lantern.nav.blaze");
             case TAB_SOUL -> Component.translatable("gui.etherloom.lantern.nav.soul");
             case TAB_SKY -> Component.translatable("gui.etherloom.lantern.nav.sky_title");
+            case TAB_POTION -> Component.translatable("gui.etherloom.lantern.nav.potion_title");
             default -> Component.translatable("gui.etherloom.lantern.nav.overview");
         };
         SmoothTextRenderer.drawString(graphics, sectionTitle, areaX + padX, headerY + 2.5f, FONT_HEADING, true, COL_TEXT_PRIMARY);
@@ -621,6 +656,7 @@ public class LanternScreen extends ThrottledScreen {
             case TAB_BLAZE -> renderBlazeTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_SKY -> renderSkyTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, fuelData, upgrades);
+            case TAB_POTION -> renderPotionTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, upgrades);
             default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
         };
 
@@ -782,8 +818,31 @@ public class LanternScreen extends ThrottledScreen {
             return renderSkyOverviewCards(graphics, x, y, w, fuelData, upgrades);
         }
 
-        // Omni quick per-effect toggle card when amalgam effects or fused Sky module are present
-        if (isSelectedLanternOmni() && ((fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) || upgrades.skyInstalled())) {
+        // Quick Player / Enemy potion toggles on standalone Potion Lantern
+        if (isSelectedLanternPotion()) {
+            LanternPotionComponent potions = DomainLanternItem.getPotionData(lantern);
+            y = renderToggleSettingRow(
+                    graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                    "ov_pot_player",
+                    Component.translatable("gui.etherloom.potion.row.player_module"),
+                    Component.translatable("gui.etherloom.potion.tip.player_module"),
+                    potions.playerModuleEnabled(),
+                    () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_PLAYER_MODULE)
+            );
+            y += 7.0f;
+            y = renderToggleSettingRow(
+                    graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                    "ov_pot_enemy",
+                    Component.translatable("gui.etherloom.potion.row.enemy_module"),
+                    Component.translatable("gui.etherloom.potion.tip.enemy_module"),
+                    upgrades.isPotionEnemyUnlocked() && potions.enemyModuleEnabled(),
+                    () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_ENEMY_MODULE)
+            );
+            y += 7.0f;
+        }
+
+        // Omni quick per-effect toggle card when amalgam effects, fused Sky, or fused Potion are present
+        if (isSelectedLanternOmni() && ((fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) || upgrades.skyInstalled() || upgrades.potionInstalled())) {
             List<LanternFuelType> loadedDomains = new ArrayList<>();
             if (fuelData.hasFuel()) {
                 for (String effId : fuelData.activeEffects()) {
@@ -793,12 +852,14 @@ public class LanternScreen extends ThrottledScreen {
             if (upgrades.skyInstalled()) {
                 LanternFuelRegistry.findById("sky").ifPresent(loadedDomains::add);
             }
-            if (!loadedDomains.isEmpty()) {
+            LanternPotionComponent omniPotions = DomainLanternItem.getPotionData(lantern);
+            int totalCells = loadedDomains.size() + (upgrades.potionInstalled() ? 2 : 0);
+            if (totalCells > 0) {
                 int cols = 2;
                 float cellGap = 6.0f;
                 float cellW = (w - 24.0f - cellGap) / cols;
                 float cellH = 24.0f;
-                int rows = (int) Math.ceil(loadedDomains.size() / (double) cols);
+                int rows = (int) Math.ceil(totalCells / (double) cols);
                 float cardH = 29.0f + rows * (cellH + 5.0f) + 5.0f;
                 SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
 
@@ -826,6 +887,38 @@ public class LanternScreen extends ThrottledScreen {
                     renderIosSwitch(graphics, dt, clipTop, clipBottom, "ov_eff_" + effId,
                             cx + cellW - 34.0f, cy + (cellH - 16.0f) * 0.5f, enabled,
                             () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, effId));
+                }
+
+                if (upgrades.potionInstalled()) {
+                    // Player Potion quick toggle cell
+                    int pIdx = loadedDomains.size();
+                    float pcx = x + 12.0f + (pIdx % cols) * (cellW + cellGap);
+                    float pcy = y + 26.0f + (pIdx / cols) * (cellH + 5.0f);
+                    boolean pOn = omniPotions.playerModuleEnabled();
+                    SmoothVectorGui.drawRoundedCard(graphics, pcx, pcy, cellW, cellH, 6.5f,
+                            pOn ? 0xFFFDF4FF : COL_SOFT_BTN, pOn ? 0xFFF0ABFC : COL_DIVIDER);
+                    SmoothVectorGui.fillCircle(graphics, pcx + 10.0f, pcy + cellH * 0.5f, 3.0f,
+                            pOn ? 0xFFD946EF : COL_TEXT_MUTED);
+                    SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.potion.short_player"),
+                            pcx + 17.0f, pcy + 7.2f, FONT_SMALL, pOn, pOn ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+                    renderIosSwitch(graphics, dt, clipTop, clipBottom, "ov_eff_pot_p",
+                            pcx + cellW - 34.0f, pcy + (cellH - 16.0f) * 0.5f, pOn,
+                            () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_PLAYER_MODULE));
+
+                    // Enemy Potion quick toggle cell
+                    int eIdx = loadedDomains.size() + 1;
+                    float ecx = x + 12.0f + (eIdx % cols) * (cellW + cellGap);
+                    float ecy = y + 26.0f + (eIdx / cols) * (cellH + 5.0f);
+                    boolean eOn = upgrades.isPotionEnemyUnlocked() && omniPotions.enemyModuleEnabled();
+                    SmoothVectorGui.drawRoundedCard(graphics, ecx, ecy, cellW, cellH, 6.5f,
+                            eOn ? 0xFFF0FDF4 : COL_SOFT_BTN, eOn ? 0xFF86EFAC : COL_DIVIDER);
+                    SmoothVectorGui.fillCircle(graphics, ecx + 10.0f, ecy + cellH * 0.5f, 3.0f,
+                            eOn ? 0xFF22C55E : COL_TEXT_MUTED);
+                    SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.potion.short_enemy"),
+                            ecx + 17.0f, ecy + 7.2f, FONT_SMALL, eOn, eOn ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+                    renderIosSwitch(graphics, dt, clipTop, clipBottom, "ov_eff_pot_e",
+                            ecx + cellW - 34.0f, ecy + (cellH - 16.0f) * 0.5f, eOn,
+                            () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_ENEMY_MODULE));
                 }
                 y += cardH + 7.0f;
             }
@@ -878,8 +971,10 @@ public class LanternScreen extends ThrottledScreen {
                 () -> sendControl(LanternGuiController.Action.EXTRACT_ONE));
 
         boolean isOmni = isSelectedLanternOmni();
+        boolean isPotion = isSelectedLanternPotion();
         Component replaceTip = Component.translatable(
-                isOmni ? "gui.etherloom.lantern.tip.replace" : "gui.etherloom.lantern.tip.replace_normal"
+                isOmni ? "gui.etherloom.lantern.tip.replace"
+                        : (isPotion ? "gui.etherloom.lantern.tip.replace_potion" : "gui.etherloom.lantern.tip.replace_normal")
         );
         renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX + (btnW + gap) * 3.0f, btnY, btnW, btnH,
                 Component.translatable("gui.etherloom.lantern.btn.replace"),
@@ -910,7 +1005,8 @@ public class LanternScreen extends ThrottledScreen {
         SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.lantern.inv_fuels"),
                 x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
         Component invHint = Component.translatable(
-                isOmni ? "gui.etherloom.lantern.inv_hint_omni" : "gui.etherloom.lantern.inv_hint_normal"
+                isOmni ? "gui.etherloom.lantern.inv_hint_omni"
+                        : (isPotion ? "gui.etherloom.lantern.inv_hint_potion" : "gui.etherloom.lantern.inv_hint_normal")
         );
         SmoothTextRenderer.drawRightAlignedString(graphics, invHint, x + w - 12.0f, y + 9.5f, FONT_TINY, false, COL_TEXT_MUTED);
 
@@ -1016,6 +1112,9 @@ public class LanternScreen extends ThrottledScreen {
             if (upgrades.skyInstalled()) {
                 LanternFuelRegistry.findById("sky").ifPresent(activeDomains::add);
             }
+            if (upgrades.potionInstalled()) {
+                LanternFuelRegistry.findById("potion").ifPresent(activeDomains::add);
+            }
         } else {
             fuelOpt.ifPresent(activeDomains::add);
         }
@@ -1036,7 +1135,11 @@ public class LanternScreen extends ThrottledScreen {
         }
 
         for (LanternFuelType domain : activeDomains) {
-            boolean effectEnabled = !isOmni || upgrades.isEffectEnabled(domain.id());
+            boolean isPotionDomain = "potion".equals(domain.id());
+            LanternPotionComponent potComp = isPotionDomain ? DomainLanternItem.getPotionData(lantern) : LanternPotionComponent.EMPTY;
+            boolean effectEnabled = isPotionDomain
+                    ? (potComp.playerModuleEnabled() || (upgrades.isPotionEnemyUnlocked() && potComp.enemyModuleEnabled()))
+                    : (!isOmni || upgrades.isEffectEnabled(domain.id()));
             String statBadge = effectEnabled
                     ? buildDomainStatSummary(domain, isOmni, upgrades)
                     : Component.translatable("gui.etherloom.lantern.effect_disabled").getString();
@@ -1053,7 +1156,7 @@ public class LanternScreen extends ThrottledScreen {
                     effectEnabled ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
 
             float badgeRightX = x + w - 11.0f;
-            if (isOmni) {
+            if (isOmni && !isPotionDomain) {
                 float toggleX = x + w - 41.0f;
                 final String effId = domain.id();
                 renderIosSwitch(graphics, dt, clipTop, clipBottom, "fx_eff_" + effId,
@@ -1765,6 +1868,285 @@ public class LanternScreen extends ThrottledScreen {
         return y + presetCardH + 6.0f;
     }
 
+    // ==================== TAB 6: POTION DOMAIN TUNING & SLOTS ====================
+
+    private float renderPotionTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            float x,
+            float y,
+            float w,
+            float clipTop,
+            float clipBottom,
+            ItemStack lantern,
+            LanternUpgradeComponent upgrades
+    ) {
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lantern);
+
+        // 1. Player Potion Module Toggle + Vessel Core Upgrade + Loaded Slots
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "pot_player_mod",
+                Component.translatable("gui.etherloom.potion.row.player_module"),
+                Component.translatable("gui.etherloom.potion.tip.player_module"),
+                potions.playerModuleEnabled(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_PLAYER_MODULE)
+        );
+        y += 7.0f;
+
+        int maxPlayerSlots = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel());
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_POTION_PLAYER,
+                upgrades.potionPlayerLevel(),
+                Component.translatable("gui.etherloom.potion.upgrade_player_title"),
+                Component.translatable("gui.etherloom.potion.upgrade_player_cap", maxPlayerSlots)
+        );
+        y += 7.0f;
+
+        y = renderStoredPotionGridCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                Component.translatable("gui.etherloom.potion.player_slots_title", potions.playerPotions().size(), maxPlayerSlots),
+                Component.translatable("gui.etherloom.potion.empty_player_hint"),
+                potions.playerPotions(),
+                false
+        );
+        y += 7.0f;
+
+        // 2. Enemy Potion Aura Toggle + Miasma Core Upgrade + Loaded Enemy Slots
+        boolean enemyUnlocked = upgrades.isPotionEnemyUnlocked();
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "pot_enemy_mod",
+                Component.translatable("gui.etherloom.potion.row.enemy_module"),
+                Component.translatable("gui.etherloom.potion.tip.enemy_module"),
+                enemyUnlocked && potions.enemyModuleEnabled(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_ENEMY_MODULE)
+        );
+        y += 7.0f;
+
+        int enemyRadius = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
+        int maxEnemySlots = LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
+        Component enemyCap = enemyUnlocked
+                ? Component.translatable("gui.etherloom.potion.upgrade_enemy_cap", enemyRadius, maxEnemySlots)
+                : Component.translatable("gui.etherloom.potion.upgrade_enemy_locked");
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_POTION_ENEMY,
+                upgrades.potionEnemyLevel(),
+                Component.translatable("gui.etherloom.potion.upgrade_enemy_title"),
+                enemyCap
+        );
+        y += 7.0f;
+
+        if (enemyUnlocked) {
+            y = renderStoredPotionGridCard(
+                    graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                    Component.translatable("gui.etherloom.potion.enemy_slots_title", potions.enemyPotions().size(), maxEnemySlots, enemyRadius),
+                    Component.translatable("gui.etherloom.potion.empty_enemy_hint"),
+                    potions.enemyPotions(),
+                    true
+            );
+            y += 7.0f;
+        }
+
+        // 3. Inventory Potions Picker (vanilla & modded potions)
+        List<InvFuelEntry> invPotions = collectInventoryPotions();
+        if (selectedPotionInvSlot >= 0) {
+            boolean stillPresent = invPotions.stream().anyMatch(e -> e.invSlot == selectedPotionInvSlot);
+            if (!stillPresent) {
+                selectedPotionInvSlot = invPotions.isEmpty() ? -1 : invPotions.getFirst().invSlot;
+            }
+        } else if (!invPotions.isEmpty()) {
+            selectedPotionInvSlot = invPotions.getFirst().invSlot;
+        }
+
+        float slotSize = 25.0f;
+        float slotGap = 5.0f;
+        int perRow = Math.max(1, (int) ((w - 24.0f + slotGap) / (slotSize + slotGap)));
+        int rows = invPotions.isEmpty() ? 1 : (int) Math.ceil(invPotions.size() / (double) perRow);
+        float invCardH = 31.0f + rows * (slotSize + slotGap) + 6.0f;
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, invCardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+
+        SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.potion.inv_title"),
+                x + 12.0f, y + 9.5f, FONT_BODY, true, COL_TEXT_PRIMARY);
+
+        boolean hasSelected = selectedPotionInvSlot >= 0;
+        float btnH = 16.5f;
+        float btnW = 54.0f;
+        float enemyBtnX = x + w - 10.0f - btnW;
+        float playerBtnX = enemyBtnX - 4.0f - btnW;
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, playerBtnX, y + 6.5f, btnW, btnH,
+                Component.translatable("gui.etherloom.potion.btn.add_player"),
+                Component.translatable("gui.etherloom.potion.tip.no_consume"),
+                hasSelected ? PillStyle.PRIMARY_BLUE : PillStyle.DISABLED,
+                () -> sendControl(LanternGuiController.Action.ADD_POTION_SLOT, selectedPotionInvSlot, "player"));
+        renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, enemyBtnX, y + 6.5f, btnW, btnH,
+                Component.translatable("gui.etherloom.potion.btn.add_enemy"),
+                Component.translatable("gui.etherloom.potion.tip.enemy_module"),
+                (hasSelected && enemyUnlocked) ? PillStyle.SOFT_BLUE : PillStyle.DISABLED,
+                () -> sendControl(LanternGuiController.Action.ADD_POTION_SLOT, selectedPotionInvSlot, "enemy"));
+
+        if (invPotions.isEmpty()) {
+            SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.potion.no_inv_potions"),
+                    x + 12.0f, y + 32.0f, FONT_SMALL, false, COL_TEXT_MUTED);
+        } else {
+            for (int i = 0; i < invPotions.size(); i++) {
+                InvFuelEntry entry = invPotions.get(i);
+                int col = i % perRow;
+                int row = i / perRow;
+                float sx = x + 12.0f + col * (slotSize + slotGap);
+                float sy = y + 28.0f + row * (slotSize + slotGap);
+                boolean inView = sy + slotSize > clipTop && sy < clipBottom;
+                if (!inView) {
+                    continue;
+                }
+
+                boolean selected = (entry.invSlot == selectedPotionInvSlot);
+                boolean instant = PotionDomainHelper.hasInstantEffect(entry.stack);
+                boolean hover = isHover(mouseX, mouseY, sx, sy, slotSize, slotSize);
+
+                int sBg = selected ? (instant ? COL_DANGER_BG_HOVER : COL_BLUE_SOFT) : (hover ? COL_SOFT_BTN_HOVER : COL_SOFT_BTN);
+                int sBorder = selected ? (instant ? COL_DANGER_TEXT : COL_BLUE) : (instant ? COL_DANGER_BORDER_HOVER : (hover ? 0xFFB8C7DC : COL_DIVIDER));
+                SmoothVectorGui.drawRoundedCard(graphics, sx, sy, slotSize, slotSize, 6.5f, sBg, sBorder);
+
+                graphics.renderItem(entry.stack, Math.round(sx + 4.5f), Math.round(sy + 4.5f));
+                graphics.flush();
+                graphics.pose().pushPose();
+                graphics.pose().translate(0.0f, 0.0f, 200.0f);
+                if (entry.stack.getCount() > 1) {
+                    String cnt = String.valueOf(entry.stack.getCount());
+                    float cw = SmoothTextRenderer.measureWidth(cnt, 6.2f, true) + 5.0f;
+                    SmoothVectorGui.fillRoundedRect(graphics, sx + slotSize - cw - 1.5f, sy + slotSize - 8.5f, cw, 7.5f, 3.5f, 0xCC1E293B);
+                    SmoothTextRenderer.drawCenteredString(graphics, cnt, sx + slotSize - cw * 0.5f - 1.5f, sy + slotSize - 8.2f, 6.2f, true, COL_WHITE);
+                }
+                if (instant) {
+                    SmoothVectorGui.fillCircle(graphics, sx + slotSize - 4.5f, sy + 4.5f, 2.6f, COL_DANGER_TEXT);
+                }
+                graphics.pose().popPose();
+
+                if (hover) {
+                    List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack));
+                    if (instant) {
+                        lines.add(Component.translatable("gui.etherloom.potion.feedback.instant_forbidden"));
+                    }
+                    queueTooltip(lines);
+                }
+
+                final int invSlot = entry.invSlot;
+                regions.add(new InteractiveRegion(sx, sy, slotSize, slotSize, () -> this.selectedPotionInvSlot = invSlot));
+            }
+        }
+
+        return y + invCardH + 6.0f;
+    }
+
+    private float renderStoredPotionGridCard(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float clipTop,
+            float clipBottom,
+            float x,
+            float y,
+            float w,
+            Component title,
+            Component emptyHint,
+            List<LanternPotionComponent.StoredPotionEntry> entries,
+            boolean isEnemy
+    ) {
+        int cols = 2;
+        float gap = 5.5f;
+        float cellW = (w - 24.0f - gap) / cols;
+        float cellH = 26.0f;
+        int rows = entries.isEmpty() ? 1 : (int) Math.ceil(entries.size() / (double) cols);
+        float cardH = entries.isEmpty() ? 46.0f : (28.0f + rows * (cellH + 4.5f) + 5.0f);
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+
+        SmoothTextRenderer.drawString(graphics, title, x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
+
+        if (entries.isEmpty()) {
+            SmoothTextRenderer.drawString(graphics, emptyHint, x + 12.0f, y + 27.5f, FONT_SMALL, false, COL_TEXT_MUTED);
+            return y + cardH;
+        }
+
+        String sideArg = isEnemy ? "enemy" : "player";
+        for (int i = 0; i < entries.size(); i++) {
+            LanternPotionComponent.StoredPotionEntry entry = entries.get(i);
+            int col = i % cols;
+            int row = i / cols;
+            float cx = x + 12.0f + col * (cellW + gap);
+            float cy = y + 26.0f + row * (cellH + 4.5f);
+            boolean inView = cy + cellH > clipTop && cy < clipBottom;
+            if (!inView) {
+                continue;
+            }
+
+            boolean on = entry.enabled();
+            int potRgb = PotionDomainHelper.getPotionColorRgb(entry.stack());
+            float removeX = cx + cellW - 15.0f;
+            float removeY = cy + (cellH - 12.0f) * 0.5f;
+            float toggleX = removeX - 15.0f;
+            float toggleY = cy + (cellH - 12.0f) * 0.5f;
+
+            boolean removeHover = isHover(mouseX, mouseY, removeX, removeY, 12.0f, 12.0f);
+            boolean toggleHover = !removeHover && isHover(mouseX, mouseY, toggleX, toggleY, 12.0f, 12.0f);
+            boolean bodyHover = !removeHover && !toggleHover && isHover(mouseX, mouseY, cx, cy, cellW - 32.0f, cellH);
+
+            int bg = on ? (bodyHover ? 0xFFF2F7FF : 0xFFF8FAFF) : COL_SOFT_BTN;
+            int border = on ? 0xFFD2E3FD : COL_DIVIDER;
+            SmoothVectorGui.drawRoundedCard(graphics, cx, cy, cellW, cellH, 6.5f, bg, border);
+
+            // Real potion item icon (supports vanilla & modded textures)
+            graphics.pose().pushPose();
+            graphics.pose().translate(cx + 4.0f, cy + 5.0f, 0.0f);
+            graphics.pose().scale(0.85f, 0.85f, 1.0f);
+            graphics.renderItem(entry.stack(), 0, 0);
+            graphics.pose().popPose();
+
+            String summary = SmoothTextRenderer.trimToWidth(
+                    PotionDomainHelper.formatShortEffectSummary(entry.stack()),
+                    cellW - 52.0f,
+                    FONT_SMALL,
+                    on
+            );
+            SmoothTextRenderer.drawString(graphics, summary, cx + 21.0f, cy + (cellH - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f,
+                    FONT_SMALL, on, on ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+
+            // Individual potion ON/OFF power dot button
+            SmoothVectorGui.fillCircle(graphics, toggleX + 6.0f, toggleY + 6.0f, 5.5f,
+                    toggleHover ? COL_BLUE_SOFT : (on ? 0xFFEAF2FF : 0xFFE5EAF3));
+            SmoothVectorGui.fillCircle(graphics, toggleX + 6.0f, toggleY + 6.0f, 2.8f,
+                    on ? (0xFF000000 | potRgb) : COL_TEXT_MUTED);
+
+            // Remove (return bottle intact) button
+            SmoothVectorGui.fillCircle(graphics, removeX + 6.0f, removeY + 6.0f, 5.5f,
+                    removeHover ? COL_DANGER_BG_HOVER : 0xFFEEF2F7);
+            SmoothVectorGui.drawCloseIcon(graphics, removeX + 6.0f, removeY + 6.0f, 2.4f, 0.85f,
+                    removeHover ? COL_DANGER_TEXT : COL_TEXT_SECONDARY);
+
+            if (removeHover) {
+                queueTooltip(List.of(Component.translatable("gui.etherloom.potion.tip.remove")));
+            } else if (toggleHover) {
+                queueTooltip(List.of(Component.translatable(
+                        on ? "gui.etherloom.potion.tip.toggle_off" : "gui.etherloom.potion.tip.toggle_on"
+                )));
+            } else if (bodyHover) {
+                queueTooltip(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack()));
+            }
+
+            final int idx = i;
+            regions.add(new InteractiveRegion(toggleX, toggleY, 12.0f, 12.0f,
+                    () -> sendControl(LanternGuiController.Action.TOGGLE_POTION_SLOT, idx, sideArg)));
+            regions.add(new InteractiveRegion(removeX, removeY, 12.0f, 12.0f,
+                    () -> sendControl(LanternGuiController.Action.REMOVE_POTION_SLOT, idx, sideArg)));
+        }
+
+        return y + cardH;
+    }
+
     // ==================== REUSABLE VECTOR SETTINGS WIDGETS ====================
 
     private float renderToggleSettingRow(
@@ -2425,6 +2807,13 @@ public class LanternScreen extends ThrottledScreen {
                     ? Component.translatable("tooltip.etherloom.sky.permanent").getString()
                     : Component.translatable("gui.etherloom.sky.stat_cap",
                             SkyFlightHudOverlay.formatHudDuration(LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel()), false)).getString();
+            case "potion" -> {
+                int pSlots = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel());
+                int eRad = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
+                yield eRad > 0
+                        ? Component.translatable("gui.etherloom.potion.stat_both", pSlots, eRad).getString()
+                        : Component.translatable("gui.etherloom.potion.stat_player_only", pSlots).getString();
+            }
             default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();
         };
     }
@@ -2443,6 +2832,22 @@ public class LanternScreen extends ThrottledScreen {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && LanternGuiController.isStrictlyCompatibleFuel(stack, lanternItem, fuelType)) {
+                list.add(new InvFuelEntry(i, stack));
+            }
+        }
+        return list;
+    }
+
+    private List<InvFuelEntry> collectInventoryPotions() {
+        List<InvFuelEntry> list = new ArrayList<>();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return list;
+        }
+        Inventory inv = mc.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (PotionDomainHelper.isPotionContainer(stack)) {
                 list.add(new InvFuelEntry(i, stack));
             }
         }

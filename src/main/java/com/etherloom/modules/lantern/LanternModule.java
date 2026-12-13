@@ -59,20 +59,27 @@ public final class LanternModule implements ModModule {
         tabManager.addItems(TAB_ID, LanternItems.SKY_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.SKY_DOMAIN_LANTERN.get(), false, true));
 
-        // Omni-Domain Lantern (empty + full 4-effect showcase stack)
+        // Elixir / Potion Domain Lantern (empty + fueled showcase)
+        tabManager.addItems(TAB_ID, LanternItems.POTION_DOMAIN_LANTERN);
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.POTION_DOMAIN_LANTERN.get(), false, false));
+
+        // Omni-Domain Lantern (empty + full ALL-effects showcase stack)
         tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        // Auto-Refuel Cores, compressed feather, processed domain upgrade cores, and sample 4-effect Ether Amalgam
+        // Auto-Refuel Cores, specialized fuels, processed domain upgrade cores, and sample 4-effect Ether Amalgam
         tabManager.addItems(
                 TAB_ID,
                 LanternItems.AUTO_REFUEL_CORE,
                 LanternItems.SKY_AUTO_REFUEL_CORE,
                 LanternItems.COMPRESSED_FEATHER,
+                LanternItems.ALCHEMY_FUEL,
                 LanternItems.ASTRAL_UPGRADE_CORE,
                 LanternItems.EMBER_UPGRADE_CORE,
                 LanternItems.SOULSTONE_UPGRADE_CORE,
-                LanternItems.SKY_UPGRADE_CORE
+                LanternItems.SKY_UPGRADE_CORE,
+                LanternItems.ELIXIR_VESSEL_CORE,
+                LanternItems.ELIXIR_MIASMA_CORE
         );
         tabManager.addEntries(TAB_ID, output -> {
             if (ModList.get().isLoaded("sophisticatedbackpacks")) {

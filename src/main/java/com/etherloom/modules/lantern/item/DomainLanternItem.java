@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.item;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
@@ -54,8 +55,16 @@ public class DomainLanternItem extends Item {
         return "sky".equals(boundFuelId);
     }
 
+    public boolean isPotionLantern() {
+        return "potion".equals(boundFuelId);
+    }
+
     public boolean hasSkyFlightModule(ItemStack stack) {
         return isSkyLantern() || (isOmniLantern() && getUpgradeData(stack).skyInstalled());
+    }
+
+    public boolean hasPotionModule(ItemStack stack) {
+        return isPotionLantern() || (isOmniLantern() && getUpgradeData(stack).potionInstalled());
     }
 
     /**
@@ -90,6 +99,14 @@ public class DomainLanternItem extends Item {
         stack.set(LanternComponents.LANTERN_UPGRADES.get(), component);
     }
 
+    public static LanternPotionComponent getPotionData(ItemStack stack) {
+        return stack.getOrDefault(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY);
+    }
+
+    public static void setPotionData(ItemStack stack, LanternPotionComponent component) {
+        stack.set(LanternComponents.LANTERN_POTIONS.get(), component);
+    }
+
     public static boolean isActiveLantern(ItemStack stack) {
         return stack.getItem() instanceof DomainLanternItem && getFuelData(stack).isActive();
     }
@@ -108,10 +125,26 @@ public class DomainLanternItem extends Item {
                 );
                 return;
             }
-            List<String> effects = lanternItem.isOmniLantern() ? LanternFuelRegistry.allBaseFuelIds() : List.of();
+            if (lanternItem.isOmniLantern()) {
+                // Creative Omni Lantern showcase always includes ALL effects & modules (Base 4 + Sky + Potion)
+                List<String> effects = LanternFuelRegistry.allBaseFuelIds();
+                int skyCap = LanternUpgradeComponent.maxSkyFlightTicks(0);
+                setFuelData(
+                        stack,
+                        new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true, false, skyCap)
+                );
+                setUpgradeData(
+                        stack,
+                        LanternUpgradeComponent.DEFAULT
+                                .withSkyInstalled(true, 0)
+                                .withPotionInstalled(true, 0, 0)
+                );
+                setPotionData(stack, LanternPotionComponent.EMPTY);
+                return;
+            }
             setFuelData(
                     stack,
-                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, effects, true, false, 0)
+                    new LanternFuelComponent(fuel.id(), fuel.maxFuelTicks(), fuel.maxFuelTicks(), enabled, autoRefuel, List.of(), true, false, 0)
             );
         });
         return stack;
@@ -315,6 +348,7 @@ public class DomainLanternItem extends Item {
 
         LanternUpgradeComponent upgrades = getUpgradeData(stack);
         boolean omniHasSky = isOmniLantern() && upgrades.skyInstalled();
+        boolean omniHasPotion = isOmniLantern() && upgrades.potionInstalled();
 
         if (!data.hasFuel()) {
             if (omniHasSky) {
@@ -341,7 +375,17 @@ public class DomainLanternItem extends Item {
             tooltip.add(line);
         }
 
-        if (isOmniLantern() && ((data.hasFuel() && !data.activeEffects().isEmpty()) || omniHasSky)) {
+        if (isPotionLantern()) {
+            LanternPotionComponent potions = getPotionData(stack);
+            int pCount = potions.playerPotions().size();
+            int eCount = potions.enemyPotions().size();
+            if (pCount > 0 || eCount > 0) {
+                tooltip.add(Component.translatable("tooltip.etherloom.potion.loaded_counts", pCount, eCount)
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
+        }
+
+        if (isOmniLantern() && ((data.hasFuel() && !data.activeEffects().isEmpty()) || omniHasSky || omniHasPotion)) {
             MutableComponent compactEffects = Component.empty();
             int appended = 0;
             if (data.hasFuel()) {
@@ -365,7 +409,7 @@ public class DomainLanternItem extends Item {
                 Optional<LanternFuelType> skyOpt = LanternFuelRegistry.findById("sky");
                 if (skyOpt.isPresent()) {
                     LanternFuelType sky = skyOpt.get();
-                    if (appended > 0) {
+                    if (appended++ > 0) {
                         compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
                     }
                     boolean enabled = upgrades.isEffectEnabled("sky");
@@ -373,6 +417,21 @@ public class DomainLanternItem extends Item {
                             ? Style.EMPTY.withColor(sky.colorRgb())
                             : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
                     compactEffects.append(sky.shortName().copy().withStyle(style));
+                }
+            }
+            if (omniHasPotion) {
+                Optional<LanternFuelType> potOpt = LanternFuelRegistry.findById("potion");
+                if (potOpt.isPresent()) {
+                    LanternFuelType pot = potOpt.get();
+                    LanternPotionComponent potions = getPotionData(stack);
+                    if (appended > 0) {
+                        compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    boolean enabled = potions.playerModuleEnabled() || (upgrades.isPotionEnemyUnlocked() && potions.enemyModuleEnabled());
+                    Style style = enabled
+                            ? Style.EMPTY.withColor(pot.colorRgb())
+                            : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
+                    compactEffects.append(pot.shortName().copy().withStyle(style));
                 }
             }
             tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.loaded_effects", compactEffects)

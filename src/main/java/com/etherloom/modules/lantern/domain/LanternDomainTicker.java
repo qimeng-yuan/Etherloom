@@ -11,6 +11,7 @@ import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.fuel.impl.PotionDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SkyDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
@@ -62,6 +63,7 @@ public final class LanternDomainTicker {
     private static final ResourceLocation LANTERN_FLIGHT_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_sky_flight");
     private static final Map<UUID, Long> LAST_SKY_CHARGE_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_POTION_ENEMY_PULSE = new ConcurrentHashMap<>();
 
     private LanternDomainTicker() {
     }
@@ -76,9 +78,11 @@ public final class LanternDomainTicker {
             }
         });
 
-        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event ->
-                LAST_SKY_CHARGE_TICK.remove(event.getEntity().getUUID())
-        );
+        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            UUID id = event.getEntity().getUUID();
+            LAST_SKY_CHARGE_TICK.remove(id);
+            LAST_POTION_ENEMY_PULSE.remove(id);
+        });
     }
 
     /**
@@ -182,6 +186,12 @@ public final class LanternDomainTicker {
                         contributedAnyEffect = true;
                     }
                 }
+                // Fused Potion module shares Omni Lantern's Ether Amalgam fuel tank
+                if (upgrades.potionInstalled()) {
+                    if (PotionDomainFuel.tickPotionDomain(level, player, lanternStack, serverTick, executedEffects, LAST_POTION_ENEMY_PULSE)) {
+                        contributedAnyEffect = true;
+                    }
+                }
                 if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0 && fuelData.ambientParticles()) {
                     level.sendParticles(
                             ParticleTypes.END_ROD,
@@ -190,6 +200,10 @@ public final class LanternDomainTicker {
                     );
                     spawnedOmniShimmer = true;
                 }
+            } else if ("potion".equals(fuelType.id())) {
+                contributedAnyEffect = PotionDomainFuel.tickPotionDomain(
+                        level, player, lanternStack, serverTick, executedEffects, LAST_POTION_ENEMY_PULSE
+                );
             } else {
                 if (executedEffects.add(fuelType.id())) {
                     fuelType.tickDomain(level, player, lanternStack, serverTick);

@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.component;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
@@ -31,7 +32,10 @@ public record LanternUpgradeComponent(
         int soulStrength,
         List<String> disabledEffects,
         int skyLevel,
-        boolean skyInstalled
+        boolean skyInstalled,
+        int potionPlayerLevel,
+        int potionEnemyLevel,
+        boolean potionInstalled
 ) {
     public static final int MAX_LEVEL = 4;
     public static final int SKY_MAX_LEVEL = 3; // 0=20s, 1=60s, 2=240s, 3=Permanent
@@ -42,6 +46,9 @@ public record LanternUpgradeComponent(
             0, 4, false,
             0, 9, 2,
             List.of(),
+            0,
+            false,
+            0,
             0,
             false
     );
@@ -76,6 +83,8 @@ public record LanternUpgradeComponent(
                 : List.copyOf(disabledEffects.stream().filter(s -> s != null && !s.isEmpty()).distinct().toList());
 
         skyLevel = Mth.clamp(skyLevel, 0, SKY_MAX_LEVEL);
+        potionPlayerLevel = Mth.clamp(potionPlayerLevel, 0, MAX_LEVEL);
+        potionEnemyLevel = Mth.clamp(potionEnemyLevel, 0, MAX_LEVEL);
     }
 
     public static int maxAmethystRadius(int level) {
@@ -125,6 +134,43 @@ public record LanternUpgradeComponent(
         };
     }
 
+    /**
+     * Player potion slot count per tier: Lv.0=2, Lv.1=4, Lv.2=6, Lv.3=8, Lv.4=10.
+     */
+    public static int maxPotionPlayerSlots(int level) {
+        return 2 + Mth.clamp(level, 0, MAX_LEVEL) * 2;
+    }
+
+    /**
+     * Enemy potion aura radius (blocks) per tier: Lv.0=disabled (0), Lv.1=4, Lv.2=8, Lv.3=16, Lv.4=24.
+     */
+    public static int potionEnemyRadius(int level) {
+        return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
+            case 1 -> 4;
+            case 2 -> 8;
+            case 3 -> 16;
+            case 4 -> 24;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Enemy potion slot count per tier: Lv.0=0, Lv.1=1, Lv.2=2, Lv.3=3, Lv.4=5.
+     */
+    public static int maxPotionEnemySlots(int level) {
+        return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
+            case 1 -> 1;
+            case 2 -> 2;
+            case 3 -> 3;
+            case 4 -> 5;
+            default -> 0;
+        };
+    }
+
+    public boolean isPotionEnemyUnlocked() {
+        return potionEnemyLevel >= 1;
+    }
+
     public boolean isSkyPermanent() {
         return skyLevel >= SKY_MAX_LEVEL;
     }
@@ -137,22 +183,58 @@ public record LanternUpgradeComponent(
         return effectId != null && !effectId.isEmpty() && !disabledEffects.contains(effectId);
     }
 
+    private record CoreUpgrades(
+            int amethystLevel,
+            int amethystRadius,
+            List<String> trackedOres,
+            int customParticleColor,
+            Map<String, Integer> oreColors,
+            int blazeLevel,
+            int blazeRadius,
+            boolean blazeDropString,
+            int soulLevel,
+            int soulRadius,
+            int soulStrength,
+            List<String> disabledEffects,
+            int skyLevel,
+            boolean skyInstalled
+    ) {
+    }
+
+    private static final MapCodec<CoreUpgrades> CORE_MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Codec.INT.optionalFieldOf("amethyst_level", 0).forGetter(CoreUpgrades::amethystLevel),
+            Codec.INT.optionalFieldOf("amethyst_radius", 7).forGetter(CoreUpgrades::amethystRadius),
+            Codec.STRING.listOf().optionalFieldOf("tracked_ores", List.of()).forGetter(CoreUpgrades::trackedOres),
+            Codec.INT.optionalFieldOf("custom_particle_color", AUTO_PARTICLE_COLOR).forGetter(CoreUpgrades::customParticleColor),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("ore_colors", Map.of()).forGetter(CoreUpgrades::oreColors),
+            Codec.INT.optionalFieldOf("blaze_level", 0).forGetter(CoreUpgrades::blazeLevel),
+            Codec.INT.optionalFieldOf("blaze_radius", 4).forGetter(CoreUpgrades::blazeRadius),
+            Codec.BOOL.optionalFieldOf("blaze_drop_string", false).forGetter(CoreUpgrades::blazeDropString),
+            Codec.INT.optionalFieldOf("soul_level", 0).forGetter(CoreUpgrades::soulLevel),
+            Codec.INT.optionalFieldOf("soul_radius", 9).forGetter(CoreUpgrades::soulRadius),
+            Codec.INT.optionalFieldOf("soul_strength", 2).forGetter(CoreUpgrades::soulStrength),
+            Codec.STRING.listOf().optionalFieldOf("disabled_effects", List.of()).forGetter(CoreUpgrades::disabledEffects),
+            Codec.INT.optionalFieldOf("sky_level", 0).forGetter(CoreUpgrades::skyLevel),
+            Codec.BOOL.optionalFieldOf("sky_installed", false).forGetter(CoreUpgrades::skyInstalled)
+    ).apply(instance, CoreUpgrades::new));
+
     public static final Codec<LanternUpgradeComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf("amethyst_level", 0).forGetter(LanternUpgradeComponent::amethystLevel),
-            Codec.INT.optionalFieldOf("amethyst_radius", 7).forGetter(LanternUpgradeComponent::amethystRadius),
-            Codec.STRING.listOf().optionalFieldOf("tracked_ores", List.of()).forGetter(LanternUpgradeComponent::trackedOres),
-            Codec.INT.optionalFieldOf("custom_particle_color", AUTO_PARTICLE_COLOR).forGetter(LanternUpgradeComponent::customParticleColor),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("ore_colors", Map.of()).forGetter(LanternUpgradeComponent::oreColors),
-            Codec.INT.optionalFieldOf("blaze_level", 0).forGetter(LanternUpgradeComponent::blazeLevel),
-            Codec.INT.optionalFieldOf("blaze_radius", 4).forGetter(LanternUpgradeComponent::blazeRadius),
-            Codec.BOOL.optionalFieldOf("blaze_drop_string", false).forGetter(LanternUpgradeComponent::blazeDropString),
-            Codec.INT.optionalFieldOf("soul_level", 0).forGetter(LanternUpgradeComponent::soulLevel),
-            Codec.INT.optionalFieldOf("soul_radius", 9).forGetter(LanternUpgradeComponent::soulRadius),
-            Codec.INT.optionalFieldOf("soul_strength", 2).forGetter(LanternUpgradeComponent::soulStrength),
-            Codec.STRING.listOf().optionalFieldOf("disabled_effects", List.of()).forGetter(LanternUpgradeComponent::disabledEffects),
-            Codec.INT.optionalFieldOf("sky_level", 0).forGetter(LanternUpgradeComponent::skyLevel),
-            Codec.BOOL.optionalFieldOf("sky_installed", false).forGetter(LanternUpgradeComponent::skyInstalled)
-    ).apply(instance, LanternUpgradeComponent::new));
+            CORE_MAP_CODEC.forGetter(c -> new CoreUpgrades(
+                    c.amethystLevel, c.amethystRadius, c.trackedOres, c.customParticleColor, c.oreColors,
+                    c.blazeLevel, c.blazeRadius, c.blazeDropString,
+                    c.soulLevel, c.soulRadius, c.soulStrength, c.disabledEffects,
+                    c.skyLevel, c.skyInstalled
+            )),
+            Codec.INT.optionalFieldOf("potion_player_level", 0).forGetter(LanternUpgradeComponent::potionPlayerLevel),
+            Codec.INT.optionalFieldOf("potion_enemy_level", 0).forGetter(LanternUpgradeComponent::potionEnemyLevel),
+            Codec.BOOL.optionalFieldOf("potion_installed", false).forGetter(LanternUpgradeComponent::potionInstalled)
+    ).apply(instance, (core, ppLvl, peLvl, pInst) -> new LanternUpgradeComponent(
+            core.amethystLevel, core.amethystRadius, core.trackedOres, core.customParticleColor, core.oreColors,
+            core.blazeLevel, core.blazeRadius, core.blazeDropString,
+            core.soulLevel, core.soulRadius, core.soulStrength, core.disabledEffects,
+            core.skyLevel, core.skyInstalled,
+            ppLvl, peLvl, pInst
+    )));
 
     public static final StreamCodec<ByteBuf, LanternUpgradeComponent> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -186,7 +268,10 @@ public record LanternUpgradeComponent(
             }
             int skyLvl = fbuf.readVarInt();
             boolean skyInst = fbuf.readBoolean();
-            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr, disabled, skyLvl, skyInst);
+            int potPLvl = fbuf.readVarInt();
+            int potELvl = fbuf.readVarInt();
+            boolean potInst = fbuf.readBoolean();
+            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr, disabled, skyLvl, skyInst, potPLvl, potELvl, potInst);
         }
 
         @Override
@@ -216,6 +301,9 @@ public record LanternUpgradeComponent(
             }
             fbuf.writeVarInt(val.skyLevel());
             fbuf.writeBoolean(val.skyInstalled());
+            fbuf.writeVarInt(val.potionPlayerLevel());
+            fbuf.writeVarInt(val.potionEnemyLevel());
+            fbuf.writeBoolean(val.potionInstalled());
         }
     };
 
@@ -225,7 +313,46 @@ public record LanternUpgradeComponent(
                 blazeLevel, blazeRadius, blazeDropString,
                 soulLevel, soulRadius, soulStrength, disabledEffects,
                 Math.max(skyLevel, Mth.clamp(mergedSkyLevel, 0, SKY_MAX_LEVEL)),
+                installed,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
+        );
+    }
+
+    public LanternUpgradeComponent withPotionInstalled(boolean installed, int mergedPlayerLvl, int mergedEnemyLvl) {
+        return new LanternUpgradeComponent(
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
+                blazeLevel, blazeRadius, blazeDropString,
+                soulLevel, soulRadius, soulStrength, disabledEffects,
+                skyLevel, skyInstalled,
+                Math.max(potionPlayerLevel, Mth.clamp(mergedPlayerLvl, 0, MAX_LEVEL)),
+                Math.max(potionEnemyLevel, Mth.clamp(mergedEnemyLvl, 0, MAX_LEVEL)),
                 installed
+        );
+    }
+
+    public LanternUpgradeComponent upgradePotionPlayer() {
+        if (potionPlayerLevel >= MAX_LEVEL) {
+            return this;
+        }
+        return new LanternUpgradeComponent(
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
+                blazeLevel, blazeRadius, blazeDropString,
+                soulLevel, soulRadius, soulStrength, disabledEffects,
+                skyLevel, skyInstalled,
+                potionPlayerLevel + 1, potionEnemyLevel, potionInstalled
+        );
+    }
+
+    public LanternUpgradeComponent upgradePotionEnemy() {
+        if (potionEnemyLevel >= MAX_LEVEL) {
+            return this;
+        }
+        return new LanternUpgradeComponent(
+                amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
+                blazeLevel, blazeRadius, blazeDropString,
+                soulLevel, soulRadius, soulStrength, disabledEffects,
+                skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel + 1, potionInstalled
         );
     }
 
@@ -236,7 +363,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel + 1, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel + 1, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -253,7 +381,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, updated, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, updated, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -265,7 +394,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 nextLvl, maxAmethystRadius(nextLvl), trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -273,7 +403,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, newRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -282,7 +413,8 @@ public record LanternUpgradeComponent(
             return new LanternUpgradeComponent(
                     amethystLevel, amethystRadius, List.of(), customParticleColor, oreColors,
                     blazeLevel, blazeRadius, blazeDropString,
-                    soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                    soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                    potionPlayerLevel, potionEnemyLevel, potionInstalled
             );
         }
         List<String> updated = new ArrayList<>(trackedOres);
@@ -294,7 +426,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, updated, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -302,7 +435,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, color, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -319,7 +453,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, updated,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -331,7 +466,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 nextLvl, maxBlazeRadius(nextLvl), blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -339,7 +475,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, newRadius, blazeDropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -347,7 +484,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, dropString,
-                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -359,7 +497,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                nextLvl, maxSoulRadius(nextLvl), maxSoulStrength(nextLvl), disabledEffects, skyLevel, skyInstalled
+                nextLvl, maxSoulRadius(nextLvl), maxSoulStrength(nextLvl), disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -367,7 +506,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, newRadius, soulStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, newRadius, soulStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 
@@ -375,7 +515,8 @@ public record LanternUpgradeComponent(
         return new LanternUpgradeComponent(
                 amethystLevel, amethystRadius, trackedOres, customParticleColor, oreColors,
                 blazeLevel, blazeRadius, blazeDropString,
-                soulLevel, soulRadius, newStrength, disabledEffects, skyLevel, skyInstalled
+                soulLevel, soulRadius, newStrength, disabledEffects, skyLevel, skyInstalled,
+                potionPlayerLevel, potionEnemyLevel, potionInstalled
         );
     }
 }

@@ -4,6 +4,8 @@ import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
@@ -56,7 +58,17 @@ public final class LanternItems {
                     .stacksTo(1)
                     .rarity(Rarity.RARE)
                     .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
-                    .component(LanternComponents.LANTERN_UPGRADES.get(), com.etherloom.modules.lantern.component.LanternUpgradeComponent.DEFAULT))
+                    .component(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT))
+    );
+
+    public static final DeferredItem<DomainLanternItem> POTION_DOMAIN_LANTERN = ITEMS.register(
+            "potion_domain_lantern",
+            () -> new DomainLanternItem("potion", new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(Rarity.RARE)
+                    .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
+                    .component(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT)
+                    .component(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY))
     );
 
     public static final DeferredItem<DomainLanternItem> OMNI_DOMAIN_LANTERN = ITEMS.register(
@@ -65,7 +77,8 @@ public final class LanternItems {
                     .stacksTo(1)
                     .rarity(Rarity.RARE)
                     .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
-                    .component(LanternComponents.LANTERN_UPGRADES.get(), com.etherloom.modules.lantern.component.LanternUpgradeComponent.DEFAULT))
+                    .component(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT)
+                    .component(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY))
     );
 
     public static final DeferredItem<AutoRefuelCoreItem> AUTO_REFUEL_CORE = ITEMS.register(
@@ -81,6 +94,11 @@ public final class LanternItems {
     public static final DeferredItem<CompressedFeatherItem> COMPRESSED_FEATHER = ITEMS.register(
             "compressed_feather",
             () -> new CompressedFeatherItem(new Item.Properties().rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<AlchemyFuelItem> ALCHEMY_FUEL = ITEMS.register(
+            "alchemy_fuel",
+            () -> new AlchemyFuelItem(new Item.Properties().rarity(Rarity.UNCOMMON))
     );
 
     public static final DeferredItem<BackpackFeedModuleItem> BACKPACK_FEED_MODULE = ITEMS.register(
@@ -116,6 +134,18 @@ public final class LanternItems {
     public static final DeferredItem<LanternUpgradeCoreItem> SKY_UPGRADE_CORE = ITEMS.register(
             "sky_upgrade_core",
             () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.sky",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> ELIXIR_VESSEL_CORE = ITEMS.register(
+            "elixir_vessel_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.elixir_vessel",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> ELIXIR_MIASMA_CORE = ITEMS.register(
+            "elixir_miasma_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.elixir_miasma",
                     new Item.Properties().rarity(Rarity.RARE))
     );
 

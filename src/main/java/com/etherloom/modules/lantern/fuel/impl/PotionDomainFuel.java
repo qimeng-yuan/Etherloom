@@ -1,0 +1,244 @@
+package com.etherloom.modules.lantern.fuel.impl;
+
+import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
+import com.etherloom.modules.lantern.item.LanternItems;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Alchemical Potion domain fuel ({@code alchemy_fuel}, crafted from Nether Wart + Glowstone Dust):
+ * <ul>
+ *   <li>1.5 minutes (1,800 ticks) per unit; 15 minutes (18,000 ticks) max capacity</li>
+ *   <li>Continuously grants stored non-instantaneous player potions without consuming the bottles</li>
+ *   <li>Once Enemy Aura is upgraded (Lv.1..4), applies stored enemy potions to hostile mobs within
+ *       radius (4 / 8 / 16 / 24 blocks) every 20 seconds for 10% of each potion's duration</li>
+ * </ul>
+ */
+public final class PotionDomainFuel implements LanternFuelType {
+
+    public static final int TICKS_PER_ALCHEMY_FUEL = 1_800; // 1.5 minutes
+    public static final int MAX_FUEL_TICKS = 18_000;        // 15 minutes (10 units)
+    public static final long ENEMY_PULSE_INTERVAL_TICKS = 400L; // Fixed 20 seconds
+
+    @Override
+    public String id() {
+        return "potion";
+    }
+
+    @Override
+    public int modelIndex() {
+        return 7;
+    }
+
+    @Override
+    public int colorRgb() {
+        return 0xD946EF;
+    }
+
+    @Override
+    public int maxFuelTicks() {
+        return MAX_FUEL_TICKS;
+    }
+
+    @Override
+    public int ticksPerIngredient() {
+        return TICKS_PER_ALCHEMY_FUEL;
+    }
+
+    @Override
+    public double domainRadius() {
+        return 0.0;
+    }
+
+    @Override
+    public boolean isSpecialStandalone() {
+        return true;
+    }
+
+    @Override
+    public boolean matchesIngredient(ItemStack stack) {
+        return stack.is(LanternItems.ALCHEMY_FUEL.get());
+    }
+
+    @Override
+    public ItemStack createRefundItem() {
+        return new ItemStack(LanternItems.ALCHEMY_FUEL.get());
+    }
+
+    @Override
+    public void tickDomain(ServerLevel level, ServerPlayer player, ItemStack lanternStack, long serverTick) {
+        // Driven by tickPotionDomain from LanternDomainTicker so both standalone & Omni-fused lanterns share exact logic
+    }
+
+    /**
+     * Executes both Player Potion continuous buffs and Enemy Potion 20s-pulse aura for
+     * {@code potion_domain_lantern} and Potion-fused {@code omni_domain_lantern}.
+     *
+     * @return {@code true} if at least one potion module is actively running (so fuel is consumed)
+     */
+    public static boolean tickPotionDomain(
+            ServerLevel level,
+            ServerPlayer player,
+            ItemStack lanternStack,
+            long serverTick,
+            Set<String> executedEffects,
+            Map<UUID, Long> lastEnemyPulseMap
+    ) {
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+        LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
+        LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
+
+        boolean contributed = false;
+
+        // 1. Continuous Player Potion Module
+        if (potions.hasAnyEnabledPlayerPotion() && executedEffects.add("potion_player")) {
+            contributed = true;
+            if (serverTick % 20 == 0) {
+                Map<Holder<MobEffect>, Integer> bestAmplifiers = new LinkedHashMap<>();
+                for (LanternPotionComponent.StoredPotionEntry entry : potions.playerPotions()) {
+                    if (!entry.enabled() || entry.stack().isEmpty()) {
+                        continue;
+                    }
+                    for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                        Holder<MobEffect> effect = inst.getEffect();
+                        if (effect.value().isInstantenous()) {
+                            continue; // Hard safeguard against instantaneous effects
+                        }
+                        int amp = inst.getAmplifier();
+                        bestAmplifiers.merge(effect, amp, Math::max);
+                    }
+                }
+                for (Map.Entry<Holder<MobEffect>, Integer> entry : bestAmplifiers.entrySet()) {
+                    Holder<MobEffect> holder = entry.getKey();
+                    int amp = entry.getValue();
+                    boolean isNv = holder.equals(MobEffects.NIGHT_VISION);
+                    int targetDuration = isNv ? 260 : 150;
+                    int refreshThreshold = isNv ? 215 : 49;
+
+                    MobEffectInstance existing = player.getEffect(holder);
+                    if (existing == null
+                            || existing.getAmplifier() < amp
+                            || (existing.getAmplifier() == amp
+                                    && existing.getDuration() != MobEffectInstance.INFINITE_DURATION
+                                    && existing.getDuration() <= refreshThreshold)) {
+                        player.addEffect(new MobEffectInstance(
+                                holder,
+                                targetDuration,
+                                amp,
+                                true,
+                                fuelData.ambientParticles(),
+                                true
+                        ));
+                    }
+                }
+            }
+            if (fuelData.ambientParticles() && serverTick % 15 == 0) {
+                level.sendParticles(
+                        ParticleTypes.WITCH,
+                        player.getX(), player.getY() + 0.95, player.getZ(),
+                        1, 0.4, 0.25, 0.4, 0.01
+                );
+            }
+        }
+
+        // 2. Hostile Enemy Aura Module (fixed 20s interval, 10% potion duration)
+        int enemyRadius = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
+        if (enemyRadius > 0 && potions.hasAnyEnabledEnemyPotion() && executedEffects.add("potion_enemy")) {
+            contributed = true;
+            long lastPulse = lastEnemyPulseMap.getOrDefault(player.getUUID(), -ENEMY_PULSE_INTERVAL_TICKS);
+            if (serverTick - lastPulse >= ENEMY_PULSE_INTERVAL_TICKS || serverTick < lastPulse) {
+                AABB box = player.getBoundingBox().inflate(enemyRadius);
+                double maxDistSq = (double) enemyRadius * (double) enemyRadius;
+                List<LivingEntity> targets = level.getEntitiesOfClass(
+                        LivingEntity.class,
+                        box,
+                        entity -> entity != player
+                                && entity.isAlive()
+                                && entity.distanceToSqr(player) <= maxDistSq
+                                && isHostileTarget(player, entity)
+                );
+
+                if (!targets.isEmpty()) {
+                    lastEnemyPulseMap.put(player.getUUID(), serverTick);
+                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = new LinkedHashMap<>();
+                    for (LanternPotionComponent.StoredPotionEntry entry : potions.enemyPotions()) {
+                        if (!entry.enabled() || entry.stack().isEmpty()) {
+                            continue;
+                        }
+                        for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                            Holder<MobEffect> effect = inst.getEffect();
+                            if (effect.value().isInstantenous()) {
+                                continue;
+                            }
+                            int dur = PotionDomainHelper.computeEnemyDurationTicks(entry.stack(), inst);
+                            int amp = inst.getAmplifier();
+                            bestEnemyEffects.merge(effect, new EnemyEffectSpec(dur, amp), (a, b) -> {
+                                if (b.amplifier > a.amplifier) {
+                                    return b;
+                                }
+                                if (b.amplifier == a.amplifier && b.duration > a.duration) {
+                                    return b;
+                                }
+                                return a;
+                            });
+                        }
+                    }
+
+                    if (!bestEnemyEffects.isEmpty()) {
+                        for (LivingEntity target : targets) {
+                            for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
+                                EnemyEffectSpec spec = entry.getValue();
+                                target.addEffect(new MobEffectInstance(
+                                        entry.getKey(),
+                                        spec.duration,
+                                        spec.amplifier,
+                                        false,
+                                        true,
+                                        true
+                                ));
+                            }
+                            level.sendParticles(
+                                    ParticleTypes.WITCH,
+                                    target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
+                                    4, 0.3, 0.3, 0.3, 0.02
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        return contributed;
+    }
+
+    private static boolean isHostileTarget(ServerPlayer player, LivingEntity entity) {
+        if (entity instanceof Enemy) {
+            return true;
+        }
+        return entity instanceof Mob mob && mob.getTarget() == player;
+    }
+
+    private record EnemyEffectSpec(int duration, int amplifier) {
+    }
+}

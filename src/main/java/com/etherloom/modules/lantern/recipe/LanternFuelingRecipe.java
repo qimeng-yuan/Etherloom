@@ -130,12 +130,20 @@ public class LanternFuelingRecipe extends CustomRecipe {
         }
 
         // Sky Lantern strictly forbids manual fueling & fuel switching
-        if (lanternItem.isSkyLantern() || detectedFuel.isSpecialStandalone()) {
+        if (lanternItem.isSkyLantern() || "sky".equals(detectedFuel.id())) {
             return null;
         }
 
         LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
         int cappedAddedTicks = (int) Math.min(detectedFuel.maxFuelTicks(), totalAddedTicks);
+
+        // Potion Lantern strictly accepts Alchemy Fuel only (no type conversion)
+        if (lanternItem.isPotionLantern() || "potion".equals(detectedFuel.id())) {
+            if (!lanternItem.supportsFuel(detectedFuel) || !lanternItem.canAcceptFuel(current, detectedFuel)) {
+                return null;
+            }
+            return new FuelingMatch(lanternStack, null, detectedFuel, cappedAddedTicks, null);
+        }
 
         if (lanternItem.isOmniLantern()) {
             if (!detectedFuel.isOmniOnly() || omniEffects == null) {

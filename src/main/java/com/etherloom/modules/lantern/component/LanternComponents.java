@@ -33,6 +33,12 @@ public final class LanternComponents {
                     .networkSynchronized(LanternUpgradeComponent.STREAM_CODEC)
             );
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternPotionComponent>> LANTERN_POTIONS =
+            DATA_COMPONENTS.registerComponentType("lantern_potions", builder -> builder
+                    .persistent(LanternPotionComponent.CODEC)
+                    .networkSynchronized(LanternPotionComponent.STREAM_CODEC)
+            );
+
     private LanternComponents() {
     }
 

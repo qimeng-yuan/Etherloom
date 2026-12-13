@@ -5,20 +5,24 @@ import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
@@ -50,6 +54,8 @@ public final class LanternGuiController {
     public static final int DOMAIN_BLAZE = 1;
     public static final int DOMAIN_SOUL = 2;
     public static final int DOMAIN_SKY = 3;
+    public static final int DOMAIN_POTION_PLAYER = 4;
+    public static final int DOMAIN_POTION_ENEMY = 5;
 
     private LanternGuiController() {
     }
@@ -60,6 +66,8 @@ public final class LanternGuiController {
             case DOMAIN_BLAZE -> LanternItems.EMBER_UPGRADE_CORE.get();
             case DOMAIN_SOUL -> LanternItems.SOULSTONE_UPGRADE_CORE.get();
             case DOMAIN_SKY -> LanternItems.SKY_UPGRADE_CORE.get();
+            case DOMAIN_POTION_PLAYER -> LanternItems.ELIXIR_VESSEL_CORE.get();
+            case DOMAIN_POTION_ENEMY -> LanternItems.ELIXIR_MIASMA_CORE.get();
             default -> Items.AIR;
         };
     }
@@ -160,6 +168,11 @@ public final class LanternGuiController {
             case TOGGLE_OMNI_EFFECT -> handleToggleOmniEffect(player, lanternStack, lanternItem, payload.textArg());
             case SET_SKY_OVERFLOW_FALLBACK -> handleSetSkyOverflowFallback(player, payload.arg1() != 0);
             case SET_SKY_LAST_QUARTER_PRIORITY -> handleSetSkyLastQuarterPriority(player, payload.textArg());
+            case TOGGLE_POTION_PLAYER_MODULE -> handleTogglePotionModule(player, lanternStack, lanternItem, true);
+            case TOGGLE_POTION_ENEMY_MODULE -> handleTogglePotionModule(player, lanternStack, lanternItem, false);
+            case ADD_POTION_SLOT -> handleAddPotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
+            case REMOVE_POTION_SLOT -> handleRemovePotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
+            case TOGGLE_POTION_SLOT -> handleTogglePotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
             default -> "";
         };
 
@@ -214,8 +227,8 @@ public final class LanternGuiController {
         DomainLanternItem lanternItem = initialLanternItem;
         LanternFuelType fuelType = initialFuelType;
 
-        // For normal lanterns, check if the player selected a DIFFERENT base fuel
-        if (!lanternItem.isOmniLantern()) {
+        // For normal lanterns (excluding Omni & Potion), check if the player selected a DIFFERENT base fuel
+        if (!lanternItem.isOmniLantern() && !lanternItem.isPotionLantern()) {
             ItemStack preferred = getInventorySlot(player, preferredInvSlot);
             Optional<LanternFuelType> preferredFuelOpt = findMatchingNormalFuel(preferred);
             if (preferredFuelOpt.isPresent() && !preferredFuelOpt.get().id().equals(fuelType.id())) {
@@ -354,6 +367,16 @@ public final class LanternGuiController {
                 return "gui.etherloom.lantern.feedback.select_fuel_first";
             }
             LanternFuelComponent replaced = current.addOmniFuel(amalgam.effects(), amalgam.burnTicks(), fuelType.maxFuelTicks());
+            DomainLanternItem.setFuelData(lanternStack, replaced);
+            if (!player.getAbilities().instabuild) {
+                candidate.shrink(1);
+            }
+            playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+            return "gui.etherloom.lantern.feedback.replaced";
+        }
+
+        if (lanternItem.isPotionLantern()) {
+            LanternFuelComponent replaced = current.addFuel(fuelType.id(), fuelType.ticksPerIngredient(), fuelType.maxFuelTicks());
             DomainLanternItem.setFuelData(lanternStack, replaced);
             if (!player.getAbilities().instabuild) {
                 candidate.shrink(1);
@@ -533,6 +556,32 @@ public final class LanternGuiController {
             return "gui.etherloom.lantern.feedback.upgraded";
         }
 
+        if (domainId == DOMAIN_POTION_PLAYER || domainId == DOMAIN_POTION_ENEMY) {
+            if (!lanternItem.hasPotionModule(lanternStack)) {
+                return "";
+            }
+            LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+            int curLvl = domainId == DOMAIN_POTION_PLAYER ? current.potionPlayerLevel() : current.potionEnemyLevel();
+            if (curLvl >= LanternUpgradeComponent.MAX_LEVEL) {
+                return "gui.etherloom.lantern.feedback.max_level";
+            }
+            Item requiredItem = getUpgradeItem(domainId);
+            int requiredCount = getUpgradeCost(curLvl);
+            if (!player.getAbilities().instabuild) {
+                if (countItemInInventory(player, requiredItem) < requiredCount) {
+                    playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+                    return "gui.etherloom.lantern.feedback.missing_upgrade_mat";
+                }
+                consumeItemFromInventory(player, requiredItem, requiredCount);
+            }
+            LanternUpgradeComponent upgraded = domainId == DOMAIN_POTION_PLAYER
+                    ? current.upgradePotionPlayer()
+                    : current.upgradePotionEnemy();
+            DomainLanternItem.setUpgradeData(lanternStack, upgraded);
+            playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+            return "gui.etherloom.lantern.feedback.upgraded";
+        }
+
         if (!lanternItem.isOmniLantern()) {
             return "gui.etherloom.lantern.feedback.omni_only";
         }
@@ -633,6 +682,193 @@ public final class LanternGuiController {
         return "";
     }
 
+    private static String handleTogglePotionModule(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            boolean isPlayerModule
+    ) {
+        if (!lanternItem.hasPotionModule(lanternStack)) {
+            return "";
+        }
+        LanternPotionComponent current = DomainLanternItem.getPotionData(lanternStack);
+        if (isPlayerModule) {
+            boolean next = !current.playerModuleEnabled();
+            DomainLanternItem.setPotionData(lanternStack, current.withPlayerModuleEnabled(next));
+            if (!next) {
+                cleanupDisabledPlayerEffects(player, current.playerPotions());
+            }
+            playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+            return next ? "gui.etherloom.lantern.feedback.effect_on" : "gui.etherloom.lantern.feedback.effect_off";
+        } else {
+            LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(lanternStack);
+            if (!u.isPotionEnemyUnlocked()) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.enemy_locked";
+            }
+            boolean next = !current.enemyModuleEnabled();
+            DomainLanternItem.setPotionData(lanternStack, current.withEnemyModuleEnabled(next));
+            playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+            return next ? "gui.etherloom.lantern.feedback.effect_on" : "gui.etherloom.lantern.feedback.effect_off";
+        }
+    }
+
+    private static String handleAddPotionSlot(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            int invSlot,
+            boolean forEnemy
+    ) {
+        if (!lanternItem.hasPotionModule(lanternStack)) {
+            return "";
+        }
+        LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+        if (forEnemy) {
+            if (!upgrades.isPotionEnemyUnlocked()) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.enemy_locked";
+            }
+            int maxEnemy = LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
+            if (potions.enemyPotions().size() >= maxEnemy) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.slots_full";
+            }
+        } else {
+            int maxPlayer = LanternUpgradeComponent.maxPotionPlayerSlots(upgrades.potionPlayerLevel());
+            if (potions.playerPotions().size() >= maxPlayer) {
+                playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+                return "gui.etherloom.potion.feedback.slots_full";
+            }
+        }
+
+        ItemStack candidate = getInventorySlot(player, invSlot);
+        PotionDomainHelper.ValidationResult validation = PotionDomainHelper.validateForLantern(candidate);
+        if (validation == PotionDomainHelper.ValidationResult.INSTANT_FORBIDDEN) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.65f);
+            return "gui.etherloom.potion.feedback.instant_forbidden";
+        }
+        if (validation != PotionDomainHelper.ValidationResult.VALID) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.potion.feedback.invalid_potion";
+        }
+
+        LanternPotionComponent updated = forEnemy
+                ? potions.addEnemyPotion(candidate)
+                : potions.addPlayerPotion(candidate);
+        DomainLanternItem.setPotionData(lanternStack, updated);
+        if (!player.getAbilities().instabuild) {
+            candidate.shrink(1);
+        }
+        playSound(player, SoundEvents.BOTTLE_FILL, 0.65f, 1.15f);
+        return "gui.etherloom.potion.feedback.added";
+    }
+
+    private static String handleRemovePotionSlot(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            int slotIndex,
+            boolean forEnemy
+    ) {
+        if (!lanternItem.hasPotionModule(lanternStack)) {
+            return "";
+        }
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+        List<LanternPotionComponent.StoredPotionEntry> list = forEnemy ? potions.enemyPotions() : potions.playerPotions();
+        if (slotIndex < 0 || slotIndex >= list.size()) {
+            return "";
+        }
+        LanternPotionComponent.StoredPotionEntry removed = list.get(slotIndex);
+        LanternPotionComponent updated = forEnemy
+                ? potions.removeEnemyPotion(slotIndex)
+                : potions.removePlayerPotion(slotIndex);
+        DomainLanternItem.setPotionData(lanternStack, updated);
+
+        if (!removed.stack().isEmpty()) {
+            player.getInventory().placeItemBackInInventory(removed.stack().copyWithCount(1));
+        }
+        if (!forEnemy && removed.enabled()) {
+            cleanupDisabledPlayerEffects(player, List.of(removed));
+        }
+        playSound(player, SoundEvents.BOTTLE_EMPTY, 0.65f, 1.05f);
+        return "gui.etherloom.potion.feedback.removed";
+    }
+
+    private static String handleTogglePotionSlot(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            int slotIndex,
+            boolean forEnemy
+    ) {
+        if (!lanternItem.hasPotionModule(lanternStack)) {
+            return "";
+        }
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+        List<LanternPotionComponent.StoredPotionEntry> list = forEnemy ? potions.enemyPotions() : potions.playerPotions();
+        if (slotIndex < 0 || slotIndex >= list.size()) {
+            return "";
+        }
+        LanternPotionComponent.StoredPotionEntry before = list.get(slotIndex);
+        LanternPotionComponent updated = forEnemy
+                ? potions.toggleEnemyPotion(slotIndex)
+                : potions.togglePlayerPotion(slotIndex);
+        DomainLanternItem.setPotionData(lanternStack, updated);
+
+        boolean nowEnabled = !before.enabled();
+        if (!forEnemy && !nowEnabled) {
+            cleanupDisabledPlayerEffects(player, List.of(before));
+        }
+        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, nowEnabled ? 1.15f : 0.9f);
+        return nowEnabled ? "gui.etherloom.potion.feedback.slot_on" : "gui.etherloom.potion.feedback.slot_off";
+    }
+
+    private static void cleanupDisabledPlayerEffects(
+            ServerPlayer player,
+            List<LanternPotionComponent.StoredPotionEntry> disabledEntries
+    ) {
+        java.util.Set<Holder<MobEffect>> stillSupplied = new java.util.HashSet<>();
+        for (ItemStack equipped : LanternDomainTicker.findAllEquippedLanterns(player)) {
+            if (!(equipped.getItem() instanceof DomainLanternItem dl) || !DomainLanternItem.isActiveLantern(equipped)) {
+                continue;
+            }
+            if (dl.hasPotionModule(equipped)) {
+                LanternPotionComponent pc = DomainLanternItem.getPotionData(equipped);
+                if (pc.playerModuleEnabled()) {
+                    for (LanternPotionComponent.StoredPotionEntry entry : pc.playerPotions()) {
+                        if (!entry.enabled()) {
+                            continue;
+                        }
+                        for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                            stillSupplied.add(inst.getEffect());
+                        }
+                    }
+                }
+            }
+            if ((dl.isOmniLantern()
+                    && DomainLanternItem.getFuelData(equipped).activeEffects().contains("night_vision")
+                    && DomainLanternItem.isOmniEffectEnabled(equipped, "night_vision"))
+                    || "night_vision".equals(dl.getBoundFuelId())) {
+                stillSupplied.add(MobEffects.NIGHT_VISION);
+            }
+        }
+
+        for (LanternPotionComponent.StoredPotionEntry entry : disabledEntries) {
+            for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                Holder<MobEffect> eff = inst.getEffect();
+                if (stillSupplied.contains(eff)) {
+                    continue;
+                }
+                MobEffectInstance active = player.getEffect(eff);
+                if (active != null && active.isAmbient() && active.getDuration() <= 270) {
+                    player.removeEffect(eff);
+                }
+            }
+        }
+    }
+
     private static boolean hasAnyOtherActiveNightVision(ServerPlayer player, ItemStack excluded) {
         for (ItemStack stack : LanternDomainTicker.findAllEquippedLanterns(player)) {
             if (stack == excluded || !DomainLanternItem.isActiveLantern(stack)) {
@@ -731,6 +967,9 @@ public final class LanternGuiController {
                     && candidate.getItem() instanceof EtherAmalgamItem
                     && EtherAmalgamItem.getAmalgamData(candidate).isValid();
         }
+        if (lanternItem.isPotionLantern()) {
+            return lanternItem.supportsFuel(fuelType) && fuelType.matchesIngredient(candidate);
+        }
         return findMatchingNormalFuel(candidate).isPresent();
     }
 
@@ -795,7 +1034,12 @@ public final class LanternGuiController {
         SET_ORE_COLOR(16),
         TOGGLE_OMNI_EFFECT(17),
         SET_SKY_OVERFLOW_FALLBACK(18),
-        SET_SKY_LAST_QUARTER_PRIORITY(19);
+        SET_SKY_LAST_QUARTER_PRIORITY(19),
+        TOGGLE_POTION_PLAYER_MODULE(20),
+        TOGGLE_POTION_ENEMY_MODULE(21),
+        ADD_POTION_SLOT(22),
+        REMOVE_POTION_SLOT(23),
+        TOGGLE_POTION_SLOT(24);
 
         private final int id;
 
