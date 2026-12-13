@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle 8.14
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Build NeoForge mod JAR
+        run: gradle build --no-daemon
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Etherloom ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## Etherloom（灵织万象）${{ github.ref_name }}
+
+            **适用环境**：Minecraft `1.21.1` · NeoForge `21.1.268+` · Java `21`
+
+            ### 核心内容概览
+            - **光域提灯体系**：魂火、紫晶、炽焰、夜视、苍穹、灵药、丰饶、万象 8 种光域提灯（支持苍穹 / 灵药 / 丰饶融入万象、全光域独立开关与逐级核心升级、60 FPS 无像素矢量独立控制面板）。
+            - **光域基座与永久供能核心**：静态 3D 提灯模型放置、独立 60 FPS 基座管理面板、魂火/灵药/丰饶/万象永久零消耗供能核心、3D 分色生效范围实时预览与丰饶容器连线。
+            - **冥魂护符**：6 档分段击杀充能（`50/75/100/150/200/400` → `20%/30%/40%/50%/60%/70%` 回血）、高优先级免死救援（支持拦截 `/kill`）、护符栏与通用不死图腾插槽适配。
+            - **专属矿物与音效**：星辉、烬炎、冥魂、苍穹 4 类矿石/深层矿石/粗矿/锭与升级核心，配套 10 组自定义 Ogg Vorbis 音效与快捷键开关。
+            - **零硬依赖生态联动**：Curios、Accessories、Sophisticated Backpacks（精妙背包直连）、EMI / JEI / REI 配方展示与说明页。
+          files: |
+            build/libs/etherloom-*.jar
