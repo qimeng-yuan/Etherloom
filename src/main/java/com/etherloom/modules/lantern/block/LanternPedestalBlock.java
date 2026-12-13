@@ -1,20 +1,22 @@
 package com.etherloom.modules.lantern.block;
 
-import com.etherloom.core.registry.EtherloomSounds;
-import com.etherloom.modules.lantern.item.BaseLanternItem;
+import com.etherloom.modules.lantern.domain.LanternGuiController;
+import com.etherloom.modules.lantern.domain.PedestalGuiController;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import com.etherloom.modules.lantern.item.PedestalPowerCoreItem;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -37,10 +40,10 @@ import javax.annotation.Nullable;
 /**
  * Light-Domain Pedestal block ({@code lantern_pedestal}):
  * <ul>
- *   <li>Mounts stationary area-compatible Domain Lanterns (Soul, Blaze, Nightvision, Elixir, Verdant, Omni)</li>
- *   <li>Accepts pedestal-only {@link PedestalPowerCoreItem}s for permanent zero-fuel operation</li>
- *   <li>Right-click with lantern/core to mount or swap; right-click empty hand to retrieve lantern;
- *       Sneak + Right-click empty hand to retrieve core or toggle lantern power</li>
+ *   <li>Renders mounted lanterns as real static 3D block models via {@link #LANTERN} multipart blockstate</li>
+ *   <li>Renders socketed Pedestal Power Cores floating &amp; rotating inside the central chamber</li>
+ *   <li>Right-click: opens the standalone 60 FPS Pedestal Control GUI to manage lantern &amp; power core</li>
+ *   <li>Sneak + Right-click: opens the mounted lantern's standalone Lantern Control GUI directly</li>
  *   <li>Redstone signal pauses domain execution cleanly</li>
  * </ul>
  */
@@ -49,16 +52,25 @@ public class LanternPedestalBlock extends BaseEntityBlock {
     public static final MapCodec<LanternPedestalBlock> CODEC = simpleCodec(LanternPedestalBlock::new);
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
     public static final BooleanProperty HAS_CORE = BooleanProperty.create("has_core");
+    public static final EnumProperty<MountedLanternType> LANTERN = EnumProperty.create("lantern", MountedLanternType.class);
 
-    private static final VoxelShape SHAPE = Shapes.or(
+    private static final VoxelShape PEDESTAL_SHAPE = Shapes.or(
             Block.box(2.0, 0.0, 2.0, 14.0, 3.0, 14.0),
             Block.box(4.0, 3.0, 4.0, 12.0, 10.0, 12.0),
             Block.box(2.0, 10.0, 2.0, 14.0, 13.0, 14.0)
     );
 
+    private static final VoxelShape WITH_LANTERN_SHAPE = Shapes.or(
+            PEDESTAL_SHAPE,
+            Block.box(5.0, 13.0, 5.0, 11.0, 22.0, 11.0)
+    );
+
     public LanternPedestalBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(LIT, false).setValue(HAS_CORE, false));
+        registerDefaultState(stateDefinition.any()
+                .setValue(LIT, false)
+                .setValue(HAS_CORE, false)
+                .setValue(LANTERN, MountedLanternType.NONE));
     }
 
     @Override
@@ -68,7 +80,7 @@ public class LanternPedestalBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LIT, HAS_CORE);
+        builder.add(LIT, HAS_CORE, LANTERN);
     }
 
     @Override
@@ -78,7 +90,12 @@ public class LanternPedestalBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return state.getValue(LANTERN) != MountedLanternType.NONE ? WITH_LANTERN_SHAPE : PEDESTAL_SHAPE;
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return PEDESTAL_SHAPE;
     }
 
     @Nullable
@@ -110,89 +127,23 @@ public class LanternPedestalBlock extends BaseEntityBlock {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        // 1. Insert or swap Pedestal Power Core
-        if (stack.getItem() instanceof PedestalPowerCoreItem) {
-            if (!level.isClientSide()) {
-                ItemStack previous = be.swapCore(stack.copyWithCount(1));
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                if (!previous.isEmpty()) {
-                    player.getInventory().placeItemBackInInventory(previous);
-                }
-                level.playSound(null, pos, EtherloomSounds.LANTERN_UPGRADE.get(), SoundSource.BLOCKS, 0.7f, 1.08f);
-                if (be.hasLantern()) {
-                    if (be.hasMatchingPermanentCore()) {
-                        player.displayClientMessage(
-                                Component.translatable("message.etherloom.pedestal.core_active").withStyle(ChatFormatting.GOLD),
-                                true
-                        );
-                    } else {
-                        player.displayClientMessage(
-                                Component.translatable("message.etherloom.pedestal.core_mismatch").withStyle(ChatFormatting.YELLOW),
-                                true
-                        );
-                    }
-                } else {
-                    player.displayClientMessage(
-                            Component.translatable("message.etherloom.pedestal.core_inserted").withStyle(ChatFormatting.AQUA),
-                            true
-                    );
-                }
+        // Sneak + Right-click opens the mounted lantern's GUI when a lantern is mounted
+        if (player.isShiftKeyDown()) {
+            if (!be.hasLantern() && stack.getItem() instanceof BlockItem) {
+                // Allow normal sneak-placing blocks against an empty pedestal
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            }
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+                openMountedLanternGui(serverPlayer, pos, be);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide());
         }
 
-        // 2. Reject unattuned base lantern politely
-        if (stack.getItem() instanceof BaseLanternItem) {
-            if (!level.isClientSide()) {
-                level.playSound(null, pos, SoundEvents.LANTERN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f);
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.base_lantern.unattuned").withStyle(ChatFormatting.GRAY),
-                        true
-                );
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        // Normal Right-click opens the standalone Pedestal Management GUI (for lantern & pedestal core slots)
+        if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+            PedestalGuiController.openPedestalGui(serverPlayer, pos);
         }
-
-        // 3. Mount or swap compatible Domain Lantern
-        if (stack.getItem() instanceof DomainLanternItem) {
-            if (!LanternPedestalBlockEntity.canMountLantern(stack)) {
-                if (!level.isClientSide()) {
-                    level.playSound(null, pos, SoundEvents.LANTERN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f);
-                    player.displayClientMessage(
-                            Component.translatable("message.etherloom.pedestal.unsupported_lantern").withStyle(ChatFormatting.RED),
-                            true
-                    );
-                }
-                return ItemInteractionResult.sidedSuccess(level.isClientSide());
-            }
-
-            if (!level.isClientSide()) {
-                ItemStack previous = be.swapLantern(stack.copyWithCount(1));
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                if (!previous.isEmpty()) {
-                    player.getInventory().placeItemBackInInventory(previous);
-                }
-                level.playSound(null, pos, EtherloomSounds.LANTERN_IGNITE.get(), SoundSource.BLOCKS, 0.7f, 1.05f);
-                if (be.hasMatchingPermanentCore()) {
-                    player.displayClientMessage(
-                            Component.translatable("message.etherloom.pedestal.mounted_permanent").withStyle(ChatFormatting.GOLD),
-                            true
-                    );
-                } else {
-                    player.displayClientMessage(
-                            Component.translatable("message.etherloom.pedestal.mounted").withStyle(ChatFormatting.GREEN),
-                            true
-                    );
-                }
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
-        }
-
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override
@@ -209,48 +160,26 @@ public class LanternPedestalBlock extends BaseEntityBlock {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-
-        // Sneak + Right-click: retrieve Pedestal Core first, or toggle lantern power when no core installed
-        if (player.isShiftKeyDown()) {
-            if (be.hasCore()) {
-                ItemStack extracted = be.extractCore();
-                player.getInventory().placeItemBackInInventory(extracted);
-                level.playSound(null, pos, EtherloomSounds.UI_CLICK.get(), SoundSource.BLOCKS, 0.65f, 0.9f);
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.pedestal.core_removed").withStyle(ChatFormatting.GRAY),
-                        true
-                );
-                return InteractionResult.CONSUME;
+        if (player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                openMountedLanternGui(serverPlayer, pos, be);
+            } else {
+                PedestalGuiController.openPedestalGui(serverPlayer, pos);
             }
-            if (be.hasLantern()) {
-                boolean nowOn = be.toggleMountedLantern();
-                level.playSound(null, pos,
-                        nowOn ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(),
-                        SoundSource.BLOCKS, 0.7f, 1.0f);
-                player.displayClientMessage(
-                        Component.translatable(nowOn ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled")
-                                .withStyle(nowOn ? ChatFormatting.GOLD : ChatFormatting.GRAY),
-                        true
-                );
-                return InteractionResult.CONSUME;
-            }
-            return InteractionResult.PASS;
         }
+        return InteractionResult.CONSUME;
+    }
 
-        // Normal Right-click: retrieve mounted Lantern first, otherwise retrieve Core
-        if (be.hasLantern()) {
-            ItemStack extracted = be.extractLantern();
-            player.getInventory().placeItemBackInInventory(extracted);
-            level.playSound(null, pos, EtherloomSounds.LANTERN_REFUEL.get(), SoundSource.BLOCKS, 0.65f, 0.88f);
-            return InteractionResult.CONSUME;
+    private static void openMountedLanternGui(ServerPlayer player, BlockPos pos, LanternPedestalBlockEntity be) {
+        if (!be.hasLantern()) {
+            player.level().playSound(null, pos, SoundEvents.LANTERN_HIT, SoundSource.BLOCKS, 0.5f, 0.75f);
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.pedestal.no_lantern_for_gui").withStyle(ChatFormatting.GRAY),
+                    true
+            );
+            return;
         }
-        if (be.hasCore()) {
-            ItemStack extracted = be.extractCore();
-            player.getInventory().placeItemBackInInventory(extracted);
-            level.playSound(null, pos, EtherloomSounds.UI_CLICK.get(), SoundSource.BLOCKS, 0.65f, 0.9f);
-            return InteractionResult.CONSUME;
-        }
-        return InteractionResult.PASS;
+        LanternGuiController.openForPedestal(player, pos);
     }
 
     @Override
@@ -266,5 +195,41 @@ public class LanternPedestalBlock extends BaseEntityBlock {
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    public enum MountedLanternType implements StringRepresentable {
+        NONE("none"),
+        SOUL("soul"),
+        BLAZE("blaze"),
+        NIGHT_VISION("night_vision"),
+        POTION("potion"),
+        VERDANT("verdant"),
+        OMNI("omni");
+
+        private final String serialized;
+
+        MountedLanternType(String serialized) {
+            this.serialized = serialized;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return serialized;
+        }
+
+        public static MountedLanternType fromStack(ItemStack stack) {
+            if (stack.isEmpty() || !(stack.getItem() instanceof DomainLanternItem dl)) {
+                return NONE;
+            }
+            return switch (dl.getBoundFuelId()) {
+                case "soul" -> SOUL;
+                case "blaze" -> BLAZE;
+                case "night_vision" -> NIGHT_VISION;
+                case "potion" -> POTION;
+                case "verdant" -> VERDANT;
+                case "omni" -> OMNI;
+                default -> NONE;
+            };
+        }
     }
 }

@@ -1,0 +1,52 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#lantern"
+  },
+  "elements": [
+    {
+      "from": [5, 13, 5],
+      "to": [11, 20, 11],
+      "faces": {
+        "north": { "uv": [0, 2, 6, 9], "texture": "#lantern" },
+        "east":  { "uv": [0, 2, 6, 9], "texture": "#lantern" },
+        "south": { "uv": [0, 2, 6, 9], "texture": "#lantern" },
+        "west":  { "uv": [0, 2, 6, 9], "texture": "#lantern" },
+        "up":    { "uv": [0, 9, 6, 15], "texture": "#lantern" },
+        "down":  { "uv": [0, 9, 6, 15], "texture": "#lantern" }
+      }
+    },
+    {
+      "from": [6, 20, 6],
+      "to": [10, 22, 10],
+      "faces": {
+        "north": { "uv": [1, 0, 5, 2], "texture": "#lantern" },
+        "east":  { "uv": [1, 0, 5, 2], "texture": "#lantern" },
+        "south": { "uv": [1, 0, 5, 2], "texture": "#lantern" },
+        "west":  { "uv": [1, 0, 5, 2], "texture": "#lantern" },
+        "up":    { "uv": [1, 10, 5, 14], "texture": "#lantern" }
+      }
+    },
+    {
+      "from": [6.5, 22, 8],
+      "to": [9.5, 24, 8],
+      "shade": false,
+      "rotation": { "origin": [8, 22, 8], "axis": "y", "angle": 45 },
+      "faces": {
+        "north": { "uv": [11, 1, 14, 3], "texture": "#lantern" },
+        "south": { "uv": [11, 1, 14, 3], "texture": "#lantern" }
+      }
+    },
+    {
+      "from": [6.5, 22, 8],
+      "to": [9.5, 24, 8],
+      "shade": false,
+      "rotation": { "origin": [8, 22, 8], "axis": "y", "angle": -45 },
+      "faces": {
+        "north": { "uv": [11, 1, 14, 3], "texture": "#lantern" },
+        "south": { "uv": [11, 1, 14, 3], "texture": "#lantern" }
+      }
+    }
+  ]
+}

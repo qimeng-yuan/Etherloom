@@ -24,7 +24,7 @@ import java.util.List;
  * <p>
  * Covers all dynamic {@code CustomRecipe}s (Ether Amalgam synthesis &amp; chaining, Auto-Refuel Core
  * installation, Sky Core installation, Omni Sky/Potion/Verdant fusions, Backpack Feed Module,
- * and crafting-table fueling), all 6 Pedestal Power Core pairings, all 7 Lantern Upgrade tracks,
+ * and crafting-table fueling), all 5 Pedestal Power Core pairings, all 7 Lantern Upgrade tracks,
  * and concise in-game info guides.
  */
 public final class EtherloomRecipeShowcase {
@@ -181,12 +181,6 @@ public final class EtherloomRecipeShowcase {
                         Component.translatable("rv.etherloom.pedestal.desc.blaze")
                 ),
                 new PedestalEntry(
-                        ModConstants.id("pedestal/night_vision"),
-                        new ItemStack(LanternItems.NIGHT_VISION_DOMAIN_LANTERN.get()),
-                        new ItemStack(LanternItems.NIGHT_VISION_PEDESTAL_CORE.get()),
-                        Component.translatable("rv.etherloom.pedestal.desc.night_vision")
-                ),
-                new PedestalEntry(
                         ModConstants.id("pedestal/potion"),
                         new ItemStack(LanternItems.POTION_DOMAIN_LANTERN.get()),
                         new ItemStack(LanternItems.POTION_PEDESTAL_CORE.get()),
@@ -284,7 +278,6 @@ public final class EtherloomRecipeShowcase {
                         new ItemStack(LanternItems.LANTERN_PEDESTAL.get()),
                         new ItemStack(LanternItems.SOUL_PEDESTAL_CORE.get()),
                         new ItemStack(LanternItems.BLAZE_PEDESTAL_CORE.get()),
-                        new ItemStack(LanternItems.NIGHT_VISION_PEDESTAL_CORE.get()),
                         new ItemStack(LanternItems.POTION_PEDESTAL_CORE.get()),
                         new ItemStack(LanternItems.VERDANT_PEDESTAL_CORE.get()),
                         new ItemStack(LanternItems.OMNI_PEDESTAL_CORE.get())

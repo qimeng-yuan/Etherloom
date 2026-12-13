@@ -15,8 +15,9 @@ import net.minecraft.world.level.Level;
 
 /**
  * Floating 3D renderer for {@link LanternPedestalBlockEntity}:
- * gently hovers and spins the mounted Domain Lantern above the pedestal cradle
- * and illuminates any socketed Pedestal Power Core inside the central chamber.
+ * renders the socketed Pedestal Power Core hovering &amp; gently spinning inside the central
+ * carved chamber. Mounted lanterns themselves are rendered as true static 3D block models
+ * via the pedestal's {@code multipart} blockstate.
  */
 public class LanternPedestalRenderer implements BlockEntityRenderer<LanternPedestalBlockEntity> {
 
@@ -35,50 +36,28 @@ public class LanternPedestalRenderer implements BlockEntityRenderer<LanternPedes
             int packedLight,
             int packedOverlay
     ) {
+        ItemStack core = be.getCore();
+        if (core.isEmpty()) {
+            return;
+        }
         Level level = be.getLevel();
         float time = level != null ? (level.getGameTime() + partialTick) : 0.0f;
 
-        // 1. Socketed Pedestal Power Core floating inside the central stone niche
-        ItemStack core = be.getCore();
-        if (!core.isEmpty()) {
-            poseStack.pushPose();
-            float coreBob = (float) Math.sin(time * 0.12f) * 0.025f;
-            poseStack.translate(0.5, 0.44 + coreBob, 0.5);
-            poseStack.mulPose(Axis.YP.rotationDegrees(-time * 2.4f));
-            poseStack.scale(0.42f, 0.42f, 0.42f);
-            itemRenderer.renderStatic(
-                    core,
-                    ItemDisplayContext.FIXED,
-                    LightTexture.FULL_BRIGHT,
-                    OverlayTexture.NO_OVERLAY,
-                    poseStack,
-                    bufferSource,
-                    level,
-                    0
-            );
-            poseStack.popPose();
-        }
-
-        // 2. Mounted Domain Lantern hovering gently above the pedestal cradle
-        ItemStack lantern = be.getLantern();
-        if (!lantern.isEmpty()) {
-            poseStack.pushPose();
-            float lanternBob = (float) Math.sin(time * 0.08f) * 0.045f;
-            poseStack.translate(0.5, 1.18 + lanternBob, 0.5);
-            poseStack.mulPose(Axis.YP.rotationDegrees(time * 1.4f));
-            poseStack.scale(0.76f, 0.76f, 0.76f);
-            int lanternLight = be.hasMatchingPermanentCore() ? LightTexture.FULL_BRIGHT : packedLight;
-            itemRenderer.renderStatic(
-                    lantern,
-                    ItemDisplayContext.FIXED,
-                    lanternLight,
-                    OverlayTexture.NO_OVERLAY,
-                    poseStack,
-                    bufferSource,
-                    level,
-                    0
-            );
-            poseStack.popPose();
-        }
+        poseStack.pushPose();
+        float coreBob = (float) Math.sin(time * 0.12f) * 0.025f;
+        poseStack.translate(0.5, 0.44 + coreBob, 0.5);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-time * 2.4f));
+        poseStack.scale(0.42f, 0.42f, 0.42f);
+        itemRenderer.renderStatic(
+                core,
+                ItemDisplayContext.FIXED,
+                LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY,
+                poseStack,
+                bufferSource,
+                level,
+                0
+        );
+        poseStack.popPose();
     }
 }

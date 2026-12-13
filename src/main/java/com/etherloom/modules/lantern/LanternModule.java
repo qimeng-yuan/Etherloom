@@ -79,7 +79,6 @@ public final class LanternModule implements ModModule {
                 LanternItems.LANTERN_PEDESTAL,
                 LanternItems.SOUL_PEDESTAL_CORE,
                 LanternItems.BLAZE_PEDESTAL_CORE,
-                LanternItems.NIGHT_VISION_PEDESTAL_CORE,
                 LanternItems.POTION_PEDESTAL_CORE,
                 LanternItems.VERDANT_PEDESTAL_CORE,
                 LanternItems.OMNI_PEDESTAL_CORE,

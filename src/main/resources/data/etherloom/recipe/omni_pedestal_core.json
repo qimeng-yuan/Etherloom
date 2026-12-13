@@ -2,18 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "SNB",
-    "VPT",
-    " C "
+    "ANA",
+    "EPS",
+    "KDK"
   ],
   "key": {
-    "S": { "item": "etherloom:soul_pedestal_core" },
+    "A": { "item": "etherloom:astral_ingot" },
     "N": { "item": "minecraft:nether_star" },
-    "B": { "item": "etherloom:blaze_pedestal_core" },
-    "V": { "item": "etherloom:verdant_pedestal_core" },
+    "E": { "item": "etherloom:ember_ingot" },
     "P": { "item": "etherloom:prism_core" },
-    "T": { "item": "etherloom:potion_pedestal_core" },
-    "C": { "item": "etherloom:night_vision_pedestal_core" }
+    "S": { "item": "etherloom:soulstone_ingot" },
+    "K": { "item": "etherloom:sky_ingot" },
+    "D": { "item": "minecraft:diamond_block" }
   },
   "result": {
     "id": "etherloom:omni_pedestal_core",

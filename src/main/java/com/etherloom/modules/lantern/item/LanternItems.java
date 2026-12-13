@@ -183,11 +183,6 @@ public final class LanternItems {
             () -> new PedestalPowerCoreItem("blaze", 0xFF7B29, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
     );
 
-    public static final DeferredItem<PedestalPowerCoreItem> NIGHT_VISION_PEDESTAL_CORE = ITEMS.register(
-            "night_vision_pedestal_core",
-            () -> new PedestalPowerCoreItem("night_vision", 0xB8294B, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
-    );
-
     public static final DeferredItem<PedestalPowerCoreItem> POTION_PEDESTAL_CORE = ITEMS.register(
             "potion_pedestal_core",
             () -> new PedestalPowerCoreItem("potion", 0xD946EF, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))

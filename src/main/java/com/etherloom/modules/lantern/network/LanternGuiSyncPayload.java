@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.network;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,17 +11,20 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * S2C payload opening or live-updating the standalone modern {@code LanternScreen}
- * with the full list of currently equipped lanterns and server-resolved Sophisticated Backpack fuel data.
+ * with either the player's equipped lanterns or a pedestal-mounted lantern, plus server-resolved
+ * Sophisticated Backpack fuel data.
  */
 public record LanternGuiSyncPayload(
         boolean openIfClosed,
         int selectedIndex,
         List<ItemStack> equippedLanterns,
         String feedbackKey,
-        BackpackSyncData backpackSync
+        BackpackSyncData backpackSync,
+        Optional<BlockPos> pedestalPos
 ) implements CustomPacketPayload {
 
     public static final Type<LanternGuiSyncPayload> TYPE = new Type<>(ModConstants.id("lantern_gui_sync"));
@@ -31,6 +35,7 @@ public record LanternGuiSyncPayload(
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), LanternGuiSyncPayload::equippedLanterns,
             ByteBufCodecs.STRING_UTF8, LanternGuiSyncPayload::feedbackKey,
             BackpackSyncData.STREAM_CODEC, LanternGuiSyncPayload::backpackSync,
+            ByteBufCodecs.optional(BlockPos.STREAM_CODEC), LanternGuiSyncPayload::pedestalPos,
             LanternGuiSyncPayload::new
     );
 

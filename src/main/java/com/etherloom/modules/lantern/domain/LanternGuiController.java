@@ -4,6 +4,7 @@ import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.registry.EtherloomSounds;
+import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
@@ -18,6 +19,7 @@ import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -252,9 +254,61 @@ public final class LanternGuiController {
         sendSync(player, true, idx, "");
     }
 
+    /**
+     * Opens the standalone modern {@code LanternScreen} bound directly to the lantern mounted
+     * on the {@link LanternPedestalBlockEntity} at {@code pedestalPos}.
+     */
+    public static void openForPedestal(ServerPlayer player, BlockPos pedestalPos) {
+        LanternPedestalBlockEntity be = PedestalGuiController.resolveValidPedestal(player, pedestalPos);
+        if (be == null || !be.hasLantern()) {
+            return;
+        }
+        sendPedestalSync(player, pedestalPos, be, true, "");
+    }
+
     public static void handleControl(ServerPlayer player, LanternControlPayload payload) {
         Action action = Action.fromId(payload.actionId());
         if (action == null) {
+            return;
+        }
+
+        // Pedestal-backed Lantern Control mode (Sneak + Right-click on Lantern Pedestal)
+        if (payload.pedestalPos().isPresent()) {
+            BlockPos pedPos = payload.pedestalPos().get();
+            LanternPedestalBlockEntity be = PedestalGuiController.resolveValidPedestal(player, pedPos);
+            if (be == null || !be.hasLantern()) {
+                PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+                        false, 0, List.of(), "", LanternGuiSyncPayload.BackpackSyncData.EMPTY, Optional.of(pedPos)
+                ));
+                return;
+            }
+            if (action == Action.SYNC_POLL) {
+                sendPedestalSync(player, pedPos, be, false, "");
+                return;
+            }
+            EquippedSlot pedestalSlot = new EquippedSlot() {
+                @Override
+                public ItemStack get() {
+                    return be.getLantern();
+                }
+
+                @Override
+                public boolean set(ItemStack newStack) {
+                    return be.setLanternFromGui(newStack);
+                }
+            };
+            ItemStack lanternStack = pedestalSlot.get();
+            if (!(lanternStack.getItem() instanceof DomainLanternItem lanternItem)) {
+                return;
+            }
+            Optional<LanternFuelType> fuelTypeOpt = lanternItem.getBoundFuelType();
+            if (fuelTypeOpt.isEmpty()) {
+                return;
+            }
+            String feedback = executeAction(player, action, payload, pedestalSlot, lanternStack, lanternItem, fuelTypeOpt.get(), be.hasMatchingPermanentCore());
+            be.syncBlockStateAndClient();
+            player.inventoryMenu.broadcastChanges();
+            sendPedestalSync(player, pedPos, be, false, feedback);
             return;
         }
 
@@ -279,10 +333,25 @@ public final class LanternGuiController {
         if (fuelTypeOpt.isEmpty()) {
             return;
         }
-        LanternFuelType fuelType = fuelTypeOpt.get();
 
-        String feedback = switch (action) {
-            case TOGGLE_POWER -> handleTogglePower(player, lanternStack, lanternItem);
+        String feedback = executeAction(player, action, payload, equippedSlot, lanternStack, lanternItem, fuelTypeOpt.get(), false);
+
+        player.inventoryMenu.broadcastChanges();
+        sendSync(player, false, idx, feedback);
+    }
+
+    private static String executeAction(
+            ServerPlayer player,
+            Action action,
+            LanternControlPayload payload,
+            EquippedSlot equippedSlot,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType,
+            boolean pedestalPermanentCore
+    ) {
+        return switch (action) {
+            case TOGGLE_POWER -> handleTogglePower(player, lanternStack, lanternItem, pedestalPermanentCore);
             case ADD_ONE -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), false);
             case FILL_MAX -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), true);
             case EXTRACT_ONE -> handleExtractOne(player, lanternStack, lanternItem, fuelType);
@@ -317,12 +386,14 @@ public final class LanternGuiController {
             case CLEAR_VERDANT_CHEST -> handleClearVerdantChest(player, lanternStack, lanternItem);
             default -> "";
         };
-
-        player.inventoryMenu.broadcastChanges();
-        sendSync(player, false, idx, feedback);
     }
 
-    private static String handleTogglePower(ServerPlayer player, ItemStack lanternStack, DomainLanternItem lanternItem) {
+    private static String handleTogglePower(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            boolean pedestalPermanentCore
+    ) {
         LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
         if (lanternItem.isSkyLantern()) {
             if (!data.autoRefuel()) {
@@ -337,13 +408,14 @@ public final class LanternGuiController {
             playSound(player, next ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.72f, next ? 1.08f : 1.0f);
             return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
         }
-        boolean omniHasSky = lanternItem.isOmniLantern() && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled();
-        if (!data.hasFuel() && !omniHasSky) {
+        boolean allowEmptyToggle = pedestalPermanentCore
+                || (lanternItem.isOmniLantern() && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled());
+        if (!data.hasFuel() && !allowEmptyToggle) {
             playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
             return "gui.etherloom.lantern.feedback.no_fuel";
         }
         boolean next = !data.enabled();
-        DomainLanternItem.setFuelData(lanternStack, omniHasSky ? data.withEnabledForce(next) : data.withEnabled(next));
+        DomainLanternItem.setFuelData(lanternStack, allowEmptyToggle ? data.withEnabledForce(next) : data.withEnabled(next));
         playSound(player, next ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.72f, next ? 1.02f : 1.0f);
         return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
     }
@@ -1398,7 +1470,26 @@ public final class LanternGuiController {
         LanternGuiSyncPayload.BackpackSyncData backpackSync = copies.isEmpty()
                 ? LanternGuiSyncPayload.BackpackSyncData.EMPTY
                 : buildBackpackSync(player, copies.get(clamped));
-        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(openIfClosed, clamped, copies, feedbackKey, backpackSync));
+        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+                openIfClosed, clamped, copies, feedbackKey, backpackSync, Optional.empty()
+        ));
+    }
+
+    private static void sendPedestalSync(
+            ServerPlayer player,
+            BlockPos pedestalPos,
+            LanternPedestalBlockEntity be,
+            boolean openIfClosed,
+            String feedbackKey
+    ) {
+        ItemStack copy = be.getLantern().copy();
+        List<ItemStack> single = copy.isEmpty() ? List.of() : List.of(copy);
+        LanternGuiSyncPayload.BackpackSyncData backpackSync = copy.isEmpty()
+                ? LanternGuiSyncPayload.BackpackSyncData.EMPTY
+                : buildBackpackSync(player, copy);
+        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+                openIfClosed, 0, single, feedbackKey, backpackSync, Optional.of(pedestalPos)
+        ));
     }
 
     private static LanternGuiSyncPayload.BackpackSyncData buildBackpackSync(ServerPlayer player, ItemStack selectedLantern) {

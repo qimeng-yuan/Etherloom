@@ -1,7 +1,31 @@
 {
-  "variants": {
-    "": {
-      "model": "etherloom:block/lantern_pedestal"
+  "multipart": [
+    {
+      "apply": { "model": "etherloom:block/lantern_pedestal" }
+    },
+    {
+      "when": { "lantern": "soul" },
+      "apply": { "model": "etherloom:block/mounted_lantern_soul" }
+    },
+    {
+      "when": { "lantern": "blaze" },
+      "apply": { "model": "etherloom:block/mounted_lantern_blaze" }
+    },
+    {
+      "when": { "lantern": "night_vision" },
+      "apply": { "model": "etherloom:block/mounted_lantern_night_vision" }
+    },
+    {
+      "when": { "lantern": "potion" },
+      "apply": { "model": "etherloom:block/mounted_lantern_potion" }
+    },
+    {
+      "when": { "lantern": "verdant" },
+      "apply": { "model": "etherloom:block/mounted_lantern_verdant" }
+    },
+    {
+      "when": { "lantern": "omni" },
+      "apply": { "model": "etherloom:block/mounted_lantern_omni" }
     }
-  }
+  ]
 }

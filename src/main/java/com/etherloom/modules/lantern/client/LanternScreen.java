@@ -23,6 +23,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -110,6 +111,7 @@ public class LanternScreen extends ThrottledScreen {
 
     private List<ItemStack> equippedLanterns;
     private LanternGuiSyncPayload.BackpackSyncData backpackSync;
+    private final Optional<BlockPos> pedestalPos;
     private int selectedIndex;
     private int activeTab = TAB_OVERVIEW;
     private int selectedFuelInvSlot = -1;
@@ -151,14 +153,20 @@ public class LanternScreen extends ThrottledScreen {
     public LanternScreen(
             int selectedIndex,
             List<ItemStack> equippedLanterns,
-            LanternGuiSyncPayload.BackpackSyncData backpackSync
+            LanternGuiSyncPayload.BackpackSyncData backpackSync,
+            Optional<BlockPos> pedestalPos
     ) {
         super(Component.translatable("gui.etherloom.lantern.title"));
         this.equippedLanterns = new ArrayList<>(equippedLanterns);
         this.backpackSync = backpackSync != null ? backpackSync : LanternGuiSyncPayload.BackpackSyncData.EMPTY;
+        this.pedestalPos = pedestalPos != null ? pedestalPos : Optional.empty();
         this.selectedIndex = this.equippedLanterns.isEmpty()
                 ? 0
                 : Mth.clamp(selectedIndex, 0, this.equippedLanterns.size() - 1);
+    }
+
+    public boolean matchesPedestalContext(Optional<BlockPos> other) {
+        return this.pedestalPos.equals(other != null ? other : Optional.empty());
     }
 
     @Override
@@ -255,7 +263,7 @@ public class LanternScreen extends ThrottledScreen {
     }
 
     private void sendControl(LanternGuiController.Action action, int arg1, String textArg) {
-        PacketDistributor.sendToServer(new LanternControlPayload(this.selectedIndex, action.id(), arg1, textArg));
+        PacketDistributor.sendToServer(new LanternControlPayload(this.selectedIndex, action.id(), arg1, textArg, this.pedestalPos));
     }
 
     private void sendControl(LanternGuiController.Action action) {
@@ -486,6 +494,17 @@ public class LanternScreen extends ThrottledScreen {
             float by = panelY + 9.0f;
             SmoothVectorGui.drawRoundedCard(graphics, bx, by, bw, 16.0f, 8.0f, 0xFFECFDF5, 0xFFA7F3D0);
             SmoothTextRenderer.drawCenteredString(graphics, bpText, bx + bw * 0.5f, by + 3.8f, FONT_SMALL, true, 0xFF047857);
+            rightCursor = bx - 5.0f;
+        }
+
+        // Pedestal mode badge when editing a lantern mounted on a Light-Domain Pedestal
+        if (pedestalPos.isPresent()) {
+            String pedText = Component.translatable("gui.etherloom.lantern.pedestal_badge").getString();
+            float bw = SmoothTextRenderer.measureWidth(pedText, FONT_SMALL, true) + 14.0f;
+            float bx = rightCursor - bw;
+            float by = panelY + 9.0f;
+            SmoothVectorGui.drawRoundedCard(graphics, bx, by, bw, 16.0f, 8.0f, 0xFFEEF2FF, 0xFFC7D2FE);
+            SmoothTextRenderer.drawCenteredString(graphics, pedText, bx + bw * 0.5f, by + 3.8f, FONT_SMALL, true, 0xFF4338CA);
             rightCursor = bx - 5.0f;
         }
 
@@ -2271,6 +2290,18 @@ public class LanternScreen extends ThrottledScreen {
             LanternUpgradeComponent upgrades
     ) {
         LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(lantern);
+
+        // Banner reminding player that crop growth & auto-harvest operate only when mounted on a Light-Domain Pedestal
+        float noticeH = 26.0f;
+        boolean onPedestal = pedestalPos.isPresent();
+        SmoothVectorGui.drawRoundedCard(graphics, x, y, w, noticeH, 7.5f,
+                onPedestal ? 0xFFECFDF5 : 0xFFFFFBEB, onPedestal ? 0xFFA7F3D0 : 0xFFFDE68A);
+        SmoothVectorGui.fillCircle(graphics, x + 13.0f, y + noticeH * 0.5f, 3.0f,
+                onPedestal ? 0xFF16A34A : 0xFFD97706);
+        SmoothTextRenderer.drawString(graphics, Component.translatable(
+                onPedestal ? "gui.etherloom.verdant.pedestal_active_banner" : "gui.etherloom.verdant.pedestal_required_banner"),
+                x + 21.0f, y + 8.0f, FONT_SMALL, true, onPedestal ? 0xFF15803D : 0xFFB45309);
+        y += noticeH + 7.0f;
 
         if (isSelectedLanternOmni()) {
             y = renderToggleSettingRow(

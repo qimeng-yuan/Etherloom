@@ -147,8 +147,15 @@ public final class VerdantDomainFuel implements LanternFuelType {
         LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(lanternStack);
         LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
 
-        if (!verdant.hasAnyFeatureEnabled()) {
-            return false;
+        if (isPedestal) {
+            if (!verdant.hasAnyFeatureEnabled()) {
+                return false;
+            }
+        } else {
+            // While carried by a player, only gentle satiation is active; growth & auto-harvest require a Pedestal
+            if (!verdant.satiationEnabled()) {
+                return false;
+            }
         }
         if (executedEffects != null && !executedEffects.add("verdant")) {
             return false;
@@ -165,12 +172,12 @@ public final class VerdantDomainFuel implements LanternFuelType {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, px, py, pz, 1, 0.45, 0.25, 0.45, 0.01);
         }
 
-        // 1. Crop & Sapling Growth Acceleration (fast O(samples) random sampling -> zero TPS spikes)
-        if (verdant.growthEnabled()) {
+        // 1. Crop & Sapling Growth Acceleration (strictly pedestal-only)
+        if (isPedestal && verdant.growthEnabled()) {
             tickGrowthBoost(level, origin, radius, lvl);
         }
 
-        // 2. Gentle Hunger & Saturation Restoration
+        // 2. Gentle Hunger & Saturation Restoration (active both worn & on pedestal)
         if (verdant.satiationEnabled()) {
             int interval = Math.max(40, 120 - lvl * 20); // Lv.0=6s, Lv.1=5s, Lv.2=4s, Lv.3=3s, Lv.4=2s
             if (serverTick % interval == 0) {
@@ -185,9 +192,9 @@ public final class VerdantDomainFuel implements LanternFuelType {
             }
         }
 
-        // 3. Lv.2+ Auto-Harvest & Smart Seed Replant with Container Binding
-        if (verdant.isAutoHarvestActive()) {
-            tickAutoHarvest(level, origin, radius, lvl, wearer, lanternStack, verdant, fuelData, serverTick, isPedestal);
+        // 3. Lv.2+ Auto-Harvest & Smart Seed Replant (strictly pedestal-only)
+        if (isPedestal && verdant.isAutoHarvestActive()) {
+            tickAutoHarvest(level, origin, radius, lvl, wearer, lanternStack, verdant, fuelData, serverTick, true);
         }
 
         return true;

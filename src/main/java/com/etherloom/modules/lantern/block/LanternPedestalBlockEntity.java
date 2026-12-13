@@ -4,7 +4,6 @@ import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
-import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.BlazeDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.NightVisionDomainFuel;
@@ -19,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -93,15 +93,27 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         return !core.isEmpty();
     }
 
+    public boolean isRedstonePaused() {
+        return level != null && level.hasNeighborSignal(worldPosition);
+    }
+
     public boolean hasMatchingPermanentCore() {
         return !lantern.isEmpty()
                 && core.getItem() instanceof PedestalPowerCoreItem powerCore
                 && powerCore.matchesLantern(lantern);
     }
 
+    public boolean isCurrentlyRunning() {
+        if (lantern.isEmpty() || !(lantern.getItem() instanceof DomainLanternItem) || isRedstonePaused()) {
+            return false;
+        }
+        LanternFuelComponent data = DomainLanternItem.getFuelData(lantern);
+        return hasMatchingPermanentCore() ? data.enabled() : data.isActive();
+    }
+
     public ItemStack swapLantern(ItemStack incoming) {
         ItemStack old = this.lantern;
-        this.lantern = incoming.copyWithCount(1);
+        this.lantern = incoming.isEmpty() ? ItemStack.EMPTY : incoming.copyWithCount(1);
         this.enemyPotionTimers.clear();
         // Auto-enable mounted lantern if it has fuel or a matching permanent core
         if (this.lantern.getItem() instanceof DomainLanternItem) {
@@ -114,6 +126,19 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         return old;
     }
 
+    /**
+     * Replaces the mounted lantern stack from {@code LanternGuiController} (e.g., when switching a
+     * normal lantern's fuel type) while enforcing pedestal compatibility and syncing the 3D model.
+     */
+    public boolean setLanternFromGui(ItemStack updated) {
+        if (updated.isEmpty() || !canMountLantern(updated)) {
+            return false;
+        }
+        this.lantern = updated.copyWithCount(1);
+        syncBlockStateAndClient();
+        return true;
+    }
+
     public ItemStack extractLantern() {
         ItemStack old = this.lantern;
         this.lantern = ItemStack.EMPTY;
@@ -124,7 +149,7 @@ public class LanternPedestalBlockEntity extends BlockEntity {
 
     public ItemStack swapCore(ItemStack incoming) {
         ItemStack old = this.core;
-        this.core = incoming.copyWithCount(1);
+        this.core = incoming.isEmpty() ? ItemStack.EMPTY : incoming.copyWithCount(1);
         if (hasMatchingPermanentCore() && this.lantern.getItem() instanceof DomainLanternItem) {
             LanternFuelComponent data = DomainLanternItem.getFuelData(this.lantern);
             if (!data.enabled()) {
@@ -142,20 +167,6 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         return old;
     }
 
-    public boolean toggleMountedLantern() {
-        if (!(lantern.getItem() instanceof DomainLanternItem)) {
-            return false;
-        }
-        LanternFuelComponent data = DomainLanternItem.getFuelData(lantern);
-        boolean next = !data.enabled();
-        if (next && !data.hasFuel() && !hasMatchingPermanentCore()) {
-            return false;
-        }
-        DomainLanternItem.setFuelData(lantern, hasMatchingPermanentCore() ? data.withEnabledForce(next) : data.withEnabled(next));
-        syncBlockStateAndClient();
-        return next;
-    }
-
     public static void serverTick(Level level, BlockPos pos, BlockState state, LanternPedestalBlockEntity be) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -166,13 +177,15 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         }
 
         if (be.lantern.isEmpty() || !(be.lantern.getItem() instanceof DomainLanternItem lanternItem)) {
-            be.updateBlockStateFlags(false, be.hasCore());
+            be.updateBlockStateFlags(false, be.hasCore(), LanternPedestalBlock.MountedLanternType.NONE);
             return;
         }
 
+        LanternPedestalBlock.MountedLanternType mountedType = LanternPedestalBlock.MountedLanternType.fromStack(be.lantern);
+
         // Redstone pause support
         if (serverLevel.hasNeighborSignal(pos)) {
-            be.updateBlockStateFlags(false, be.hasCore());
+            be.updateBlockStateFlags(false, be.hasCore(), mountedType);
             return;
         }
 
@@ -194,7 +207,7 @@ public class LanternPedestalBlockEntity extends BlockEntity {
 
         boolean shouldRun = permanent ? fuelData.enabled() : fuelData.isActive();
         if (!shouldRun) {
-            be.updateBlockStateFlags(false, be.hasCore());
+            be.updateBlockStateFlags(false, be.hasCore(), mountedType);
             return;
         }
 
@@ -228,7 +241,7 @@ public class LanternPedestalBlockEntity extends BlockEntity {
             }
         }
 
-        be.updateBlockStateFlags(true, be.hasCore());
+        be.updateBlockStateFlags(true, be.hasCore(), mountedType);
     }
 
     private boolean executePedestalDomains(
@@ -258,7 +271,6 @@ public class LanternPedestalBlockEntity extends BlockEntity {
             case "omni" -> {
                 boolean any = false;
                 LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lantern);
-                // Area-compatible active amalgam effects (Amethyst & Sky are player-only and gracefully skipped)
                 if (fuelData.hasFuel() || permanent) {
                     List<String> effects = fuelData.activeEffects();
                     for (String effId : effects) {
@@ -279,7 +291,7 @@ public class LanternPedestalBlockEntity extends BlockEntity {
                                 any = true;
                             }
                             default -> {
-                                // Amethyst / Sky are personal-only
+                                // Amethyst & Sky are personal-only
                             }
                         }
                     }
@@ -362,35 +374,46 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         return null;
     }
 
-    private void updateBlockStateFlags(boolean lit, boolean hasCore) {
+    private void updateBlockStateFlags(
+            boolean lit,
+            boolean hasCore,
+            LanternPedestalBlock.MountedLanternType mountedType
+    ) {
         if (level == null) {
             return;
         }
         BlockState state = getBlockState();
         if (state.getBlock() instanceof LanternPedestalBlock
-                && (state.getValue(LanternPedestalBlock.LIT) != lit || state.getValue(LanternPedestalBlock.HAS_CORE) != hasCore)) {
-            level.setBlock(worldPosition, state.setValue(LanternPedestalBlock.LIT, lit).setValue(LanternPedestalBlock.HAS_CORE, hasCore), Block.UPDATE_ALL);
+                && (state.getValue(LanternPedestalBlock.LIT) != lit
+                        || state.getValue(LanternPedestalBlock.HAS_CORE) != hasCore
+                        || state.getValue(LanternPedestalBlock.LANTERN) != mountedType)) {
+            BlockState next = state
+                    .setValue(LanternPedestalBlock.LIT, lit)
+                    .setValue(LanternPedestalBlock.HAS_CORE, hasCore)
+                    .setValue(LanternPedestalBlock.LANTERN, mountedType);
+            level.setBlock(worldPosition, next, Block.UPDATE_ALL);
         }
     }
 
-    private void syncBlockStateAndClient() {
+    public void syncBlockStateAndClient() {
         setChanged();
         if (level == null || level.isClientSide()) {
             return;
         }
-        boolean lit = false;
-        if (!lantern.isEmpty() && lantern.getItem() instanceof DomainLanternItem && !level.hasNeighborSignal(worldPosition)) {
-            LanternFuelComponent data = DomainLanternItem.getFuelData(lantern);
-            lit = hasMatchingPermanentCore() ? data.enabled() : data.isActive();
-        }
-        updateBlockStateFlags(lit, hasCore());
+        BlockState oldState = getBlockState();
+        LanternPedestalBlock.MountedLanternType mountedType = LanternPedestalBlock.MountedLanternType.fromStack(lantern);
+        boolean lit = isCurrentlyRunning();
+        updateBlockStateFlags(lit, hasCore(), mountedType);
         BlockState currentState = getBlockState();
-        level.sendBlockUpdated(worldPosition, currentState, currentState, Block.UPDATE_ALL);
+        level.sendBlockUpdated(worldPosition, oldState, currentState, Block.UPDATE_ALL);
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        // Always write explicit presence flags so update packets are NEVER empty when both slots are cleared!
+        tag.putBoolean("HasLantern", !lantern.isEmpty());
+        tag.putBoolean("HasCore", !core.isEmpty());
         if (!lantern.isEmpty()) {
             tag.put("Lantern", lantern.save(registries));
         }
@@ -402,8 +425,14 @@ public class LanternPedestalBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        lantern = tag.contains("Lantern") ? ItemStack.parseOptional(registries, tag.getCompound("Lantern")) : ItemStack.EMPTY;
-        core = tag.contains("Core") ? ItemStack.parseOptional(registries, tag.getCompound("Core")) : ItemStack.EMPTY;
+        boolean hasL = tag.contains("HasLantern") ? tag.getBoolean("HasLantern") : tag.contains("Lantern");
+        boolean hasC = tag.contains("HasCore") ? tag.getBoolean("HasCore") : tag.contains("Core");
+        lantern = (hasL && tag.contains("Lantern"))
+                ? ItemStack.parseOptional(registries, tag.getCompound("Lantern"))
+                : ItemStack.EMPTY;
+        core = (hasC && tag.contains("Core"))
+                ? ItemStack.parseOptional(registries, tag.getCompound("Core"))
+                : ItemStack.EMPTY;
     }
 
     @Override
@@ -411,6 +440,22 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         CompoundTag tag = new CompoundTag();
         saveAdditional(tag, registries);
         return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider lookupProvider) {
+        loadAdditional(tag, lookupProvider);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider lookupProvider) {
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) {
+            loadAdditional(tag, lookupProvider);
+        } else {
+            this.lantern = ItemStack.EMPTY;
+            this.core = ItemStack.EMPTY;
+        }
     }
 
     @Nullable

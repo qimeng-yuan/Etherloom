@@ -1,0 +1,4 @@
+{
+  "parent": "etherloom:block/template_mounted_lantern",
+  "textures": { "lantern": "etherloom:block/mounted_lantern_potion" }
+}
