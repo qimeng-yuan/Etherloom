@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.client;
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.modules.lantern.block.LanternBlocks;
+import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -80,5 +81,6 @@ public final class LanternClientSetup {
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         SkyFlightHudOverlay.dispose();
         SmoothTextRenderer.clearCache();
+        LanternPedestalBlockEntity.clearClientTracking();
     }
 }

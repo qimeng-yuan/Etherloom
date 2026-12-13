@@ -382,6 +382,7 @@ public final class LanternGuiController {
             case TOGGLE_VERDANT_GROWTH -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 0);
             case TOGGLE_VERDANT_SATIATION -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 1);
             case TOGGLE_VERDANT_HARVEST -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 2);
+            case TOGGLE_VERDANT_TRAMPLE -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 3);
             case SET_VERDANT_RADIUS -> handleSetVerdantRadius(lanternStack, lanternItem, payload.arg1());
             case CLEAR_VERDANT_CHEST -> handleClearVerdantChest(player, lanternStack, lanternItem);
             default -> "";
@@ -1288,12 +1289,14 @@ public final class LanternGuiController {
         LanternVerdantComponent next = switch (featureIdx) {
             case 0 -> cur.withGrowthEnabled(!cur.growthEnabled());
             case 1 -> cur.withSatiationEnabled(!cur.satiationEnabled());
-            default -> cur.withAutoHarvestEnabled(!cur.autoHarvestEnabled());
+            case 2 -> cur.withAutoHarvestEnabled(!cur.autoHarvestEnabled());
+            default -> cur.withPreventTrample(!cur.preventTrample());
         };
         boolean enabled = switch (featureIdx) {
             case 0 -> next.growthEnabled();
             case 1 -> next.satiationEnabled();
-            default -> next.autoHarvestEnabled();
+            case 2 -> next.autoHarvestEnabled();
+            default -> next.preventTrample();
         };
         DomainLanternItem.setVerdantData(lanternStack, next);
         playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, enabled ? 1.12f : 0.92f);
@@ -1559,7 +1562,8 @@ public final class LanternGuiController {
         TOGGLE_VERDANT_SATIATION(26),
         TOGGLE_VERDANT_HARVEST(27),
         SET_VERDANT_RADIUS(28),
-        CLEAR_VERDANT_CHEST(29);
+        CLEAR_VERDANT_CHEST(29),
+        TOGGLE_VERDANT_TRAMPLE(30);
 
         private final int id;
 

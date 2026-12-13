@@ -3,7 +3,9 @@ package com.etherloom.modules.lantern.block;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.component.LanternVerdantComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.BlazeDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.NightVisionDomainFuel;
@@ -22,6 +24,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
@@ -29,15 +32,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * BlockEntity backing {@link LanternPedestalBlock}.
@@ -62,12 +68,268 @@ public class LanternPedestalBlockEntity extends BlockEntity {
             Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST
     };
 
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> SERVER_PEDESTALS = new ConcurrentHashMap<>();
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> CLIENT_RANGE_PREVIEW_PEDESTALS = new ConcurrentHashMap<>();
+
     private ItemStack lantern = ItemStack.EMPTY;
     private ItemStack core = ItemStack.EMPTY;
+    private boolean showRange = false;
     private final Map<UUID, Long> enemyPotionTimers = new HashMap<>();
 
     public LanternPedestalBlockEntity(BlockPos pos, BlockState state) {
         super(LanternBlocks.LANTERN_PEDESTAL_BE.get(), pos, state);
+    }
+
+    public static Set<BlockPos> getClientRangePreviewPedestals(ResourceKey<Level> dimension) {
+        return CLIENT_RANGE_PREVIEW_PEDESTALS.getOrDefault(dimension, Set.of());
+    }
+
+    public static void clearClientTracking() {
+        CLIENT_RANGE_PREVIEW_PEDESTALS.clear();
+    }
+
+    public static void clearServerTracking() {
+        SERVER_PEDESTALS.clear();
+    }
+
+    /**
+     * Checks whether any loaded, actively running pedestal with a Verdant (or Verdant-fused Omni)
+     * lantern covers the given farmland position with trample protection.
+     */
+    public static boolean isFarmlandProtectedByPedestal(ServerLevel level, BlockPos farmlandPos) {
+        Set<BlockPos> positions = SERVER_PEDESTALS.get(level.dimension());
+        if (positions == null || positions.isEmpty()) {
+            return false;
+        }
+        int fx = farmlandPos.getX();
+        int fy = farmlandPos.getY();
+        int fz = farmlandPos.getZ();
+        for (BlockPos pedPos : positions) {
+            if (!level.isLoaded(pedPos)) {
+                continue;
+            }
+            if (!(level.getBlockEntity(pedPos) instanceof LanternPedestalBlockEntity be)) {
+                continue;
+            }
+            if (!be.isCurrentlyRunning() || !VerdantDomainFuel.hasVerdantTrampleEnabled(be.lantern)) {
+                continue;
+            }
+            int radius = DomainLanternItem.getVerdantData(be.lantern).radius();
+            // Crops span origin.y - 1 .. origin.y + 3, so underlying farmland sits at origin.y - 2 .. origin.y + 3
+            if (Math.abs(fx - pedPos.getX()) <= radius
+                    && Math.abs(fz - pedPos.getZ()) <= radius
+                    && fy >= pedPos.getY() - 2
+                    && fy <= pedPos.getY() + 3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Builds the exact, color-coded effect boundary list for a pedestal-mounted lantern.
+     * Shared by both the 3D {@code PedestalRangeOverlayRenderer} and the GUI legend.
+     */
+    public static List<EffectRangeSpec> collectEffectRanges(BlockPos origin, ItemStack lanternStack) {
+        if (lanternStack.isEmpty() || !(lanternStack.getItem() instanceof DomainLanternItem dl)) {
+            return List.of();
+        }
+        List<EffectRangeSpec> list = new ArrayList<>();
+        String boundId = dl.getBoundFuelId();
+        boolean isOmni = dl.isOmniLantern();
+        LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
+        LanternUpgradeComponent upgrades = isOmni
+                ? DomainLanternItem.getUpgradeData(lanternStack)
+                : ("potion".equals(boundId) ? DomainLanternItem.getUpgradeData(lanternStack) : LanternUpgradeComponent.DEFAULT);
+
+        boolean hasSoul = "soul".equals(boundId)
+                || (isOmni && fuelData.activeEffects().contains("soul") && upgrades.isEffectEnabled("soul"));
+        boolean hasBlaze = "blaze".equals(boundId)
+                || (isOmni && fuelData.activeEffects().contains("blaze") && upgrades.isEffectEnabled("blaze"));
+        boolean hasNightVision = "night_vision".equals(boundId)
+                || (isOmni && fuelData.activeEffects().contains("night_vision") && upgrades.isEffectEnabled("night_vision"));
+        boolean hasPotion = "potion".equals(boundId) || (isOmni && upgrades.potionInstalled());
+        LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(lanternStack);
+        boolean hasVerdant = "verdant".equals(boundId)
+                || (isOmni && verdant.installed() && upgrades.isEffectEnabled("verdant"));
+
+        int ox = origin.getX();
+        int oy = origin.getY();
+        int oz = origin.getZ();
+
+        if (hasSoul) {
+            double baseR = isOmni ? upgrades.soulRadius() : SoulDomainFuel.BASE_DOMAIN_RADIUS;
+            double r = baseR * SoulDomainFuel.PEDESTAL_RADIUS_MULTIPLIER;
+            list.add(new EffectRangeSpec(
+                    "soul",
+                    "lantern_fuel.etherloom.soul.short",
+                    0x38D9D9,
+                    false,
+                    r,
+                    new AABB(origin).inflate(r),
+                    0.0
+            ));
+        }
+
+        if (hasBlaze) {
+            int r = isOmni ? upgrades.blazeRadius() : 4;
+            int yReach = Math.min(6, Math.max(3, r / 2 + 1));
+            AABB clearBox = new AABB(ox - r, oy - 1, oz - r, ox + r + 1, oy + yReach + 1, oz + r + 1);
+            list.add(new EffectRangeSpec(
+                    "blaze",
+                    "lantern_fuel.etherloom.blaze.short",
+                    0xFF7B29,
+                    false,
+                    r,
+                    clearBox,
+                    0.0
+            ));
+            if (r < 8) {
+                list.add(new EffectRangeSpec(
+                        "blaze_warm",
+                        "gui.etherloom.pedestal.range.blaze_warm",
+                        0xF59E0B,
+                        false,
+                        8.0,
+                        new AABB(origin).inflate(8.0),
+                        0.0
+                ));
+            }
+        }
+
+        if (hasNightVision) {
+            list.add(new EffectRangeSpec(
+                    "night_vision",
+                    "lantern_fuel.etherloom.night_vision.short",
+                    0xE11D48,
+                    false,
+                    24.0,
+                    new AABB(origin).inflate(24.0),
+                    0.0
+            ));
+        }
+
+        if (hasPotion) {
+            LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+            if (potions.playerModuleEnabled()) {
+                double pr = PotionDomainFuel.PEDESTAL_PLAYER_BUFF_RADIUS;
+                list.add(new EffectRangeSpec(
+                        "potion_player",
+                        "gui.etherloom.potion.short_player",
+                        0xD946EF,
+                        false,
+                        pr,
+                        new AABB(origin).inflate(pr),
+                        0.0
+                ));
+            }
+            if (upgrades.isPotionEnemyUnlocked() && potions.enemyModuleEnabled()) {
+                int er = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
+                if (er > 0) {
+                    list.add(new EffectRangeSpec(
+                            "potion_enemy",
+                            "gui.etherloom.potion.short_enemy",
+                            0xF43F5E,
+                            true,
+                            er,
+                            new AABB(origin).inflate(er),
+                            er
+                    ));
+                }
+            }
+        }
+
+        if (hasVerdant && verdant.hasAnyFeatureEnabled()) {
+            int r = verdant.radius();
+            AABB farmBox = new AABB(ox - r, oy - 1, oz - r, ox + r + 1, oy + 4, oz + r + 1);
+            list.add(new EffectRangeSpec(
+                    "verdant",
+                    "lantern_fuel.etherloom.verdant.short",
+                    0x22C55E,
+                    false,
+                    r,
+                    farmBox,
+                    0.0
+            ));
+        }
+
+        return list;
+    }
+
+    public boolean isShowRange() {
+        return showRange;
+    }
+
+    public boolean toggleShowRange() {
+        this.showRange = !this.showRange;
+        syncBlockStateAndClient();
+        return this.showRange;
+    }
+
+    private void syncClientTracking() {
+        if (level != null && level.isClientSide()) {
+            ResourceKey<Level> dim = level.dimension();
+            if (showRange && !isRemoved()) {
+                CLIENT_RANGE_PREVIEW_PEDESTALS
+                        .computeIfAbsent(dim, k -> ConcurrentHashMap.newKeySet())
+                        .add(worldPosition.immutable());
+            } else {
+                Set<BlockPos> set = CLIENT_RANGE_PREVIEW_PEDESTALS.get(dim);
+                if (set != null) {
+                    set.remove(worldPosition);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) {
+            if (level.isClientSide()) {
+                syncClientTracking();
+            } else {
+                SERVER_PEDESTALS
+                        .computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet())
+                        .add(worldPosition.immutable());
+            }
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null) {
+            if (level.isClientSide()) {
+                Set<BlockPos> set = CLIENT_RANGE_PREVIEW_PEDESTALS.get(level.dimension());
+                if (set != null) {
+                    set.remove(worldPosition);
+                }
+            } else {
+                Set<BlockPos> set = SERVER_PEDESTALS.get(level.dimension());
+                if (set != null) {
+                    set.remove(worldPosition);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        if (level != null) {
+            if (level.isClientSide()) {
+                Set<BlockPos> set = CLIENT_RANGE_PREVIEW_PEDESTALS.get(level.dimension());
+                if (set != null) {
+                    set.remove(worldPosition);
+                }
+            } else {
+                Set<BlockPos> set = SERVER_PEDESTALS.get(level.dimension());
+                if (set != null) {
+                    set.remove(worldPosition);
+                }
+            }
+        }
     }
 
     public static boolean canMountLantern(ItemStack stack) {
@@ -414,6 +676,7 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         // Always write explicit presence flags so update packets are NEVER empty when both slots are cleared!
         tag.putBoolean("HasLantern", !lantern.isEmpty());
         tag.putBoolean("HasCore", !core.isEmpty());
+        tag.putBoolean("ShowRange", showRange);
         if (!lantern.isEmpty()) {
             tag.put("Lantern", lantern.save(registries));
         }
@@ -433,6 +696,8 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         core = (hasC && tag.contains("Core"))
                 ? ItemStack.parseOptional(registries, tag.getCompound("Core"))
                 : ItemStack.EMPTY;
+        showRange = tag.getBoolean("ShowRange");
+        syncClientTracking();
     }
 
     @Override
@@ -455,6 +720,8 @@ public class LanternPedestalBlockEntity extends BlockEntity {
         } else {
             this.lantern = ItemStack.EMPTY;
             this.core = ItemStack.EMPTY;
+            this.showRange = false;
+            syncClientTracking();
         }
     }
 
@@ -462,5 +729,16 @@ public class LanternPedestalBlockEntity extends BlockEntity {
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    public record EffectRangeSpec(
+            String id,
+            String labelKey,
+            int colorRgb,
+            boolean spherical,
+            double radiusDisplay,
+            AABB box,
+            double sphereRadius
+    ) {
     }
 }

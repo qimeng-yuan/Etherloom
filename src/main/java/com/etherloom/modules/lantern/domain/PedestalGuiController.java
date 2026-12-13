@@ -43,7 +43,7 @@ public final class PedestalGuiController {
         LanternPedestalBlockEntity be = resolveValidPedestal(player, pos);
         if (be == null) {
             PacketDistributor.sendToPlayer(player, new PedestalGuiSyncPayload(
-                    false, pos, ItemStack.EMPTY, ItemStack.EMPTY, true, "__CLOSE__"
+                    false, pos, ItemStack.EMPTY, ItemStack.EMPTY, true, false, "__CLOSE__"
             ));
             return;
         }
@@ -68,6 +68,7 @@ public final class PedestalGuiController {
             case REMOVE_LANTERN -> handleRemoveLantern(player, be);
             case INSERT_CORE -> handleInsertCore(player, be, payload.arg1());
             case REMOVE_CORE -> handleRemoveCore(player, be);
+            case TOGGLE_SHOW_RANGE -> handleToggleShowRange(player, be);
             default -> "";
         };
 
@@ -147,6 +148,14 @@ public final class PedestalGuiController {
         return "gui.etherloom.pedestal.feedback.core_removed";
     }
 
+    private static String handleToggleShowRange(ServerPlayer player, LanternPedestalBlockEntity be) {
+        boolean next = be.toggleShowRange();
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, next ? 1.12f : 0.92f);
+        return next
+                ? "gui.etherloom.pedestal.feedback.range_on"
+                : "gui.etherloom.pedestal.feedback.range_off";
+    }
+
     @Nullable
     public static LanternPedestalBlockEntity resolveValidPedestal(ServerPlayer player, BlockPos pos) {
         if (player == null || pos == null) {
@@ -172,6 +181,7 @@ public final class PedestalGuiController {
                 be.getLantern().copy(),
                 be.getCore().copy(),
                 be.isRedstonePaused(),
+                be.isShowRange(),
                 feedbackKey
         ));
     }
@@ -186,7 +196,8 @@ public final class PedestalGuiController {
         REMOVE_LANTERN(2),
         INSERT_CORE(3),
         REMOVE_CORE(4),
-        OPEN_LANTERN_GUI(5);
+        OPEN_LANTERN_GUI(5),
+        TOGGLE_SHOW_RANGE(6);
 
         private final int id;
 

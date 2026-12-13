@@ -4,7 +4,6 @@ import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
@@ -19,20 +18,36 @@ public record PedestalGuiSyncPayload(
         ItemStack mountedLantern,
         ItemStack socketedCore,
         boolean redstonePaused,
+        boolean showRange,
         String feedbackKey
 ) implements CustomPacketPayload {
 
     public static final Type<PedestalGuiSyncPayload> TYPE = new Type<>(ModConstants.id("pedestal_gui_sync"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, PedestalGuiSyncPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, PedestalGuiSyncPayload::openIfClosed,
-            BlockPos.STREAM_CODEC, PedestalGuiSyncPayload::pedestalPos,
-            ItemStack.OPTIONAL_STREAM_CODEC, PedestalGuiSyncPayload::mountedLantern,
-            ItemStack.OPTIONAL_STREAM_CODEC, PedestalGuiSyncPayload::socketedCore,
-            ByteBufCodecs.BOOL, PedestalGuiSyncPayload::redstonePaused,
-            ByteBufCodecs.STRING_UTF8, PedestalGuiSyncPayload::feedbackKey,
-            PedestalGuiSyncPayload::new
-    );
+    public static final StreamCodec<RegistryFriendlyByteBuf, PedestalGuiSyncPayload> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public PedestalGuiSyncPayload decode(RegistryFriendlyByteBuf buf) {
+            boolean open = buf.readBoolean();
+            BlockPos pos = buf.readBlockPos();
+            ItemStack lantern = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+            ItemStack core = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+            boolean redstone = buf.readBoolean();
+            boolean showRange = buf.readBoolean();
+            String feedback = buf.readUtf(256);
+            return new PedestalGuiSyncPayload(open, pos, lantern, core, redstone, showRange, feedback);
+        }
+
+        @Override
+        public void encode(RegistryFriendlyByteBuf buf, PedestalGuiSyncPayload val) {
+            buf.writeBoolean(val.openIfClosed());
+            buf.writeBlockPos(val.pedestalPos());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, val.mountedLantern());
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, val.socketedCore());
+            buf.writeBoolean(val.redstonePaused());
+            buf.writeBoolean(val.showRange());
+            buf.writeUtf(val.feedbackKey(), 256);
+        }
+    };
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

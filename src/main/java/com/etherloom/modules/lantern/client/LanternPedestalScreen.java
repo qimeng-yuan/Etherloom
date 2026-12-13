@@ -5,6 +5,7 @@ import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
+import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity.EffectRangeSpec;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.domain.PedestalGuiController;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
@@ -36,8 +37,8 @@ import java.util.List;
 public class LanternPedestalScreen extends ThrottledScreen {
 
     private static final float PANEL_W = 342.0f;
-    private static final float PANEL_H = 250.0f;
-    private static final float TOP_BAR_H = 34.0f;
+    private static final float PANEL_H = 266.0f;
+    private static final float TOP_BAR_H = 32.0f;
 
     // Clean Daylight Settings Palette (matched to LanternScreen)
     private static final int COL_TOP_BAR = 0xFFF0F3F8;
@@ -66,6 +67,9 @@ public class LanternPedestalScreen extends ThrottledScreen {
     private static final int COL_TEXT_SECONDARY = 0xFF526075;
     private static final int COL_TEXT_MUTED = 0xFF8A97AB;
 
+    private static final int COL_SWITCH_OFF = 0xFFCFD6E2;
+    private static final int COL_INFO_BADGE = 0xFFC5CDD9;
+
     private static final int COL_DANGER_TEXT = 0xFFC83737;
     private static final int COL_DANGER_BG_HOVER = 0xFFFEECEC;
     private static final int COL_DANGER_BORDER_HOVER = 0xFFF5B8B8;
@@ -81,8 +85,10 @@ public class LanternPedestalScreen extends ThrottledScreen {
     private ItemStack mountedLantern;
     private ItemStack socketedCore;
     private boolean redstonePaused;
+    private boolean showRange;
 
     private float openAnim = 0.0f;
+    private float rangeSwitchAnim;
     private boolean closing = false;
     private long lastPollMs = 0L;
 
@@ -100,13 +106,16 @@ public class LanternPedestalScreen extends ThrottledScreen {
             BlockPos pedestalPos,
             ItemStack mountedLantern,
             ItemStack socketedCore,
-            boolean redstonePaused
+            boolean redstonePaused,
+            boolean showRange
     ) {
         super(Component.translatable("gui.etherloom.pedestal.title"));
         this.pedestalPos = pedestalPos;
         this.mountedLantern = mountedLantern != null ? mountedLantern.copy() : ItemStack.EMPTY;
         this.socketedCore = socketedCore != null ? socketedCore.copy() : ItemStack.EMPTY;
         this.redstonePaused = redstonePaused;
+        this.showRange = showRange;
+        this.rangeSwitchAnim = showRange ? 1.0f : 0.0f;
     }
 
     public BlockPos pedestalPos() {
@@ -117,11 +126,13 @@ public class LanternPedestalScreen extends ThrottledScreen {
             ItemStack updatedLantern,
             ItemStack updatedCore,
             boolean updatedRedstonePaused,
+            boolean updatedShowRange,
             String newFeedbackKey
     ) {
         this.mountedLantern = updatedLantern != null ? updatedLantern.copy() : ItemStack.EMPTY;
         this.socketedCore = updatedCore != null ? updatedCore.copy() : ItemStack.EMPTY;
         this.redstonePaused = updatedRedstonePaused;
+        this.showRange = updatedShowRange;
         if (newFeedbackKey != null && !newFeedbackKey.isEmpty()) {
             this.feedbackKey = newFeedbackKey;
             this.feedbackTimeMs = System.currentTimeMillis();
@@ -229,11 +240,12 @@ public class LanternPedestalScreen extends ThrottledScreen {
 
         float cardX = panelX + 12.0f;
         float cardW = PANEL_W - 24.0f;
-        float lanternCardY = panelY + TOP_BAR_H + 10.0f;
-        float cardH = 94.0f;
+        float lanternCardY = panelY + TOP_BAR_H + 8.0f;
+        float cardH = 85.0f;
 
         renderLanternCard(graphics, mouseX, mouseY, cardX, lanternCardY, cardW, cardH);
-        renderCoreCard(graphics, mouseX, mouseY, cardX, lanternCardY + cardH + 8.0f, cardW, cardH);
+        renderCoreCard(graphics, mouseX, mouseY, cardX, lanternCardY + cardH + 6.0f, cardW, cardH);
+        renderRangePreviewCard(graphics, mouseX, mouseY, dt, cardX, lanternCardY + (cardH + 6.0f) * 2.0f, cardW, 38.0f);
         renderFeedbackToast(graphics, nowMs);
 
         graphics.pose().popPose();
@@ -246,21 +258,21 @@ public class LanternPedestalScreen extends ThrottledScreen {
     private void renderTopBar(GuiGraphics graphics, int mouseX, int mouseY) {
         // Pedestal icon + title
         graphics.pose().pushPose();
-        graphics.pose().translate(panelX + 10.0f, panelY + 9.0f, 0.0f);
+        graphics.pose().translate(panelX + 10.0f, panelY + 8.0f, 0.0f);
         graphics.pose().scale(0.95f, 0.95f, 1.0f);
         graphics.renderItem(pedestalIcon, 0, 0);
         graphics.pose().popPose();
 
         String titleText = Component.translatable("gui.etherloom.pedestal.title").getString();
         float titleX = panelX + 30.0f;
-        SmoothTextRenderer.drawString(graphics, titleText, titleX, panelY + 10.5f, FONT_HEADING, true, COL_TEXT_PRIMARY);
+        SmoothTextRenderer.drawString(graphics, titleText, titleX, panelY + 9.5f, FONT_HEADING, true, COL_TEXT_PRIMARY);
 
         // Coordinate badge
         float titleW = SmoothTextRenderer.measureWidth(titleText, FONT_HEADING, true);
         String coordText = pedestalPos.getX() + " · " + pedestalPos.getY() + " · " + pedestalPos.getZ();
         float coordW = SmoothTextRenderer.measureWidth(coordText, FONT_TINY, false) + 10.0f;
         float coordX = titleX + titleW + 8.0f;
-        float coordY = panelY + 10.0f;
+        float coordY = panelY + 9.0f;
         SmoothVectorGui.drawRoundedCard(graphics, coordX, coordY, coordW, 14.0f, 7.0f, 0xFFE8EDF5, 0xFFD9E1EE);
         SmoothTextRenderer.drawCenteredString(graphics, coordText, coordX + coordW * 0.5f, coordY + 3.1f, FONT_TINY, false, COL_TEXT_MUTED);
 
@@ -310,7 +322,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
         String statusStr = Component.translatable(statusKey).getString();
         float statusW = SmoothTextRenderer.measureWidth(statusStr, FONT_SMALL, true) + 14.0f;
         float statusX = closeX - 6.0f - statusW;
-        float statusY = panelY + 9.0f;
+        float statusY = panelY + 8.0f;
         SmoothVectorGui.drawRoundedCard(graphics, statusX, statusY, statusW, 16.0f, 8.0f, pillBg, pillBorder);
         SmoothTextRenderer.drawCenteredString(graphics, statusStr, statusX + statusW * 0.5f, statusY + 3.6f, FONT_SMALL, true, pillFg);
     }
@@ -322,15 +334,15 @@ public class LanternPedestalScreen extends ThrottledScreen {
         boolean permanent = hasMatchingCore();
 
         // Showcase slot
-        float slotSize = 28.0f;
+        float slotSize = 26.0f;
         float slotX = x + 10.0f;
-        float slotY = y + 9.0f;
+        float slotY = y + 7.5f;
         int slotBg = hasLantern ? (permanent ? COL_EMERALD_SOFT : COL_BLUE_SOFT) : 0xFFF6F8FC;
         int slotBorder = hasLantern ? (permanent ? COL_EMERALD_BORDER : 0xFFC5DCFD) : COL_DIVIDER;
-        SmoothVectorGui.drawRoundedCard(graphics, slotX, slotY, slotSize, slotSize, 7.0f, slotBg, slotBorder);
+        SmoothVectorGui.drawRoundedCard(graphics, slotX, slotY, slotSize, slotSize, 6.5f, slotBg, slotBorder);
 
         if (hasLantern) {
-            drawScaledItem(graphics, mountedLantern, slotX + 4.0f, slotY + 4.0f, 1.25f);
+            drawScaledItem(graphics, mountedLantern, slotX + 3.5f, slotY + 3.5f, 1.18f);
             if (isHover(mouseX, mouseY, slotX, slotY, slotSize, slotSize)) {
                 List<Component> lines = new ArrayList<>();
                 lines.add(mountedLantern.getHoverName());
@@ -344,7 +356,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
                 queueTooltip(lines);
             }
         } else {
-            SmoothTextRenderer.drawCenteredString(graphics, "—", slotX + slotSize * 0.5f, slotY + 9.0f, FONT_BODY, false, COL_TEXT_MUTED);
+            SmoothTextRenderer.drawCenteredString(graphics, "—", slotX + slotSize * 0.5f, slotY + 8.0f, FONT_BODY, false, COL_TEXT_MUTED);
         }
 
         // Right-side action buttons when a lantern is mounted
@@ -353,7 +365,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
             String removeLabel = Component.translatable("gui.etherloom.pedestal.btn.remove_lantern").getString();
             float removeW = Math.max(36.0f, SmoothTextRenderer.measureWidth(removeLabel, FONT_SMALL, false) + 14.0f);
             float removeX = x + w - 10.0f - removeW;
-            float btnY = y + 13.0f;
+            float btnY = y + 10.5f;
             float btnH = 20.0f;
             renderActionPill(graphics, mouseX, mouseY, removeX, btnY, removeW, btnH,
                     removeLabel, null, PillStyle.DANGER_SOFT, () -> {
@@ -379,7 +391,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
                 ? mountedLantern.getHoverName().getString()
                 : Component.translatable("gui.etherloom.pedestal.lantern_empty").getString();
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(title, maxTextW, FONT_BODY, true),
-                textX, y + 11.0f, FONT_BODY, true, hasLantern ? COL_TEXT_PRIMARY : COL_TEXT_SECONDARY);
+                textX, y + 9.0f, FONT_BODY, true, hasLantern ? COL_TEXT_PRIMARY : COL_TEXT_SECONDARY);
 
         String sub;
         int subCol;
@@ -401,19 +413,19 @@ public class LanternPedestalScreen extends ThrottledScreen {
             }
         }
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(sub, maxTextW, FONT_TINY, false),
-                textX, y + 24.0f, FONT_TINY, false, subCol);
+                textX, y + 22.0f, FONT_TINY, false, subCol);
 
         // Section divider
         float hair = Math.max(0.55f, SmoothVectorGui.pixelUnit());
-        SmoothVectorGui.fillRect(graphics, x + 10.0f, y + 44.0f, w - 20.0f, hair, COL_DIVIDER);
+        SmoothVectorGui.fillRect(graphics, x + 10.0f, y + 39.5f, w - 20.0f, hair, COL_DIVIDER);
 
         // Inventory strip header + clickable slots
         SmoothTextRenderer.drawString(graphics,
                 Component.translatable("gui.etherloom.pedestal.lantern_inv_hint"),
-                x + 10.0f, y + 48.5f, FONT_TINY, false, COL_TEXT_MUTED);
+                x + 10.0f, y + 43.0f, FONT_TINY, false, COL_TEXT_MUTED);
 
         List<InvSlotItem> invLanterns = collectInventoryLanterns();
-        float stripY = y + 61.5f;
+        float stripY = y + 55.0f;
         if (invLanterns.isEmpty()) {
             SmoothVectorGui.drawRoundedCard(graphics, x + 10.0f, stripY, w - 20.0f, 23.0f, 6.0f, 0xFFF7F9FC, 0xFFEAEFF7);
             SmoothTextRenderer.drawCenteredString(graphics,
@@ -432,9 +444,9 @@ public class LanternPedestalScreen extends ThrottledScreen {
         boolean matches = hasMatchingCore();
 
         // Showcase slot
-        float slotSize = 28.0f;
+        float slotSize = 26.0f;
         float slotX = x + 10.0f;
-        float slotY = y + 9.0f;
+        float slotY = y + 7.5f;
         int slotBg;
         int slotBorder;
         if (!hasCore) {
@@ -450,10 +462,10 @@ public class LanternPedestalScreen extends ThrottledScreen {
             slotBg = COL_BLUE_SOFT;
             slotBorder = 0xFFC5DCFD;
         }
-        SmoothVectorGui.drawRoundedCard(graphics, slotX, slotY, slotSize, slotSize, 7.0f, slotBg, slotBorder);
+        SmoothVectorGui.drawRoundedCard(graphics, slotX, slotY, slotSize, slotSize, 6.5f, slotBg, slotBorder);
 
         if (hasCore) {
-            drawScaledItem(graphics, socketedCore, slotX + 4.0f, slotY + 4.0f, 1.25f);
+            drawScaledItem(graphics, socketedCore, slotX + 3.5f, slotY + 3.5f, 1.18f);
             if (isHover(mouseX, mouseY, slotX, slotY, slotSize, slotSize)) {
                 List<Component> lines = new ArrayList<>();
                 lines.add(socketedCore.getHoverName());
@@ -467,7 +479,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
                 queueTooltip(lines);
             }
         } else {
-            SmoothTextRenderer.drawCenteredString(graphics, "✦", slotX + slotSize * 0.5f, slotY + 8.5f, FONT_BODY, false, COL_TEXT_MUTED);
+            SmoothTextRenderer.drawCenteredString(graphics, "✦", slotX + slotSize * 0.5f, slotY + 7.5f, FONT_BODY, false, COL_TEXT_MUTED);
         }
 
         // Remove Core action button
@@ -476,7 +488,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
             String removeLabel = Component.translatable("gui.etherloom.pedestal.btn.remove_core").getString();
             float removeW = Math.max(48.0f, SmoothTextRenderer.measureWidth(removeLabel, FONT_SMALL, false) + 14.0f);
             float removeX = x + w - 10.0f - removeW;
-            float btnY = y + 13.0f;
+            float btnY = y + 10.5f;
             float btnH = 20.0f;
             renderActionPill(graphics, mouseX, mouseY, removeX, btnY, removeW, btnH,
                     removeLabel, null, PillStyle.DANGER_SOFT, () -> {
@@ -493,7 +505,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
                 ? socketedCore.getHoverName().getString()
                 : Component.translatable("gui.etherloom.pedestal.core_empty").getString();
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(title, maxTextW, FONT_BODY, true),
-                textX, y + 11.0f, FONT_BODY, true, hasCore ? COL_TEXT_PRIMARY : COL_TEXT_SECONDARY);
+                textX, y + 9.0f, FONT_BODY, true, hasCore ? COL_TEXT_PRIMARY : COL_TEXT_SECONDARY);
 
         String sub;
         int subCol;
@@ -511,19 +523,19 @@ public class LanternPedestalScreen extends ThrottledScreen {
             subCol = COL_BLUE_TEXT;
         }
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(sub, maxTextW, FONT_TINY, false),
-                textX, y + 24.0f, FONT_TINY, false, subCol);
+                textX, y + 22.0f, FONT_TINY, false, subCol);
 
         // Section divider
         float hair = Math.max(0.55f, SmoothVectorGui.pixelUnit());
-        SmoothVectorGui.fillRect(graphics, x + 10.0f, y + 44.0f, w - 20.0f, hair, COL_DIVIDER);
+        SmoothVectorGui.fillRect(graphics, x + 10.0f, y + 39.5f, w - 20.0f, hair, COL_DIVIDER);
 
         // Inventory strip header + clickable core slots
         SmoothTextRenderer.drawString(graphics,
                 Component.translatable("gui.etherloom.pedestal.core_inv_hint"),
-                x + 10.0f, y + 48.5f, FONT_TINY, false, COL_TEXT_MUTED);
+                x + 10.0f, y + 43.0f, FONT_TINY, false, COL_TEXT_MUTED);
 
         List<InvSlotItem> invCores = collectInventoryCores();
-        float stripY = y + 61.5f;
+        float stripY = y + 55.0f;
         if (invCores.isEmpty()) {
             SmoothVectorGui.drawRoundedCard(graphics, x + 10.0f, stripY, w - 20.0f, 23.0f, 6.0f, 0xFFF7F9FC, 0xFFEAEFF7);
             SmoothTextRenderer.drawCenteredString(graphics,
@@ -532,6 +544,108 @@ public class LanternPedestalScreen extends ThrottledScreen {
         } else {
             renderInventorySlotStrip(graphics, mouseX, mouseY, x + 10.0f, stripY, invCores, true);
         }
+    }
+
+    private void renderRangePreviewCard(GuiGraphics graphics, int mouseX, int mouseY, float dt, float x, float y, float w, float h) {
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, h, 9.0f, COL_WHITE, COL_CARD_BORDER);
+
+        // Animated iOS switch on the right
+        float target = showRange ? 1.0f : 0.0f;
+        float lerp = 1.0f - (float) Math.exp(-15.0 * dt);
+        rangeSwitchAnim = Mth.lerp(lerp, rangeSwitchAnim, target);
+        if (Math.abs(rangeSwitchAnim - target) < 0.005f) {
+            rangeSwitchAnim = target;
+        }
+
+        float swW = 29.0f;
+        float swH = 15.5f;
+        float swX = x + w - 10.0f - swW;
+        float swY = y + (h - swH) * 0.5f;
+        int trackCol = blendColor(COL_SWITCH_OFF, COL_BLUE, rangeSwitchAnim);
+        SmoothVectorGui.fillRoundedRect(graphics, swX, swY, swW, swH, swH * 0.5f, trackCol);
+        float knobR = (swH - 3.6f) * 0.5f;
+        float knobX = Mth.lerp(rangeSwitchAnim, swX + 1.8f + knobR, swX + swW - 1.8f - knobR);
+        float knobY = swY + swH * 0.5f;
+        SmoothVectorGui.fillCircle(graphics, knobX, knobY + 0.4f, knobR + 0.5f, 0x22000000);
+        SmoothVectorGui.fillCircle(graphics, knobX, knobY, knobR, COL_WHITE);
+        regions.add(new InteractiveRegion(swX - 2.0f, swY - 2.0f, swW + 4.0f, swH + 4.0f, () -> {
+            playUiClick(showRange ? 0.92f : 1.12f);
+            sendAction(PedestalGuiController.Action.TOGGLE_SHOW_RANGE);
+        }));
+
+        // Info badge beside switch
+        float infoX = swX - 18.0f;
+        float infoY = y + (h - 11.0f) * 0.5f;
+        boolean infoHover = isHover(mouseX, mouseY, infoX, infoY, 11.0f, 11.0f);
+        SmoothVectorGui.drawInfoIcon(graphics, infoX + 5.5f, infoY + 5.5f, 5.2f,
+                infoHover ? COL_BLUE : COL_INFO_BADGE, COL_WHITE);
+        if (infoHover) {
+            queueTooltip(List.of(Component.translatable("gui.etherloom.pedestal.tip.show_range")));
+        }
+
+        // Title
+        SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.pedestal.row.show_range"),
+                x + 11.0f, y + 6.5f, FONT_BODY, true, COL_TEXT_PRIMARY);
+
+        // Live color-coded legend for every active effect range
+        List<EffectRangeSpec> specs = LanternPedestalBlockEntity.collectEffectRanges(pedestalPos, mountedLantern);
+        float legendMaxX = infoX - 8.0f;
+        float lx = x + 11.0f;
+        float ly = y + 21.5f;
+
+        if (specs.isEmpty()) {
+            String hint = Component.translatable("gui.etherloom.pedestal.range_empty_hint").getString();
+            SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(hint, legendMaxX - lx, FONT_TINY, false),
+                    lx, ly, FONT_TINY, false, COL_TEXT_MUTED);
+        } else {
+            float legendStartX = lx;
+            for (int i = 0; i < specs.size(); i++) {
+                EffectRangeSpec spec = specs.get(i);
+                String name = Component.translatable(spec.labelKey()).getString();
+                String radStr = formatRangeNumber(spec.radiusDisplay());
+                String chip = Component.translatable("gui.etherloom.pedestal.range_chip", name, radStr).getString();
+                float chipW = 7.5f + SmoothTextRenderer.measureWidth(chip, FONT_TINY, false);
+                if (lx + chipW > legendMaxX && i > 0) {
+                    SmoothTextRenderer.drawString(graphics, "…", lx, ly, FONT_TINY, false, COL_TEXT_MUTED);
+                    break;
+                }
+                SmoothVectorGui.fillCircle(graphics, lx + 2.5f, ly + 4.0f, 2.3f, 0xFF000000 | spec.colorRgb());
+                SmoothTextRenderer.drawString(graphics, chip, lx + 7.0f, ly, FONT_TINY, false, COL_TEXT_SECONDARY);
+                lx += chipW + 6.5f;
+            }
+            if (isHover(mouseX, mouseY, legendStartX, y + 18.0f, legendMaxX - legendStartX, 16.0f)) {
+                List<Component> lines = new ArrayList<>();
+                lines.add(Component.translatable("gui.etherloom.pedestal.row.show_range"));
+                for (EffectRangeSpec spec : specs) {
+                    String name = Component.translatable(spec.labelKey()).getString();
+                    String radStr = formatRangeNumber(spec.radiusDisplay());
+                    lines.add(Component.translatable(
+                            spec.spherical() ? "gui.etherloom.pedestal.range_detail_sphere" : "gui.etherloom.pedestal.range_detail_box",
+                            name, radStr
+                    ));
+                }
+                queueTooltip(lines);
+            }
+        }
+    }
+
+    private static String formatRangeNumber(double value) {
+        long rounded = Math.round(value);
+        if (Math.abs(value - rounded) < 0.05) {
+            return String.valueOf(rounded);
+        }
+        return String.format(java.util.Locale.ROOT, "%.1f", value);
+    }
+
+    private static int blendColor(int c1, int c2, float t) {
+        float clamped = Mth.clamp(t, 0.0f, 1.0f);
+        int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
+        int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
+        int a = Math.round(Mth.lerp(clamped, a1, a2));
+        int r = Math.round(Mth.lerp(clamped, r1, r2));
+        int g = Math.round(Mth.lerp(clamped, g1, g2));
+        int b = Math.round(Mth.lerp(clamped, b1, b2));
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private void renderInventorySlotStrip(

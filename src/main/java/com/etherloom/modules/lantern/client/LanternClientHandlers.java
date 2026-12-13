@@ -46,6 +46,7 @@ public final class LanternClientHandlers {
                     payload.mountedLantern(),
                     payload.socketedCore(),
                     payload.redstonePaused(),
+                    payload.showRange(),
                     payload.feedbackKey()
             );
         } else if (payload.openIfClosed()) {
@@ -53,7 +54,8 @@ public final class LanternClientHandlers {
                     payload.pedestalPos(),
                     payload.mountedLantern(),
                     payload.socketedCore(),
-                    payload.redstonePaused()
+                    payload.redstonePaused(),
+                    payload.showRange()
             ));
         }
     }

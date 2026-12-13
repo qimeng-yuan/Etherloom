@@ -14,7 +14,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("4");
+            PayloadRegistrar registrar = event.registrar("5");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,

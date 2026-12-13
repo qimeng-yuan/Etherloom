@@ -2379,6 +2379,16 @@ public class LanternScreen extends ThrottledScreen {
         );
         y += 7.0f;
 
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "verd_trample",
+                Component.translatable("gui.etherloom.verdant.row.trample"),
+                Component.translatable("gui.etherloom.verdant.tip.trample"),
+                verdant.preventTrample(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_VERDANT_TRAMPLE)
+        );
+        y += 7.0f;
+
         // Bound Container Status Card
         float chestH = 48.0f;
         SmoothVectorGui.drawFloatingCard(graphics, x, y, w, chestH, 8.5f, COL_WHITE, COL_CARD_BORDER);

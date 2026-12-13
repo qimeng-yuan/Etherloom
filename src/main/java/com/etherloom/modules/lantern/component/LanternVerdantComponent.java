@@ -23,6 +23,7 @@ public record LanternVerdantComponent(
         boolean growthEnabled,
         boolean satiationEnabled,
         boolean autoHarvestEnabled,
+        boolean preventTrample,
         String boundDim,
         boolean hasBoundChest,
         BlockPos boundPos,
@@ -35,6 +36,7 @@ public record LanternVerdantComponent(
             false,
             0,
             4,
+            true,
             true,
             true,
             true,
@@ -92,7 +94,7 @@ public record LanternVerdantComponent(
     }
 
     public boolean hasAnyFeatureEnabled() {
-        return growthEnabled || satiationEnabled || isAutoHarvestActive();
+        return growthEnabled || satiationEnabled || isAutoHarvestActive() || preventTrample;
     }
 
     public static final Codec<LanternVerdantComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -102,6 +104,7 @@ public record LanternVerdantComponent(
             Codec.BOOL.optionalFieldOf("growth_enabled", true).forGetter(LanternVerdantComponent::growthEnabled),
             Codec.BOOL.optionalFieldOf("satiation_enabled", true).forGetter(LanternVerdantComponent::satiationEnabled),
             Codec.BOOL.optionalFieldOf("auto_harvest_enabled", true).forGetter(LanternVerdantComponent::autoHarvestEnabled),
+            Codec.BOOL.optionalFieldOf("prevent_trample", true).forGetter(LanternVerdantComponent::preventTrample),
             Codec.STRING.optionalFieldOf("bound_dim", "").forGetter(LanternVerdantComponent::boundDim),
             Codec.BOOL.optionalFieldOf("has_bound_chest", false).forGetter(LanternVerdantComponent::hasBoundChest),
             BlockPos.CODEC.optionalFieldOf("bound_pos", BlockPos.ZERO).forGetter(LanternVerdantComponent::boundPos),
@@ -118,11 +121,12 @@ public record LanternVerdantComponent(
             boolean growth = fbuf.readBoolean();
             boolean sat = fbuf.readBoolean();
             boolean harvest = fbuf.readBoolean();
+            boolean trample = fbuf.readBoolean();
             String dim = fbuf.readUtf(128);
             boolean hasBound = fbuf.readBoolean();
             BlockPos pos = hasBound ? fbuf.readBlockPos() : BlockPos.ZERO;
             int face = hasBound ? fbuf.readByte() : -1;
-            return new LanternVerdantComponent(inst, lvl, rad, growth, sat, harvest, dim, hasBound, pos, face);
+            return new LanternVerdantComponent(inst, lvl, rad, growth, sat, harvest, trample, dim, hasBound, pos, face);
         }
 
         @Override
@@ -134,6 +138,7 @@ public record LanternVerdantComponent(
             fbuf.writeBoolean(val.growthEnabled());
             fbuf.writeBoolean(val.satiationEnabled());
             fbuf.writeBoolean(val.autoHarvestEnabled());
+            fbuf.writeBoolean(val.preventTrample());
             fbuf.writeUtf(val.boundDim(), 128);
             fbuf.writeBoolean(val.hasBoundChest());
             if (val.hasBoundChest()) {
@@ -145,7 +150,7 @@ public record LanternVerdantComponent(
 
     public LanternVerdantComponent withInstalled(boolean newInstalled) {
         return new LanternVerdantComponent(
-                newInstalled, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled,
+                newInstalled, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
@@ -156,35 +161,42 @@ public record LanternVerdantComponent(
         }
         int nextLvl = level + 1;
         return new LanternVerdantComponent(
-                installed, nextLvl, maxRadius(nextLvl), growthEnabled, satiationEnabled, autoHarvestEnabled,
+                installed, nextLvl, maxRadius(nextLvl), growthEnabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
 
     public LanternVerdantComponent withRadius(int newRadius) {
         return new LanternVerdantComponent(
-                installed, level, newRadius, growthEnabled, satiationEnabled, autoHarvestEnabled,
+                installed, level, newRadius, growthEnabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
 
     public LanternVerdantComponent withGrowthEnabled(boolean enabled) {
         return new LanternVerdantComponent(
-                installed, level, radius, enabled, satiationEnabled, autoHarvestEnabled,
+                installed, level, radius, enabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
 
     public LanternVerdantComponent withSatiationEnabled(boolean enabled) {
         return new LanternVerdantComponent(
-                installed, level, radius, growthEnabled, enabled, autoHarvestEnabled,
+                installed, level, radius, growthEnabled, enabled, autoHarvestEnabled, preventTrample,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
 
     public LanternVerdantComponent withAutoHarvestEnabled(boolean enabled) {
         return new LanternVerdantComponent(
-                installed, level, radius, growthEnabled, satiationEnabled, enabled,
+                installed, level, radius, growthEnabled, satiationEnabled, enabled, preventTrample,
+                boundDim, hasBoundChest, boundPos, boundFaceOrdinal
+        );
+    }
+
+    public LanternVerdantComponent withPreventTrample(boolean enabled) {
+        return new LanternVerdantComponent(
+                installed, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled, enabled,
                 boundDim, hasBoundChest, boundPos, boundFaceOrdinal
         );
     }
@@ -192,14 +204,14 @@ public record LanternVerdantComponent(
     public LanternVerdantComponent withBoundChest(String dimensionId, BlockPos pos, @Nullable Direction face) {
         int faceOrd = face != null ? face.ordinal() : -1;
         return new LanternVerdantComponent(
-                installed, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled,
+                installed, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 dimensionId, true, pos.immutable(), faceOrd
         );
     }
 
     public LanternVerdantComponent clearBoundChest() {
         return new LanternVerdantComponent(
-                installed, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled,
+                installed, level, radius, growthEnabled, satiationEnabled, autoHarvestEnabled, preventTrample,
                 "", false, BlockPos.ZERO, -1
         );
     }
@@ -215,6 +227,7 @@ public record LanternVerdantComponent(
                 source.growthEnabled,
                 source.satiationEnabled,
                 source.autoHarvestEnabled,
+                source.preventTrample,
                 useSourceChest ? source.boundDim : this.boundDim,
                 useSourceChest ? source.hasBoundChest : this.hasBoundChest,
                 useSourceChest ? source.boundPos : this.boundPos,

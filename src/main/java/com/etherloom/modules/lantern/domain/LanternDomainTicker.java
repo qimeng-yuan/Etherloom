@@ -7,6 +7,7 @@ import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.core.registry.EtherloomSounds;
+import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -33,9 +34,12 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -76,6 +80,32 @@ public final class LanternDomainTicker {
             LAST_SKY_CHARGE_TICK.remove(id);
             LAST_POTION_ENEMY_PULSE.remove(id);
         });
+
+        gameEventBus.addListener(EventPriority.HIGH, BlockEvent.FarmlandTrampleEvent.class, LanternDomainTicker::onFarmlandTrample);
+        gameEventBus.addListener(ServerStoppingEvent.class, event -> LanternPedestalBlockEntity.clearServerTracking());
+    }
+
+    private static void onFarmlandTrample(BlockEvent.FarmlandTrampleEvent event) {
+        if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        net.minecraft.core.BlockPos farmlandPos = event.getPos();
+
+        // 1. Protected by any actively running Verdant / Verdant-Omni Lantern mounted on a Pedestal in range
+        if (LanternPedestalBlockEntity.isFarmlandProtectedByPedestal(serverLevel, farmlandPos)) {
+            event.setCanceled(true);
+            return;
+        }
+
+        // 2. Protected when the trampling player carries an active Verdant / Verdant-Omni Lantern
+        if (event.getEntity() instanceof ServerPlayer player) {
+            for (ItemStack stack : findAllEquippedLanterns(player)) {
+                if (DomainLanternItem.isActiveLantern(stack) && VerdantDomainFuel.hasVerdantTrampleEnabled(stack)) {
+                    event.setCanceled(true);
+                    return;
+                }
+            }
+        }
     }
 
     /**

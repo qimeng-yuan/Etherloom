@@ -152,8 +152,9 @@ public final class VerdantDomainFuel implements LanternFuelType {
                 return false;
             }
         } else {
-            // While carried by a player, only gentle satiation is active; growth & auto-harvest require a Pedestal
-            if (!verdant.satiationEnabled()) {
+            // While carried by a player, gentle satiation & personal farmland trample protection are active;
+            // crop growth & auto-harvest strictly require a Light-Domain Pedestal
+            if (!verdant.satiationEnabled() && !verdant.preventTrample()) {
                 return false;
             }
         }
@@ -728,6 +729,27 @@ public final class VerdantDomainFuel implements LanternFuelType {
             }
         }
         return null;
+    }
+
+    /**
+     * Checks whether a given lantern stack provides active Verdant farmland trample protection
+     * (either standalone Verdant Lantern or Verdant-fused Omni Lantern with Verdant enabled).
+     * Does not check fuel/power state — caller verifies active or pedestal-running status.
+     */
+    public static boolean hasVerdantTrampleEnabled(ItemStack lanternStack) {
+        if (!(lanternStack.getItem() instanceof DomainLanternItem dl)) {
+            return false;
+        }
+        if (dl.isVerdantLantern()) {
+            return DomainLanternItem.getVerdantData(lanternStack).preventTrample();
+        }
+        if (dl.isOmniLantern()) {
+            LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(lanternStack);
+            return verdant.installed()
+                    && verdant.preventTrample()
+                    && DomainLanternItem.isOmniEffectEnabled(lanternStack, "verdant");
+        }
+        return false;
     }
 
     private static void spawnHarvestEffect(ServerLevel level, BlockPos pos) {
