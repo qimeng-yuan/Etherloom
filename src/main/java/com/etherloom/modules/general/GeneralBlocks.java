@@ -21,63 +21,61 @@ public final class GeneralBlocks {
 
     public static final DeferredBlock<Block> ASTRAL_ORE = BLOCKS.register(
             "astral_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps(MapColor.COLOR_PURPLE))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
     );
 
     public static final DeferredBlock<Block> DEEPSLATE_ASTRAL_ORE = BLOCKS.register(
             "deepslate_astral_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps(MapColor.COLOR_PURPLE))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
     );
 
     public static final DeferredBlock<Block> EMBER_ORE = BLOCKS.register(
             "ember_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps(MapColor.COLOR_ORANGE))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
     );
 
     public static final DeferredBlock<Block> DEEPSLATE_EMBER_ORE = BLOCKS.register(
             "deepslate_ember_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps(MapColor.COLOR_ORANGE))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
     );
 
     public static final DeferredBlock<Block> SOULSTONE_ORE = BLOCKS.register(
             "soulstone_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps(MapColor.COLOR_CYAN))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
     );
 
     public static final DeferredBlock<Block> DEEPSLATE_SOULSTONE_ORE = BLOCKS.register(
             "deepslate_soulstone_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps(MapColor.COLOR_CYAN))
+            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
     );
 
     public static final DeferredBlock<Block> SKY_ORE = BLOCKS.register(
             "sky_ore",
-            () -> new DropExperienceBlock(UniformInt.of(4, 7), stoneOreProps(MapColor.COLOR_LIGHT_BLUE))
+            () -> new DropExperienceBlock(UniformInt.of(4, 7), stoneOreProps())
     );
 
     public static final DeferredBlock<Block> DEEPSLATE_SKY_ORE = BLOCKS.register(
             "deepslate_sky_ore",
-            () -> new DropExperienceBlock(UniformInt.of(4, 7), deepslateOreProps(MapColor.COLOR_LIGHT_BLUE))
+            () -> new DropExperienceBlock(UniformInt.of(4, 7), deepslateOreProps())
     );
 
     private GeneralBlocks() {
     }
 
-    private static BlockBehaviour.Properties stoneOreProps(MapColor color) {
+    private static BlockBehaviour.Properties stoneOreProps() {
         return BlockBehaviour.Properties.of()
-                .mapColor(color)
+                .mapColor(MapColor.STONE)
                 .requiresCorrectToolForDrops()
                 .strength(3.2f, 3.0f)
-                .sound(SoundType.STONE)
-                .lightLevel(state -> 4);
+                .sound(SoundType.STONE);
     }
 
-    private static BlockBehaviour.Properties deepslateOreProps(MapColor color) {
+    private static BlockBehaviour.Properties deepslateOreProps() {
         return BlockBehaviour.Properties.of()
-                .mapColor(color)
+                .mapColor(MapColor.DEEPSLATE)
                 .requiresCorrectToolForDrops()
                 .strength(4.6f, 3.0f)
-                .sound(SoundType.DEEPSLATE)
-                .lightLevel(state -> 5);
+                .sound(SoundType.DEEPSLATE);
     }
 
     public static void register(IEventBus modEventBus) {
