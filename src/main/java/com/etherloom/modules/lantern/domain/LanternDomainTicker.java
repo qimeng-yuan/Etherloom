@@ -6,6 +6,7 @@ import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
+import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
@@ -145,9 +146,10 @@ public final class LanternDomainTicker {
             boolean contributedAnyEffect = false;
 
             if (fuelType.isOmniOnly()) {
+                LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
                 for (String effectId : fuelData.activeEffects()) {
-                    if ("omni".equals(effectId) || !executedEffects.add(effectId)) {
-                        continue; // Deduplicate identical effects across multiple lanterns
+                    if ("omni".equals(effectId) || !upgrades.isEffectEnabled(effectId) || !executedEffects.add(effectId)) {
+                        continue; // Skip individually disabled effects & deduplicate across multiple lanterns
                     }
                     Optional<LanternFuelType> delegateOpt = LanternFuelRegistry.findById(effectId);
                     if (delegateOpt.isPresent()) {

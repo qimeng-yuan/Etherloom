@@ -86,6 +86,10 @@ public class DomainLanternItem extends Item {
         return stack.getItem() instanceof DomainLanternItem && getFuelData(stack).isActive();
     }
 
+    public static boolean isOmniEffectEnabled(ItemStack stack, String effectId) {
+        return getUpgradeData(stack).isEffectEnabled(effectId);
+    }
+
     public static ItemStack createPrefilledStack(DomainLanternItem lanternItem, boolean enabled, boolean autoRefuel) {
         ItemStack stack = new ItemStack(lanternItem);
         lanternItem.getBoundFuelType().ifPresent(fuel -> {
@@ -219,9 +223,11 @@ public class DomainLanternItem extends Item {
         }
 
         if (isOmniLantern() && data.hasFuel() && !data.activeEffects().isEmpty()) {
+            LanternUpgradeComponent upgrades = getUpgradeData(stack);
             MutableComponent compactEffects = Component.empty();
             for (int i = 0; i < data.activeEffects().size(); i++) {
-                Optional<LanternFuelType> subOpt = LanternFuelRegistry.findById(data.activeEffects().get(i));
+                String effId = data.activeEffects().get(i);
+                Optional<LanternFuelType> subOpt = LanternFuelRegistry.findById(effId);
                 if (subOpt.isEmpty()) {
                     continue;
                 }
@@ -229,7 +235,11 @@ public class DomainLanternItem extends Item {
                 if (i > 0) {
                     compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
                 }
-                compactEffects.append(sub.shortName().copy().withStyle(Style.EMPTY.withColor(sub.colorRgb())));
+                boolean enabled = upgrades.isEffectEnabled(effId);
+                Style style = enabled
+                        ? Style.EMPTY.withColor(sub.colorRgb())
+                        : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
+                compactEffects.append(sub.shortName().copy().withStyle(style));
             }
             tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.loaded_effects", compactEffects)
                     .withStyle(ChatFormatting.GRAY));

@@ -41,7 +41,8 @@ public final class SoulDomainFuel implements LanternFuelType {
                 return true;
             }
             if ("omni".equals(boundId)) {
-                return DomainLanternItem.getFuelData(stack).activeEffects().contains("soul");
+                return DomainLanternItem.getFuelData(stack).activeEffects().contains("soul")
+                        && DomainLanternItem.isOmniEffectEnabled(stack, "soul");
             }
             return false;
         }).isPresent();

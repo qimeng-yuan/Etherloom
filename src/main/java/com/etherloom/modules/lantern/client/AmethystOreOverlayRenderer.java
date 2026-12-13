@@ -161,13 +161,15 @@ public final class AmethystOreOverlayRenderer {
             if (lantern.isOmniLantern()) {
                 if (fuelData.activeEffects().contains("amethyst")) {
                     LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(stack);
-                    return new ActiveAmethystConfig(
-                            u.amethystRadius(),
-                            u.trackedOres(),
-                            u.customParticleColor(),
-                            u.oreColors(),
-                            u.hasAmethystXray()
-                    );
+                    if (u.isEffectEnabled("amethyst")) {
+                        return new ActiveAmethystConfig(
+                                u.amethystRadius(),
+                                u.trackedOres(),
+                                u.customParticleColor(),
+                                u.oreColors(),
+                                u.hasAmethystXray()
+                        );
+                    }
                 }
             } else if ("amethyst".equals(lantern.getBoundFuelId()) && fallbackNormal == null) {
                 fallbackNormal = new ActiveAmethystConfig(

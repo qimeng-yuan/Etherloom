@@ -17,6 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -157,6 +159,7 @@ public final class LanternGuiController {
             case SET_SOUL_RADIUS -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulRadius(payload.arg1()));
             case SET_SOUL_STRENGTH -> handleTuneOmni(lanternStack, lanternItem, u -> u.withSoulStrength(payload.arg1()));
             case TOGGLE_AMBIENT_PARTICLES -> handleToggleAmbientParticles(player, lanternStack);
+            case TOGGLE_OMNI_EFFECT -> handleToggleOmniEffect(player, lanternStack, lanternItem, payload.textArg());
             default -> "";
         };
 
@@ -495,6 +498,55 @@ public final class LanternGuiController {
                 : "gui.etherloom.lantern.feedback.ambient_off";
     }
 
+    private static String handleToggleOmniEffect(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            String effectId
+    ) {
+        if (!lanternItem.isOmniLantern()) {
+            return "gui.etherloom.lantern.feedback.omni_only";
+        }
+        if (effectId == null || effectId.isEmpty() || "omni".equals(effectId)
+                || LanternFuelRegistry.findById(effectId).isEmpty()) {
+            return "";
+        }
+        LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
+        LanternUpgradeComponent next = current.toggleEffectEnabled(effectId);
+        DomainLanternItem.setUpgradeData(lanternStack, next);
+        boolean nowEnabled = next.isEffectEnabled(effectId);
+        if (!nowEnabled && "night_vision".equals(effectId)) {
+            MobEffectInstance nv = player.getEffect(MobEffects.NIGHT_VISION);
+            if (nv != null && nv.getDuration() <= 250 && !hasAnyOtherActiveNightVision(player, lanternStack)) {
+                player.removeEffect(MobEffects.NIGHT_VISION);
+            }
+        }
+        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, nowEnabled ? 1.15f : 0.9f);
+        return nowEnabled
+                ? "gui.etherloom.lantern.feedback.effect_on"
+                : "gui.etherloom.lantern.feedback.effect_off";
+    }
+
+    private static boolean hasAnyOtherActiveNightVision(ServerPlayer player, ItemStack excluded) {
+        for (ItemStack stack : LanternDomainTicker.findAllEquippedLanterns(player)) {
+            if (stack == excluded || !DomainLanternItem.isActiveLantern(stack)) {
+                continue;
+            }
+            if (!(stack.getItem() instanceof DomainLanternItem dl)) {
+                continue;
+            }
+            if (dl.isOmniLantern()) {
+                if (DomainLanternItem.getFuelData(stack).activeEffects().contains("night_vision")
+                        && DomainLanternItem.isOmniEffectEnabled(stack, "night_vision")) {
+                    return true;
+                }
+            } else if ("night_vision".equals(dl.getBoundFuelId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String handleTuneOmni(
             ItemStack lanternStack,
             DomainLanternItem lanternItem,
@@ -634,7 +686,8 @@ public final class LanternGuiController {
         SET_SOUL_STRENGTH(13),
         SYNC_POLL(14),
         TOGGLE_AMBIENT_PARTICLES(15),
-        SET_ORE_COLOR(16);
+        SET_ORE_COLOR(16),
+        TOGGLE_OMNI_EFFECT(17);
 
         private final int id;
 

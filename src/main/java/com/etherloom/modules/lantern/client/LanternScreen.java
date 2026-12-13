@@ -515,11 +515,11 @@ public class LanternScreen extends Screen {
 
         float startY = viewY - (float) contentScroll;
         float endY = switch (activeTab) {
-            case TAB_EFFECTS -> renderEffectsTab(graphics, viewX, startY, viewW, lantern, fuelData, upgrades, fuelOpt);
+            case TAB_EFFECTS -> renderEffectsTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
             case TAB_AMETHYST -> renderAmethystTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_BLAZE -> renderBlazeTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
-            default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, fuelOpt);
+            default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
         };
 
         graphics.flush();
@@ -621,6 +621,7 @@ public class LanternScreen extends Screen {
             float clipBottom,
             ItemStack lantern,
             LanternFuelComponent fuelData,
+            LanternUpgradeComponent upgrades,
             Optional<LanternFuelType> fuelOpt
     ) {
         y = renderToggleSettingRow(
@@ -642,6 +643,50 @@ public class LanternScreen extends Screen {
                 () -> sendControl(LanternGuiController.Action.TOGGLE_AMBIENT_PARTICLES)
         );
         y += 7.0f;
+
+        // Omni quick per-effect toggle card when amalgam effects are loaded
+        if (isSelectedLanternOmni() && fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) {
+            List<LanternFuelType> loadedDomains = new ArrayList<>();
+            for (String effId : fuelData.activeEffects()) {
+                LanternFuelRegistry.findById(effId).ifPresent(loadedDomains::add);
+            }
+            if (!loadedDomains.isEmpty()) {
+                int cols = 2;
+                float cellGap = 6.0f;
+                float cellW = (w - 24.0f - cellGap) / cols;
+                float cellH = 24.0f;
+                int rows = (int) Math.ceil(loadedDomains.size() / (double) cols);
+                float cardH = 29.0f + rows * (cellH + 5.0f) + 5.0f;
+                SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+
+                SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.lantern.omni_switches_title"),
+                        x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
+                SmoothTextRenderer.drawRightAlignedString(graphics, Component.translatable("gui.etherloom.lantern.omni_switches_hint"),
+                        x + w - 12.0f, y + 9.5f, FONT_TINY, false, COL_TEXT_MUTED);
+
+                for (int i = 0; i < loadedDomains.size(); i++) {
+                    LanternFuelType dom = loadedDomains.get(i);
+                    int col = i % cols;
+                    int row = i / cols;
+                    float cx = x + 12.0f + col * (cellW + cellGap);
+                    float cy = y + 26.0f + row * (cellH + 5.0f);
+                    boolean enabled = upgrades.isEffectEnabled(dom.id());
+
+                    SmoothVectorGui.drawRoundedCard(graphics, cx, cy, cellW, cellH, 6.5f,
+                            enabled ? 0xFFF7FAFF : COL_SOFT_BTN, enabled ? 0xFFD2E3FD : COL_DIVIDER);
+                    SmoothVectorGui.fillCircle(graphics, cx + 10.0f, cy + cellH * 0.5f, 3.0f,
+                            enabled ? (0xFF000000 | dom.colorRgb()) : COL_TEXT_MUTED);
+                    SmoothTextRenderer.drawString(graphics, dom.shortName(), cx + 17.0f, cy + 7.2f, FONT_SMALL, enabled,
+                            enabled ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+
+                    final String effId = dom.id();
+                    renderIosSwitch(graphics, dt, clipTop, clipBottom, "ov_eff_" + effId,
+                            cx + cellW - 34.0f, cy + (cellH - 16.0f) * 0.5f, enabled,
+                            () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, effId));
+                }
+                y += cardH + 7.0f;
+            }
+        }
 
         // Fuel Gauge & Action Card
         float tankH = 68.0f;
@@ -787,9 +832,14 @@ public class LanternScreen extends Screen {
 
     private float renderEffectsTab(
             GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
             float x,
             float y,
             float w,
+            float clipTop,
+            float clipBottom,
             ItemStack lantern,
             LanternFuelComponent fuelData,
             LanternUpgradeComponent upgrades,
@@ -840,24 +890,42 @@ public class LanternScreen extends Screen {
         }
 
         for (LanternFuelType domain : activeDomains) {
-            String statBadge = buildDomainStatSummary(domain, isOmni, upgrades);
+            boolean effectEnabled = !isOmni || upgrades.isEffectEnabled(domain.id());
+            String statBadge = effectEnabled
+                    ? buildDomainStatSummary(domain, isOmni, upgrades)
+                    : Component.translatable("gui.etherloom.lantern.effect_disabled").getString();
             List<String> descLines = SmoothTextRenderer.wrapLines(
                     domain.effectSummary().getString(), w - 24.0f, FONT_SMALL, false
             );
             float lh = SmoothTextRenderer.lineHeight(FONT_SMALL);
-            float cardH = 26.0f + descLines.size() * lh + 8.0f;
+            float cardH = 27.0f + descLines.size() * lh + 8.0f;
 
             SmoothVectorGui.drawFloatingCard(graphics, x, y, w, cardH, 8.5f, COL_WHITE, COL_CARD_BORDER);
-            SmoothVectorGui.fillCircle(graphics, x + 15.0f, y + 13.5f, 3.2f, 0xFF000000 | domain.colorRgb());
-            SmoothTextRenderer.drawString(graphics, domain.shortName(), x + 23.0f, y + 8.5f, FONT_BODY, true, COL_TEXT_PRIMARY);
+            SmoothVectorGui.fillCircle(graphics, x + 15.0f, y + 14.0f, 3.2f,
+                    effectEnabled ? (0xFF000000 | domain.colorRgb()) : COL_TEXT_MUTED);
+            SmoothTextRenderer.drawString(graphics, domain.shortName(), x + 23.0f, y + 9.0f, FONT_BODY, true,
+                    effectEnabled ? COL_TEXT_PRIMARY : COL_TEXT_MUTED);
+
+            float badgeRightX = x + w - 11.0f;
+            if (isOmni) {
+                float toggleX = x + w - 41.0f;
+                final String effId = domain.id();
+                renderIosSwitch(graphics, dt, clipTop, clipBottom, "fx_eff_" + effId,
+                        toggleX, y + 6.5f, effectEnabled,
+                        () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, effId));
+                badgeRightX = toggleX - 6.0f;
+            }
 
             float statW = SmoothTextRenderer.measureWidth(statBadge, FONT_TINY, true) + 12.0f;
-            SmoothVectorGui.fillRoundedRect(graphics, x + w - statW - 11.0f, y + 7.5f, statW, 13.5f, 6.5f, COL_BLUE_SOFT);
-            SmoothTextRenderer.drawCenteredString(graphics, statBadge, x + w - statW * 0.5f - 11.0f, y + 10.2f, FONT_TINY, true, COL_BLUE_TEXT);
+            SmoothVectorGui.fillRoundedRect(graphics, badgeRightX - statW, y + 7.8f, statW, 13.5f, 6.5f,
+                    effectEnabled ? COL_BLUE_SOFT : 0xFFE9EEF5);
+            SmoothTextRenderer.drawCenteredString(graphics, statBadge, badgeRightX - statW * 0.5f, y + 10.5f, FONT_TINY, true,
+                    effectEnabled ? COL_BLUE_TEXT : COL_TEXT_MUTED);
 
-            float ly = y + 25.0f;
+            float ly = y + 26.0f;
+            int descCol = effectEnabled ? COL_TEXT_SECONDARY : COL_TEXT_MUTED;
             for (String line : descLines) {
-                SmoothTextRenderer.drawString(graphics, line, x + 12.0f, ly, FONT_SMALL, false, COL_TEXT_SECONDARY);
+                SmoothTextRenderer.drawString(graphics, line, x + 12.0f, ly, FONT_SMALL, false, descCol);
                 ly += lh;
             }
             y += cardH + 7.0f;
@@ -881,6 +949,16 @@ public class LanternScreen extends Screen {
             LanternUpgradeComponent upgrades
     ) {
         float initialY = y;
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "tab_eff_amethyst",
+                Component.translatable("gui.etherloom.lantern.row.enable_amethyst"),
+                Component.translatable("gui.etherloom.lantern.tip.effect_switch"),
+                upgrades.isEffectEnabled("amethyst"),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, "amethyst")
+        );
+        y += 7.0f;
+
         int maxAmethystR = LanternUpgradeComponent.maxAmethystRadius(upgrades.amethystLevel());
         Component amethystCap = upgrades.hasAmethystXray()
                 ? Component.translatable("gui.etherloom.lantern.upgrade.amethyst_cap_xray", maxAmethystR)
@@ -1175,6 +1253,16 @@ public class LanternScreen extends Screen {
             float clipBottom,
             LanternUpgradeComponent upgrades
     ) {
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "tab_eff_blaze",
+                Component.translatable("gui.etherloom.lantern.row.enable_blaze"),
+                Component.translatable("gui.etherloom.lantern.tip.effect_switch"),
+                upgrades.isEffectEnabled("blaze"),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, "blaze")
+        );
+        y += 7.0f;
+
         int maxBlazeR = LanternUpgradeComponent.maxBlazeRadius(upgrades.blazeLevel());
         y = renderUpgradeCard(
                 graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
@@ -1224,6 +1312,16 @@ public class LanternScreen extends Screen {
             float clipBottom,
             LanternUpgradeComponent upgrades
     ) {
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "tab_eff_soul",
+                Component.translatable("gui.etherloom.lantern.row.enable_soul"),
+                Component.translatable("gui.etherloom.lantern.tip.effect_switch"),
+                upgrades.isEffectEnabled("soul"),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, "soul")
+        );
+        y += 7.0f;
+
         int maxSoulR = LanternUpgradeComponent.maxSoulRadius(upgrades.soulLevel());
         int maxSoulS = LanternUpgradeComponent.maxSoulStrength(upgrades.soulLevel());
         y = renderUpgradeCard(
