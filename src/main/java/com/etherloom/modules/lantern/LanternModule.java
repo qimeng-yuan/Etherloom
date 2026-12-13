@@ -78,7 +78,6 @@ public final class LanternModule implements ModModule {
                 TAB_ID,
                 LanternItems.LANTERN_PEDESTAL,
                 LanternItems.SOUL_PEDESTAL_CORE,
-                LanternItems.BLAZE_PEDESTAL_CORE,
                 LanternItems.POTION_PEDESTAL_CORE,
                 LanternItems.VERDANT_PEDESTAL_CORE,
                 LanternItems.OMNI_PEDESTAL_CORE,

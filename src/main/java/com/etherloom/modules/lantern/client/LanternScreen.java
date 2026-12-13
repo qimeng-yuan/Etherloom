@@ -15,6 +15,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.OreTrackingHelper;
 import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
+import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
@@ -1672,11 +1673,16 @@ public class LanternScreen extends ThrottledScreen {
         );
         y += 7.0f;
 
+        String soulRadText = pedestalPos.isPresent()
+                ? Component.translatable("gui.etherloom.lantern.radius_pedestal",
+                        upgrades.soulRadius(),
+                        Math.round(upgrades.soulRadius() * SoulDomainFuel.PEDESTAL_RADIUS_MULTIPLIER)).getString()
+                : Component.translatable("gui.etherloom.lantern.radius", upgrades.soulRadius()).getString();
         y = renderSliderSettingRow(
                 graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
                 3,
                 Component.translatable("gui.etherloom.lantern.ctrl.soul_radius"),
-                Component.translatable("gui.etherloom.lantern.radius", upgrades.soulRadius()).getString(),
+                soulRadText,
                 Component.translatable("gui.etherloom.lantern.ctrl.soul_radius_desc"),
                 4,
                 maxSoulR,
@@ -3055,7 +3061,10 @@ public class LanternScreen extends ThrottledScreen {
                 yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + drop;
             }
             case "soul" -> {
-                int r = isOmni ? upgrades.soulRadius() : (int) Math.round(domain.domainRadius());
+                double baseR = isOmni ? upgrades.soulRadius() : domain.domainRadius();
+                int r = (int) Math.round(pedestalPos.isPresent()
+                        ? baseR * SoulDomainFuel.PEDESTAL_RADIUS_MULTIPLIER
+                        : baseR);
                 int str = isOmni ? upgrades.soulStrength() : 2;
                 String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 6)]).getString();
                 yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + tier;

@@ -30,6 +30,9 @@ import java.util.List;
  */
 public final class SoulDomainFuel implements LanternFuelType {
 
+    public static final double BASE_DOMAIN_RADIUS = 9.0;
+    public static final double PEDESTAL_RADIUS_MULTIPLIER = 1.35;
+
     public static boolean hasActiveAntiSlowness(LivingEntity entity) {
         return AccessoryCompat.findFirstEquipped(entity, stack -> {
             if (!(stack.getItem() instanceof DomainLanternItem lantern)) {
@@ -77,7 +80,7 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     @Override
     public double domainRadius() {
-        return 9.0;
+        return BASE_DOMAIN_RADIUS;
     }
 
     @Override
@@ -140,7 +143,7 @@ public final class SoulDomainFuel implements LanternFuelType {
 
     /**
      * Stationary pedestal-centered Soul Ward domain: cleanses Slowness on nearby players
-     * and suppresses hostile undead within radius.
+     * and suppresses hostile undead within radius expanded by +35%.
      */
     public static void tickAreaWard(ServerLevel level, BlockPos origin, ItemStack lanternStack, long serverTick) {
         if (serverTick % 15 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
@@ -157,7 +160,8 @@ public final class SoulDomainFuel implements LanternFuelType {
         LanternUpgradeComponent upgrades = isOmni
                 ? DomainLanternItem.getUpgradeData(lanternStack)
                 : LanternUpgradeComponent.DEFAULT;
-        double radius = isOmni ? upgrades.soulRadius() : 9.0;
+        double baseRadius = isOmni ? upgrades.soulRadius() : BASE_DOMAIN_RADIUS;
+        double radius = baseRadius * PEDESTAL_RADIUS_MULTIPLIER;
         int strength = isOmni ? upgrades.soulStrength() : 2;
         int slowAmplifier = Math.max(0, strength - 1);
 

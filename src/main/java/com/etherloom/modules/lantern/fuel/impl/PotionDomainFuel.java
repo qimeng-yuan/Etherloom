@@ -45,6 +45,7 @@ public final class PotionDomainFuel implements LanternFuelType {
     public static final int TICKS_PER_ALCHEMY_FUEL = 1_800; // 1.5 minutes
     public static final int MAX_FUEL_TICKS = 18_000;        // 15 minutes (10 units)
     public static final long ENEMY_PULSE_INTERVAL_TICKS = 400L; // Fixed 20 seconds
+    public static final double PEDESTAL_PLAYER_BUFF_RADIUS = 40.0;
 
     @Override
     public String id() {
@@ -254,7 +255,7 @@ public final class PotionDomainFuel implements LanternFuelType {
 
     /**
      * Stationary pedestal-centered Elixir Beacon: grants stored Player Potions to all players
-     * within 16 blocks and pulses stored Enemy Potions to hostile mobs around the pedestal
+     * within 40 blocks and pulses stored Enemy Potions to hostile mobs around the pedestal
      * with individual 20s per-enemy cooldowns.
      */
     public static boolean tickPotionDomainAt(
@@ -269,7 +270,7 @@ public final class PotionDomainFuel implements LanternFuelType {
         LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
         boolean contributed = false;
 
-        // 1. Area Player Buffs (16-block radius around pedestal)
+        // 1. Area Player Buffs (40-block radius around pedestal)
         if (potions.hasAnyEnabledPlayerPotion()) {
             contributed = true;
             if (serverTick % 20 == 0) {
@@ -286,7 +287,7 @@ public final class PotionDomainFuel implements LanternFuelType {
                     }
                 }
                 if (!bestAmplifiers.isEmpty()) {
-                    AABB box = new AABB(origin).inflate(16.0);
+                    AABB box = new AABB(origin).inflate(PEDESTAL_PLAYER_BUFF_RADIUS);
                     List<ServerPlayer> players = level.getEntitiesOfClass(
                             ServerPlayer.class, box, p -> p.isAlive() && !p.isSpectator()
                     );
