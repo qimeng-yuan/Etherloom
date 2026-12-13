@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.compat.jei;
 import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.compat.recipeviewer.EtherloomRecipeShowcase;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.WeavingItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
@@ -50,6 +51,9 @@ public final class EtherloomJeiPlugin implements IModPlugin {
     public static final RecipeType<EtherloomRecipeShowcase.UpgradeEntry> UPGRADE_TYPE =
             RecipeType.create(ModConstants.MOD_ID, "lantern_upgrade", EtherloomRecipeShowcase.UpgradeEntry.class);
 
+    public static final RecipeType<EtherloomRecipeShowcase.LawExtractionEntry> LAW_EXTRACTION_TYPE =
+            RecipeType.create(ModConstants.MOD_ID, "law_extraction", EtherloomRecipeShowcase.LawExtractionEntry.class);
+
     @Override
     public ResourceLocation getPluginUid() {
         return PLUGIN_ID;
@@ -60,7 +64,8 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         IGuiHelper guiHelper = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
                 new PedestalCategory(guiHelper),
-                new UpgradeCategory(guiHelper)
+                new UpgradeCategory(guiHelper),
+                new LawExtractionCategory(guiHelper)
         );
     }
 
@@ -87,9 +92,10 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         }
         registration.addRecipes(RecipeTypes.CRAFTING, craftingShowcases);
 
-        // 2. Pedestal Power & Lantern Upgrade custom categories
+        // 2. Pedestal Power, Lantern Upgrade & Law Extraction custom categories
         registration.addRecipes(PEDESTAL_TYPE, EtherloomRecipeShowcase.buildPedestalEntries());
         registration.addRecipes(UPGRADE_TYPE, EtherloomRecipeShowcase.buildUpgradeEntries());
+        registration.addRecipes(LAW_EXTRACTION_TYPE, EtherloomRecipeShowcase.buildLawExtractionEntries());
 
         // 3. Concise item info pages
         for (EtherloomRecipeShowcase.InfoEntry info : EtherloomRecipeShowcase.buildInfoEntries()) {
@@ -104,6 +110,7 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(LanternItems.SKY_DOMAIN_LANTERN.get()), UPGRADE_TYPE);
         registration.addRecipeCatalyst(new ItemStack(LanternItems.POTION_DOMAIN_LANTERN.get()), UPGRADE_TYPE);
         registration.addRecipeCatalyst(new ItemStack(LanternItems.VERDANT_DOMAIN_LANTERN.get()), UPGRADE_TYPE);
+        registration.addRecipeCatalyst(new ItemStack(WeavingItems.LAW_SHUTTLE.get()), LAW_EXTRACTION_TYPE);
     }
 
     private static final class PedestalCategory implements IRecipeCategory<EtherloomRecipeShowcase.PedestalEntry> {
@@ -236,6 +243,74 @@ public final class EtherloomJeiPlugin implements IModPlugin {
                     break;
                 }
                 graphics.drawString(font, line, 4, y, 0x475569, false);
+                y += 10;
+            }
+        }
+    }
+
+    private static final class LawExtractionCategory implements IRecipeCategory<EtherloomRecipeShowcase.LawExtractionEntry> {
+
+        private static final int WIDTH = 166;
+        private static final int HEIGHT = 56;
+        private final IDrawable icon;
+        private final IDrawable slotDrawable;
+
+        LawExtractionCategory(IGuiHelper guiHelper) {
+            this.icon = guiHelper.createDrawableItemLike(WeavingItems.LAW_SHUTTLE.get());
+            this.slotDrawable = guiHelper.getSlotDrawable();
+        }
+
+        @Override
+        public RecipeType<EtherloomRecipeShowcase.LawExtractionEntry> getRecipeType() {
+            return LAW_EXTRACTION_TYPE;
+        }
+
+        @Override
+        public Component getTitle() {
+            return Component.translatable("rv.etherloom.category.law_extraction");
+        }
+
+        @Override
+        public int getWidth() {
+            return WIDTH;
+        }
+
+        @Override
+        public int getHeight() {
+            return HEIGHT;
+        }
+
+        @Override
+        public IDrawable getIcon() {
+            return icon;
+        }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, EtherloomRecipeShowcase.LawExtractionEntry recipe, IFocusGroup focuses) {
+            builder.addSlot(RecipeIngredientRole.CATALYST, 6, 7).addItemStacks(recipe.sourceBlocks());
+            builder.addSlot(RecipeIngredientRole.CATALYST, 36, 7).addItemStack(recipe.shuttle());
+            builder.addSlot(RecipeIngredientRole.INPUT, 66, 7).addItemStack(recipe.blankThread());
+            builder.addSlot(RecipeIngredientRole.OUTPUT, 122, 7).addItemStack(recipe.outputThread());
+        }
+
+        @Override
+        public void draw(EtherloomRecipeShowcase.LawExtractionEntry recipe, IRecipeSlotsView slotsView, GuiGraphics graphics, double mouseX, double mouseY) {
+            slotDrawable.draw(graphics, 5, 6);
+            slotDrawable.draw(graphics, 35, 6);
+            slotDrawable.draw(graphics, 65, 6);
+            slotDrawable.draw(graphics, 121, 6);
+
+            Font font = Minecraft.getInstance().font;
+            graphics.drawString(font, "+", 27, 11, 0x475569, false);
+            graphics.drawString(font, "+", 57, 11, 0x475569, false);
+            graphics.drawString(font, "→", 98, 11, 0x7C3AED, false);
+
+            int y = 30;
+            for (FormattedCharSequence line : font.split(recipe.description(), WIDTH - 8)) {
+                if (y > HEIGHT - 8) {
+                    break;
+                }
+                graphics.drawString(font, line, 4, y, 0x334155, false);
                 y += 10;
             }
         }

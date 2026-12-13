@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.compat.rei;
 
 import com.etherloom.modules.lantern.compat.recipeviewer.EtherloomRecipeShowcase;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.WeavingItems;
 import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.gui.Renderer;
@@ -42,6 +43,9 @@ public final class EtherloomReiPlugin implements REIClientPlugin {
     public static final CategoryIdentifier<UpgradeDisplay> UPGRADE_CATEGORY =
             CategoryIdentifier.of(EtherloomRecipeShowcase.UPGRADE_CATEGORY_ID);
 
+    public static final CategoryIdentifier<LawExtractionDisplay> LAW_EXTRACTION_CATEGORY =
+            CategoryIdentifier.of(EtherloomRecipeShowcase.LAW_EXTRACTION_CATEGORY_ID);
+
     @Override
     public void registerCategories(CategoryRegistry registry) {
         registry.add(new PedestalCategory());
@@ -52,6 +56,9 @@ public final class EtherloomReiPlugin implements REIClientPlugin {
         registry.addWorkstations(UPGRADE_CATEGORY, EntryStacks.of(LanternItems.SKY_DOMAIN_LANTERN.get()));
         registry.addWorkstations(UPGRADE_CATEGORY, EntryStacks.of(LanternItems.POTION_DOMAIN_LANTERN.get()));
         registry.addWorkstations(UPGRADE_CATEGORY, EntryStacks.of(LanternItems.VERDANT_DOMAIN_LANTERN.get()));
+
+        registry.add(new LawExtractionCategory());
+        registry.addWorkstations(LAW_EXTRACTION_CATEGORY, EntryStacks.of(WeavingItems.LAW_SHUTTLE.get()));
     }
 
     @Override
@@ -72,6 +79,9 @@ public final class EtherloomReiPlugin implements REIClientPlugin {
         }
         for (EtherloomRecipeShowcase.UpgradeEntry entry : EtherloomRecipeShowcase.buildUpgradeEntries()) {
             registry.add(new UpgradeDisplay(entry));
+        }
+        for (EtherloomRecipeShowcase.LawExtractionEntry entry : EtherloomRecipeShowcase.buildLawExtractionEntries()) {
+            registry.add(new LawExtractionDisplay(entry));
         }
 
         // 3. In-game REI Information displays
@@ -249,6 +259,91 @@ public final class EtherloomReiPlugin implements REIClientPlugin {
                         break;
                     }
                     graphics.drawString(font, line, ox, y, 0x475569, false);
+                    y += 10;
+                }
+            }));
+            return widgets;
+        }
+    }
+
+    public static final class LawExtractionDisplay extends BasicDisplay {
+
+        private final EtherloomRecipeShowcase.LawExtractionEntry entry;
+
+        public LawExtractionDisplay(EtherloomRecipeShowcase.LawExtractionEntry entry) {
+            super(
+                    List.of(
+                            EntryIngredients.ofItemStacks(entry.sourceBlocks()),
+                            EntryIngredients.of(entry.shuttle()),
+                            EntryIngredients.of(entry.blankThread())
+                    ),
+                    List.of(EntryIngredients.of(entry.outputThread())),
+                    Optional.of(entry.id())
+            );
+            this.entry = entry;
+        }
+
+        public EtherloomRecipeShowcase.LawExtractionEntry entry() {
+            return entry;
+        }
+
+        @Override
+        public CategoryIdentifier<?> getCategoryIdentifier() {
+            return LAW_EXTRACTION_CATEGORY;
+        }
+    }
+
+    private static final class LawExtractionCategory implements DisplayCategory<LawExtractionDisplay> {
+
+        @Override
+        public CategoryIdentifier<? extends LawExtractionDisplay> getCategoryIdentifier() {
+            return LAW_EXTRACTION_CATEGORY;
+        }
+
+        @Override
+        public Component getTitle() {
+            return Component.translatable("rv.etherloom.category.law_extraction");
+        }
+
+        @Override
+        public Renderer getIcon() {
+            return EntryStacks.of(WeavingItems.LAW_SHUTTLE.get());
+        }
+
+        @Override
+        public int getDisplayHeight() {
+            return 66;
+        }
+
+        @Override
+        public int getDisplayWidth(LawExtractionDisplay display) {
+            return 176;
+        }
+
+        @Override
+        public List<Widget> setupDisplay(LawExtractionDisplay display, Rectangle bounds) {
+            List<Widget> widgets = new ArrayList<>();
+            widgets.add(Widgets.createRecipeBase(bounds));
+
+            int ox = bounds.x + 8;
+            int oy = bounds.y + 8;
+            widgets.add(Widgets.createSlot(new Point(ox, oy)).entries(display.getInputEntries().get(0)).markInput());
+            widgets.add(Widgets.createLabel(new Point(ox + 22, oy + 5), Component.literal("+")).noShadow().color(0x475569));
+            widgets.add(Widgets.createSlot(new Point(ox + 28, oy)).entries(display.getInputEntries().get(1)).markInput());
+            widgets.add(Widgets.createLabel(new Point(ox + 50, oy + 5), Component.literal("+")).noShadow().color(0x475569));
+            widgets.add(Widgets.createSlot(new Point(ox + 56, oy)).entries(display.getInputEntries().get(2)).markInput());
+            widgets.add(Widgets.createArrow(new Point(ox + 78, oy + 1)));
+            widgets.add(Widgets.createSlot(new Point(ox + 108, oy)).entries(display.getOutputEntries().get(0)).markOutput());
+
+            Font font = Minecraft.getInstance().font;
+            List<FormattedCharSequence> lines = font.split(display.entry().description(), bounds.width - 14);
+            widgets.add(Widgets.createDrawableWidget((graphics, mouseX, mouseY, delta) -> {
+                int y = oy + 24;
+                for (FormattedCharSequence line : lines) {
+                    if (y > bounds.getMaxY() - 10) {
+                        break;
+                    }
+                    graphics.drawString(font, line, ox, y, 0x334155, false);
                     y += 10;
                 }
             }));

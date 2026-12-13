@@ -8,6 +8,8 @@ import com.etherloom.modules.lantern.block.LanternBlocks;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.etherloom.modules.lantern.network.ToggleLanternPayload;
+import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.client.LawWeaveHudOverlay;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -69,6 +71,10 @@ public final class LanternClientSetup {
                 ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "sky_flight_hud"),
                 SkyFlightHudOverlay::render
         );
+        event.registerAboveAll(
+                ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "law_weave_hud"),
+                LawWeaveHudOverlay::render
+        );
     }
 
     @SubscribeEvent
@@ -93,6 +99,8 @@ public final class LanternClientSetup {
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         SkyFlightHudOverlay.dispose();
+        LawWeaveHudOverlay.dispose();
+        LawWeaveManager.clearClientCache();
         SmoothTextRenderer.clearCache();
         LanternPedestalBlockEntity.clearClientTracking();
     }

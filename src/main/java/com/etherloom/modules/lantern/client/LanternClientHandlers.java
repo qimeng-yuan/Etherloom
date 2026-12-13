@@ -3,7 +3,12 @@ package com.etherloom.modules.lantern.client;
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import com.etherloom.modules.lantern.network.PedestalGuiSyncPayload;
 import com.etherloom.modules.lantern.network.SoulstoneCharmActivatePayload;
+import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.client.LawShuttleScreen;
+import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
+import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 
 /**
  * Isolated client-side packet handlers so server code never class-loads client UI classes.
@@ -65,6 +70,27 @@ public final class LanternClientHandlers {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameRenderer != null && !payload.charmStack().isEmpty()) {
             mc.gameRenderer.displayItemActivation(payload.charmStack());
+        }
+    }
+
+    public static void handleLawWeaveBlockSync(LawWeaveBlockSyncPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            LawWeaveManager.applyClientSingleUpdate(mc.level, payload.pos(), payload.traitMask());
+        }
+    }
+
+    public static void handleLawWeaveChunkSync(LawWeaveChunkSyncPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            LawWeaveManager.applyClientChunkSync(mc.level, payload.chunkX(), payload.chunkZ(), payload.entries());
+        }
+    }
+
+    public static void openLawShuttleScreen(InteractionHand hand) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.setScreen(new LawShuttleScreen(hand));
         }
     }
 }

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "APH",
+    " S "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "etherloom:astral_ingot"
+    },
+    "P": {
+      "item": "etherloom:prism_core"
+    },
+    "H": {
+      "item": "minecraft:shears"
+    },
+    "S": {
+      "item": "minecraft:string"
+    }
+  },
+  "result": {
+    "id": "etherloom:law_shuttle",
+    "count": 1
+  }
+}

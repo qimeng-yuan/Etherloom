@@ -10,6 +10,7 @@ import com.etherloom.core.registry.CreativeTabManager;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.general.GeneralModule;
 import com.etherloom.modules.lantern.LanternModule;
+import com.etherloom.modules.weaving.WeavingModule;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -46,6 +47,7 @@ public final class EtherloomMod {
         // 2. Register feature modules (order determines Creative Mode tab order)
         ModuleManager.register(new GeneralModule());
         ModuleManager.register(new LanternModule());
+        ModuleManager.register(new WeavingModule());
 
         // 3. Register DeferredRegisters, game events, and all Creative Mode tabs
         ModuleManager.initializeAll(modEventBus, gameEventBus, CREATIVE_TAB_MANAGER);

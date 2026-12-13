@@ -1,11 +1,14 @@
 package com.etherloom.modules.lantern.network;
 
+import com.etherloom.modules.weaving.network.LawShuttleControlPayload;
+import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
+import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * Registers NeoForge 1.21.1 custom payloads for the standalone Lantern &amp; Pedestal GUIs.
+ * Registers NeoForge 1.21.1 custom payloads for Lantern, Pedestal, and Law Weaving modules.
  */
 public final class LanternNetwork {
 
@@ -14,7 +17,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("6");
+            PayloadRegistrar registrar = event.registrar("7");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
@@ -56,6 +59,24 @@ public final class LanternNetwork {
                     SoulstoneCharmActivatePayload.TYPE,
                     SoulstoneCharmActivatePayload.STREAM_CODEC,
                     SoulstoneCharmActivatePayload::handleOnClient
+            );
+
+            registrar.playToClient(
+                    LawWeaveBlockSyncPayload.TYPE,
+                    LawWeaveBlockSyncPayload.STREAM_CODEC,
+                    LawWeaveBlockSyncPayload::handleOnClient
+            );
+
+            registrar.playToClient(
+                    LawWeaveChunkSyncPayload.TYPE,
+                    LawWeaveChunkSyncPayload.STREAM_CODEC,
+                    LawWeaveChunkSyncPayload::handleOnClient
+            );
+
+            registrar.playToServer(
+                    LawShuttleControlPayload.TYPE,
+                    LawShuttleControlPayload.STREAM_CODEC,
+                    LawShuttleControlPayload::handleOnServer
             );
         });
     }

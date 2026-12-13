@@ -11,6 +11,8 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.LawTrait;
+import com.etherloom.modules.weaving.WeavingItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +35,7 @@ public final class EtherloomRecipeShowcase {
 
     public static final ResourceLocation PEDESTAL_CATEGORY_ID = ModConstants.id("pedestal_power");
     public static final ResourceLocation UPGRADE_CATEGORY_ID = ModConstants.id("lantern_upgrade");
+    public static final ResourceLocation LAW_EXTRACTION_CATEGORY_ID = ModConstants.id("law_extraction");
 
     private EtherloomRecipeShowcase() {
     }
@@ -347,7 +350,42 @@ public final class EtherloomRecipeShowcase {
                         Component.translatable("rv.etherloom.info.soulstone_charm.line3")
                 )
         ));
+        list.add(new InfoEntry(
+                ModConstants.id("info/law_weaving"),
+                List.of(
+                        new ItemStack(WeavingItems.LAW_SHUTTLE.get()),
+                        new ItemStack(WeavingItems.BLANK_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.BOUNCY_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.SLIPPERY_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.BLASTPROOF_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.GLOWING_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.THORNS_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.PHANTOM_LAW_THREAD.get())
+                ),
+                Component.translatable("rv.etherloom.info.law_weaving.title"),
+                List.of(
+                        Component.translatable("rv.etherloom.info.law_weaving.line1"),
+                        Component.translatable("rv.etherloom.info.law_weaving.line2"),
+                        Component.translatable("rv.etherloom.info.law_weaving.line3")
+                )
+        ));
         return list;
+    }
+
+    public static List<LawExtractionEntry> buildLawExtractionEntries() {
+        List<LawExtractionEntry> out = new ArrayList<>();
+        for (LawTrait trait : LawTrait.values()) {
+            out.add(new LawExtractionEntry(
+                    ModConstants.id("law_extraction/" + trait.id()),
+                    trait.sourceItemStacks(),
+                    new ItemStack(WeavingItems.BLANK_LAW_THREAD.get()),
+                    new ItemStack(WeavingItems.LAW_SHUTTLE.get()),
+                    new ItemStack(trait.threadItem()),
+                    trait.displayName(),
+                    trait.description()
+            ));
+        }
+        return out;
     }
 
     public record DynamicCraftingEntry(
@@ -380,6 +418,17 @@ public final class EtherloomRecipeShowcase {
             List<ItemStack> targets,
             Component title,
             List<Component> lines
+    ) {
+    }
+
+    public record LawExtractionEntry(
+            ResourceLocation id,
+            List<ItemStack> sourceBlocks,
+            ItemStack blankThread,
+            ItemStack shuttle,
+            ItemStack outputThread,
+            Component title,
+            Component description
     ) {
     }
 }

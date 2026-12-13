@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.compat.emi;
 
 import com.etherloom.modules.lantern.compat.recipeviewer.EtherloomRecipeShowcase;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.WeavingItems;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
@@ -39,6 +40,11 @@ public final class EtherloomEmiPlugin implements EmiPlugin {
             EmiStack.of(LanternItems.ASTRAL_UPGRADE_CORE.get())
     );
 
+    public static final EmiRecipeCategory LAW_EXTRACTION_CATEGORY = new EmiRecipeCategory(
+            EtherloomRecipeShowcase.LAW_EXTRACTION_CATEGORY_ID,
+            EmiStack.of(WeavingItems.LAW_SHUTTLE.get())
+    );
+
     @Override
     public void register(EmiRegistry registry) {
         // 1. Custom categories & workstations
@@ -50,6 +56,9 @@ public final class EtherloomEmiPlugin implements EmiPlugin {
         registry.addWorkstation(UPGRADE_CATEGORY, EmiStack.of(LanternItems.SKY_DOMAIN_LANTERN.get()));
         registry.addWorkstation(UPGRADE_CATEGORY, EmiStack.of(LanternItems.POTION_DOMAIN_LANTERN.get()));
         registry.addWorkstation(UPGRADE_CATEGORY, EmiStack.of(LanternItems.VERDANT_DOMAIN_LANTERN.get()));
+
+        registry.addCategory(LAW_EXTRACTION_CATEGORY);
+        registry.addWorkstation(LAW_EXTRACTION_CATEGORY, EmiStack.of(WeavingItems.LAW_SHUTTLE.get()));
 
         // 2. Dynamic crafting showcases
         for (EtherloomRecipeShowcase.DynamicCraftingEntry entry : EtherloomRecipeShowcase.buildDynamicCraftingRecipes()) {
@@ -66,6 +75,9 @@ public final class EtherloomEmiPlugin implements EmiPlugin {
         }
         for (EtherloomRecipeShowcase.UpgradeEntry entry : EtherloomRecipeShowcase.buildUpgradeEntries()) {
             registry.addRecipe(new UpgradeEmiRecipe(entry));
+        }
+        for (EtherloomRecipeShowcase.LawExtractionEntry entry : EtherloomRecipeShowcase.buildLawExtractionEntries()) {
+            registry.addRecipe(new LawExtractionEmiRecipe(entry));
         }
 
         // 4. In-game mechanics info recipes
@@ -161,6 +173,49 @@ public final class EtherloomEmiPlugin implements EmiPlugin {
                     break;
                 }
                 widgets.addText(line, 4, y, 0x475569, false);
+                y += 10;
+            }
+        }
+    }
+
+    private static final class LawExtractionEmiRecipe extends BasicEmiRecipe {
+
+        private final EtherloomRecipeShowcase.LawExtractionEntry entry;
+        private final EmiIngredient sourceBlocks;
+        private final EmiStack blankThread;
+        private final EmiStack shuttle;
+        private final EmiStack outputThread;
+
+        LawExtractionEmiRecipe(EtherloomRecipeShowcase.LawExtractionEntry entry) {
+            super(LAW_EXTRACTION_CATEGORY, entry.id(), 166, 56);
+            this.entry = entry;
+            this.sourceBlocks = toEmiIngredient(entry.sourceBlocks());
+            this.blankThread = EmiStack.of(entry.blankThread());
+            this.shuttle = EmiStack.of(entry.shuttle());
+            this.outputThread = EmiStack.of(entry.outputThread());
+            this.inputs.add(blankThread);
+            this.catalysts.add(sourceBlocks);
+            this.catalysts.add(shuttle);
+            this.outputs.add(outputThread);
+        }
+
+        @Override
+        public void addWidgets(WidgetHolder widgets) {
+            widgets.addSlot(sourceBlocks, 4, 5).catalyst(true);
+            widgets.addText(Component.literal("+"), 25, 10, 0x475569, false);
+            widgets.addSlot(shuttle, 34, 5).catalyst(true);
+            widgets.addText(Component.literal("+"), 55, 10, 0x475569, false);
+            widgets.addSlot(blankThread, 64, 5);
+            widgets.addTexture(EmiTexture.EMPTY_ARROW, 88, 6);
+            widgets.addSlot(outputThread, 118, 5).recipeContext(this);
+
+            Font font = Minecraft.getInstance().font;
+            int y = 29;
+            for (FormattedCharSequence line : font.split(entry.description(), width - 8)) {
+                if (y > height - 8) {
+                    break;
+                }
+                widgets.addText(line, 4, y, 0x334155, false);
                 y += 10;
             }
         }
