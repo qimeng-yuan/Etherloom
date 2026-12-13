@@ -140,7 +140,7 @@
   "gui.etherloom.lantern.upgrade.soul_cap": "上限：%s 格 · 缓慢 %s（永久绑定）",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "探测范围（格）",
-  "gui.etherloom.lantern.ctrl.beam_note": "Lv.0–3 持续生成彩色粒子连线指向矿脉（无轮廓）；满级 Lv.4 仅显示穿透方块的矿石 3D 轮廓（不追踪本 Mod 升级矿石）",
+  "gui.etherloom.lantern.ctrl.beam_note": "Lv.0–3 持续生成彩色粒子连线指向矿脉（无轮廓）；满级 Lv.4 仅对未显露的埋藏矿石显示穿方块 3D 轮廓（显露后自动隐去）",
   "gui.etherloom.lantern.ctrl.particle_color": "自定义连线颜色",
   "gui.etherloom.lantern.color.global_title": "连线颜色 · 全局默认",
   "gui.etherloom.lantern.color.ore_title": "单矿颜色 · %s",

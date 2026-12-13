@@ -129,7 +129,7 @@ public final class AmethystOreOverlayRenderer {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        renderXrayOutlines(event, cachedOres);
+        renderXrayOutlines(event, mc.level, cachedOres);
     }
 
     private static void clearCache() {
@@ -261,6 +261,10 @@ public final class AmethystOreOverlayRenderer {
                                 }
                                 if (OreTrackingHelper.matchesFilter(state, config.trackedOres())) {
                                     mutable.set(x, y, z);
+                                    // Lv.4 outlines only mark buried ores; hide once exposed to air/non-solid blocks
+                                    if (config.throughWalls() && isOreExposed(level, mutable)) {
+                                        continue;
+                                    }
                                     int rgb = resolveBeamRgb(level, mutable, state, config);
                                     detected.add(new DetectedOre(mutable.immutable(), rgb, distSq));
                                 }
@@ -381,8 +385,19 @@ public final class AmethystOreOverlayRenderer {
 
     /**
      * Renders through-blocks glowing 3D ore outlines + subtle translucent ore highlight faces (Lv.4 only).
+     * Automatically skips any ore that just became exposed or mined so outlines vanish with zero delay.
      */
-    private static void renderXrayOutlines(RenderLevelStageEvent event, List<OutlinedOre> ores) {
+    private static void renderXrayOutlines(RenderLevelStageEvent event, ClientLevel level, List<OutlinedOre> ores) {
+        List<OutlinedOre> buriedOres = new ArrayList<>(ores.size());
+        for (OutlinedOre ore : ores) {
+            if (!level.getBlockState(ore.pos()).isAir() && !isOreExposed(level, ore.pos())) {
+                buriedOres.add(ore);
+            }
+        }
+        if (buriedOres.isEmpty()) {
+            return;
+        }
+
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
 
@@ -408,7 +423,7 @@ public final class AmethystOreOverlayRenderer {
             RenderSystem.disableCull();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             BufferBuilder faceBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            for (OutlinedOre ore : ores) {
+            for (OutlinedOre ore : buriedOres) {
                 emitBoxFaces(faceBuf, ore.pos(), camPos, ore.rgb(), 42);
             }
             MeshData faceMesh = faceBuf.build();
@@ -421,7 +436,7 @@ public final class AmethystOreOverlayRenderer {
             RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
             RenderSystem.lineWidth(2.4f);
             BufferBuilder outlineBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-            for (OutlinedOre ore : ores) {
+            for (OutlinedOre ore : buriedOres) {
                 emitBoxEdges(outlineBuf, ore.pos(), camPos, ore.rgb(), 245);
             }
             MeshData outlineMesh = outlineBuf.build();
@@ -440,6 +455,31 @@ public final class AmethystOreOverlayRenderer {
             mvStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
+    }
+
+    /**
+     * Returns true if any of the 6 cardinal neighbors around {@code pos} is non-solid-occluding
+     * (air, water, glass, torches, etc.), indicating the ore is visually exposed.
+     */
+    private static boolean isOreExposed(ClientLevel level, BlockPos pos) {
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
+        return isExposingFace(level, neighbor.set(x + 1, y, z))
+                || isExposingFace(level, neighbor.set(x - 1, y, z))
+                || isExposingFace(level, neighbor.set(x, y + 1, z))
+                || isExposingFace(level, neighbor.set(x, y - 1, z))
+                || isExposingFace(level, neighbor.set(x, y, z + 1))
+                || isExposingFace(level, neighbor.set(x, y, z - 1));
+    }
+
+    private static boolean isExposingFace(ClientLevel level, BlockPos neighborPos) {
+        if (!level.isLoaded(neighborPos)) {
+            return false;
+        }
+        BlockState state = level.getBlockState(neighborPos);
+        return state.isAir() || !state.isSolidRender(level, neighborPos);
     }
 
     private static int resolveBeamRgb(ClientLevel level, BlockPos pos, BlockState state, ActiveAmethystConfig config) {
