@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.fuel.impl;
 
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -12,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -195,6 +197,7 @@ public final class PotionDomainFuel implements LanternFuelType {
 
                 if (!candidates.isEmpty()) {
                     Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = null;
+                    boolean pulsedAny = false;
                     for (LivingEntity target : candidates) {
                         UUID targetId = target.getUUID();
                         long lastHit = enemyTimers.getOrDefault(targetId, -ENEMY_PULSE_INTERVAL_TICKS);
@@ -210,6 +213,7 @@ public final class PotionDomainFuel implements LanternFuelType {
                         }
 
                         enemyTimers.put(targetId, serverTick);
+                        pulsedAny = true;
                         for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
                             EnemyEffectSpec spec = entry.getValue();
                             EtherloomEffectAuthority.applyEffect(
@@ -229,6 +233,15 @@ public final class PotionDomainFuel implements LanternFuelType {
                                 ParticleTypes.WITCH,
                                 target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
                                 4, 0.3, 0.3, 0.3, 0.02
+                        );
+                    }
+                    if (pulsedAny) {
+                        level.playSound(
+                                null, player.getX(), player.getY(), player.getZ(),
+                                EtherloomSounds.POTION_PULSE.get(),
+                                SoundSource.PLAYERS,
+                                0.38f,
+                                1.0f
                         );
                     }
                 }

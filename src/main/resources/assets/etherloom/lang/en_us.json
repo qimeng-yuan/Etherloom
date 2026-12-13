@@ -9,6 +9,17 @@
 
   "key.categories.etherloom": "Etherloom",
   "key.etherloom.open_lantern_gui": "Open Lantern Control",
+  "key.etherloom.toggle_lantern": "Toggle Domain Lantern",
+
+  "subtitles.etherloom.lantern.ignite": "Domain Lantern ignites",
+  "subtitles.etherloom.lantern.extinguish": "Domain Lantern extinguishes",
+  "subtitles.etherloom.lantern.refuel": "Domain Lantern refuels",
+  "subtitles.etherloom.lantern.upgrade": "Domain Core upgrades",
+  "subtitles.etherloom.lantern.type_switch": "Domain Lantern attunes",
+  "subtitles.etherloom.sky.ready": "Sky Flight fully charged",
+  "subtitles.etherloom.sky.depleted": "Sky Flight charge depleted",
+  "subtitles.etherloom.potion.insert": "Elixir inserted",
+  "subtitles.etherloom.potion.pulse": "Elixir miasma pulses",
 
   "block.etherloom.astral_ore": "Astral Crystal Ore",
   "block.etherloom.deepslate_astral_ore": "Deepslate Astral Crystal Ore",
@@ -87,7 +98,7 @@
   "tooltip.etherloom.lantern.compact_auto": "✦ Auto-Refuel",
   "tooltip.etherloom.lantern.backpack_linked": "✦ Backpack Link",
   "tooltip.etherloom.lantern.armor_bonus": "+%s Armor",
-  "tooltip.etherloom.lantern.open_gui_hint": "Sneak + Right-click or [%s] to open Control",
+  "tooltip.etherloom.lantern.open_gui_hint": "[%s] Toggle · [%s] or Sneak+Right-click for Control",
 
   "tooltip.etherloom.omni_lantern.dynamic_hint": "Load an Ether Amalgam in Overview to activate its domains",
   "tooltip.etherloom.omni_lantern.loaded_effects": "Domains: %s",
@@ -216,6 +227,7 @@
   "gui.etherloom.lantern.tip.replace_potion": "Clear first, then load Elixir Powder",
   "gui.etherloom.lantern.tip.replace_normal": "Clear first, then load another base fuel to switch lantern type",
   "gui.etherloom.lantern.tip.switch_to_type": "Clear & replace to switch to Domain Lantern · %s",
+  "gui.etherloom.lantern.tip.from_backpack": "From Sophisticated Backpack · %s total",
   "gui.etherloom.lantern.tip.clear": "Clear fuel and refund complete unused units",
   "gui.etherloom.lantern.tip.upgrade_cost": "Use %s× %s to reach Lv.%s",
   "gui.etherloom.lantern.tip.color_mode": "Off = ore color; On = custom RGB color",
@@ -337,5 +349,6 @@
   "message.etherloom.lantern.disabled": "Domain Lantern off.",
   "message.etherloom.lantern.refueled": "Loaded: %s",
   "message.etherloom.lantern.auto_refueled": "Auto-refueled: %s",
-  "message.etherloom.lantern.depleted": "Domain Lantern ran out of fuel."
+  "message.etherloom.lantern.depleted": "Domain Lantern ran out of fuel.",
+  "message.etherloom.lantern.no_fuel_to_toggle": "No equipped lantern has fuel or a Sky core ready."
 }

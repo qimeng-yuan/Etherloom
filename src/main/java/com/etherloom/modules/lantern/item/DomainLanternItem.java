@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.item;
 
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -188,10 +189,10 @@ public class DomainLanternItem extends Item {
                 setFuelData(stack, data.withSkyState(ticks, cap, nextState));
                 level.playSound(
                         null, player.getX(), player.getY(), player.getZ(),
-                        nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
+                        nextState ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(),
                         SoundSource.PLAYERS,
-                        0.7f,
-                        nextState ? 1.2f : 1.0f
+                        0.75f,
+                        nextState ? 1.08f : 1.0f
                 );
                 String key = nextState ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled";
                 player.displayClientMessage(
@@ -223,10 +224,10 @@ public class DomainLanternItem extends Item {
             setFuelData(stack, omniHasSky ? data.withEnabledForce(nextState) : data.withEnabled(nextState));
             level.playSound(
                     null, player.getX(), player.getY(), player.getZ(),
-                    nextState ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH,
+                    nextState ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(),
                     SoundSource.PLAYERS,
-                    0.7f,
-                    nextState ? 1.15f : 1.0f
+                    0.75f,
+                    nextState ? 1.02f : 1.0f
             );
             String key = nextState ? "message.etherloom.lantern.enabled" : "message.etherloom.lantern.disabled";
             player.displayClientMessage(
@@ -340,8 +341,9 @@ public class DomainLanternItem extends Item {
                 tooltip.add(Component.translatable("tooltip.etherloom.lantern.backpack_linked").withStyle(ChatFormatting.GOLD));
             }
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));
-            Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
-            tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
+            Component toggleKey = Component.keybind("key.etherloom.toggle_lantern").withStyle(ChatFormatting.GRAY);
+            Component openKey = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
+            tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", toggleKey, openKey).withStyle(ChatFormatting.DARK_GRAY));
             super.appendHoverText(stack, context, tooltip, flag);
             return;
         }
@@ -447,8 +449,9 @@ public class DomainLanternItem extends Item {
 
         tooltip.add(Component.translatable("tooltip.etherloom.lantern.armor_bonus", getArmorBonus()).withStyle(ChatFormatting.BLUE));
 
-        Component keybindName = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
-        tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", keybindName).withStyle(ChatFormatting.DARK_GRAY));
+        Component toggleKey = Component.keybind("key.etherloom.toggle_lantern").withStyle(ChatFormatting.GRAY);
+        Component openKey = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
+        tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", toggleKey, openKey).withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltip, flag);
     }
 

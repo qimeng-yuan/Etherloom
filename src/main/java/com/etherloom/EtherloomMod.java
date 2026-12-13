@@ -7,6 +7,7 @@ import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.event.PlayerTickBus;
 import com.etherloom.core.module.ModuleManager;
 import com.etherloom.core.registry.CreativeTabManager;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.general.GeneralModule;
 import com.etherloom.modules.lantern.LanternModule;
 import net.neoforged.bus.api.IEventBus;
@@ -37,6 +38,7 @@ public final class EtherloomMod {
 
         // 1. Register configuration and initialize shared core services
         modContainer.registerConfig(ModConfig.Type.COMMON, EtherloomConfig.SPEC);
+        EtherloomSounds.register(modEventBus);
         AccessoryCompat.initialize();
         SophisticatedBackpackCompat.initialize();
         PlayerTickBus.initialize(gameEventBus);

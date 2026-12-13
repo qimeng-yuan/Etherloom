@@ -6,6 +6,7 @@ import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.event.PlayerTickBus;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -24,7 +25,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -223,10 +223,10 @@ public final class LanternDomainTicker {
             if (!nextData.hasFuel()) {
                 level.playSound(
                         null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.FIRE_EXTINGUISH,
+                        EtherloomSounds.LANTERN_EXTINGUISH.get(),
                         SoundSource.PLAYERS,
-                        0.6f,
-                        0.9f
+                        0.68f,
+                        0.92f
                 );
                 player.displayClientMessage(
                         Component.translatable("message.etherloom.lantern.depleted").withStyle(ChatFormatting.RED),
@@ -331,7 +331,7 @@ public final class LanternDomainTicker {
                     player.onUpdateAbilities();
                 }
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.BREEZE_IDLE_AIR, SoundSource.PLAYERS, 0.55f, 0.75f);
+                        EtherloomSounds.SKY_DEPLETED.get(), SoundSource.PLAYERS, 0.72f, 1.0f);
                 player.displayClientMessage(
                         Component.translatable("message.etherloom.sky.depleted").withStyle(ChatFormatting.YELLOW),
                         true
@@ -367,14 +367,14 @@ public final class LanternDomainTicker {
                     curTicks = charged;
                     if (charged >= maxTicks) {
                         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
+                                EtherloomSounds.SKY_READY.get(), SoundSource.PLAYERS, 0.7f, 1.0f);
                         player.displayClientMessage(
                                 Component.translatable("message.etherloom.sky.charged_full").withStyle(ChatFormatting.AQUA),
                                 true
                         );
                     } else {
                         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.35f, 1.3f);
+                                EtherloomSounds.LANTERN_REFUEL.get(), SoundSource.PLAYERS, 0.42f, 1.15f);
                     }
                 }
             }
@@ -710,10 +710,10 @@ public final class LanternDomainTicker {
     private static void notifyAutoRefuel(ServerLevel level, ServerPlayer player, LanternFuelType fuelType) {
         level.playSound(
                 null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BUNDLE_INSERT,
+                EtherloomSounds.LANTERN_REFUEL.get(),
                 SoundSource.PLAYERS,
-                0.45f,
-                1.2f
+                0.55f,
+                1.08f
         );
         player.displayClientMessage(
                 Component.translatable("message.etherloom.lantern.auto_refueled", fuelType.shortName())

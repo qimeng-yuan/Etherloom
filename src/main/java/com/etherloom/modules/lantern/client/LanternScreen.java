@@ -3,8 +3,8 @@ package com.etherloom.modules.lantern.client;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
-import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
@@ -17,9 +17,11 @@ import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
+import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -105,6 +107,7 @@ public class LanternScreen extends ThrottledScreen {
     private static final String[] ROMAN = {"I", "I", "II", "III", "IV", "V", "VI"};
 
     private List<ItemStack> equippedLanterns;
+    private LanternGuiSyncPayload.BackpackSyncData backpackSync;
     private int selectedIndex;
     private int activeTab = TAB_OVERVIEW;
     private int selectedFuelInvSlot = -1;
@@ -143,9 +146,14 @@ public class LanternScreen extends ThrottledScreen {
     private float panelX;
     private float panelY;
 
-    public LanternScreen(int selectedIndex, List<ItemStack> equippedLanterns) {
+    public LanternScreen(
+            int selectedIndex,
+            List<ItemStack> equippedLanterns,
+            LanternGuiSyncPayload.BackpackSyncData backpackSync
+    ) {
         super(Component.translatable("gui.etherloom.lantern.title"));
         this.equippedLanterns = new ArrayList<>(equippedLanterns);
+        this.backpackSync = backpackSync != null ? backpackSync : LanternGuiSyncPayload.BackpackSyncData.EMPTY;
         this.selectedIndex = this.equippedLanterns.isEmpty()
                 ? 0
                 : Mth.clamp(selectedIndex, 0, this.equippedLanterns.size() - 1);
@@ -159,8 +167,16 @@ public class LanternScreen extends ThrottledScreen {
         this.oreOptions = OreTrackingHelper.collectAvailableOreOptions();
     }
 
-    public void applyServerSync(int newIndex, List<ItemStack> updatedLanterns, String newFeedbackKey) {
+    public void applyServerSync(
+            int newIndex,
+            List<ItemStack> updatedLanterns,
+            String newFeedbackKey,
+            LanternGuiSyncPayload.BackpackSyncData updatedBackpackSync
+    ) {
         this.equippedLanterns = new ArrayList<>(updatedLanterns);
+        this.backpackSync = updatedBackpackSync != null
+                ? updatedBackpackSync
+                : LanternGuiSyncPayload.BackpackSyncData.EMPTY;
         if (this.equippedLanterns.isEmpty()) {
             this.onClose();
             return;
@@ -242,7 +258,14 @@ public class LanternScreen extends ThrottledScreen {
             this.searchFocused = false;
             this.draggingColorChannel = -1;
             this.activeSliderId = -1;
+            playUiClick(1.06f);
         }
+    }
+
+    private static void playUiClick(float pitch) {
+        Minecraft.getInstance().getSoundManager().play(
+                SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), pitch, 0.42f)
+        );
     }
 
     @Override
@@ -491,6 +514,7 @@ public class LanternScreen extends ThrottledScreen {
                     if (!isTabValidForCurrentLantern(this.activeTab)) {
                         this.activeTab = TAB_OVERVIEW;
                     }
+                    playUiClick(1.08f);
                     sendControl(LanternGuiController.Action.SYNC_POLL);
                 }
             }));
@@ -984,9 +1008,9 @@ public class LanternScreen extends ThrottledScreen {
 
         y += tankH + 7.0f;
 
-        // Inventory Fuel Picker Card
-        List<InvFuelEntry> invFuels = collectInventoryFuels(lantern, fuelOpt);
-        if (selectedFuelInvSlot >= 0) {
+        // Inventory + Synced Sophisticated Backpack Fuel Picker Card
+        List<InvFuelEntry> invFuels = collectInventoryFuels(lantern, fuelData, fuelOpt);
+        if (selectedFuelInvSlot != -1) {
             boolean stillValid = invFuels.stream().anyMatch(e -> e.invSlot == selectedFuelInvSlot);
             if (!stillValid) {
                 selectedFuelInvSlot = invFuels.isEmpty() ? -1 : invFuels.getFirst().invSlot;
@@ -1034,11 +1058,16 @@ public class LanternScreen extends ThrottledScreen {
                 graphics.flush();
                 graphics.pose().pushPose();
                 graphics.pose().translate(0.0f, 0.0f, 200.0f);
-                if (entry.stack.getCount() > 1) {
-                    String cnt = String.valueOf(entry.stack.getCount());
+                if (entry.displayCount > 1) {
+                    String cnt = formatCompactCount(entry.displayCount);
                     float cw = SmoothTextRenderer.measureWidth(cnt, 6.2f, true) + 5.0f;
                     SmoothVectorGui.fillRoundedRect(graphics, sx + slotSize - cw - 1.5f, sy + slotSize - 8.5f, cw, 7.5f, 3.5f, 0xCC1E293B);
                     SmoothTextRenderer.drawCenteredString(graphics, cnt, sx + slotSize - cw * 0.5f - 1.5f, sy + slotSize - 8.2f, 6.2f, true, COL_WHITE);
+                }
+
+                if (entry.fromBackpack) {
+                    SmoothVectorGui.fillCircle(graphics, sx + 4.5f, sy + 4.5f, 2.5f, 0xFF10B981);
+                    SmoothVectorGui.strokeCircle(graphics, sx + 4.5f, sy + 4.5f, 2.5f, 0.5f, COL_WHITE);
                 }
 
                 Optional<LanternFuelType> entryNormalFuel = isOmni ? Optional.empty() : LanternGuiController.findMatchingNormalFuel(entry.stack);
@@ -1051,6 +1080,9 @@ public class LanternScreen extends ThrottledScreen {
 
                 if (hover) {
                     List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), entry.stack));
+                    if (entry.fromBackpack) {
+                        lines.add(Component.translatable("gui.etherloom.lantern.tip.from_backpack", entry.displayCount));
+                    }
                     if (switchesType) {
                         lines.add(Component.translatable("gui.etherloom.lantern.tip.switch_to_type", entryNormalFuel.get().shortName()));
                     }
@@ -1059,7 +1091,12 @@ public class LanternScreen extends ThrottledScreen {
 
                 if (inView) {
                     final int invSlot = entry.invSlot;
-                    regions.add(new InteractiveRegion(sx, sy, slotSize, slotSize, () -> this.selectedFuelInvSlot = invSlot));
+                    regions.add(new InteractiveRegion(sx, sy, slotSize, slotSize, () -> {
+                        if (this.selectedFuelInvSlot != invSlot) {
+                            this.selectedFuelInvSlot = invSlot;
+                            playUiClick(1.12f);
+                        }
+                    }));
                 }
             }
         }
@@ -1670,9 +1707,10 @@ public class LanternScreen extends ThrottledScreen {
             SmoothVectorGui.fillRoundedRect(graphics, barX, barY, Math.max(barH, fillW), barH, barH * 0.5f, COL_BLUE);
         }
 
-        // Feather + Compressed Feather count pills
-        int feathers = countClientMaterial(Items.FEATHER, fuelData.backpackLink());
-        int compressed = countClientMaterial(LanternItems.COMPRESSED_FEATHER.get(), fuelData.backpackLink());
+        // Feather + Compressed Feather count pills (player inventory + server-synced Sophisticated Backpacks)
+        int feathers = countClientInventory(Items.FEATHER) + (fuelData.backpackLink() ? backpackSync.feathers() : 0);
+        int compressed = countClientInventory(LanternItems.COMPRESSED_FEATHER.get())
+                + (fuelData.backpackLink() ? backpackSync.compressedFeathers() : 0);
         String featherTxt = Component.translatable("gui.etherloom.sky.inv_feathers", feathers).getString();
         float fw = SmoothTextRenderer.measureWidth(featherTxt, FONT_TINY, true) + 12.0f;
         SmoothVectorGui.fillRoundedRect(graphics, barX, y + 38.5f, fw, 14.0f, 7.0f, COL_BLUE_SOFT);
@@ -2855,7 +2893,11 @@ public class LanternScreen extends ThrottledScreen {
         };
     }
 
-    private List<InvFuelEntry> collectInventoryFuels(ItemStack lantern, Optional<LanternFuelType> fuelOpt) {
+    private List<InvFuelEntry> collectInventoryFuels(
+            ItemStack lantern,
+            LanternFuelComponent fuelData,
+            Optional<LanternFuelType> fuelOpt
+    ) {
         List<InvFuelEntry> list = new ArrayList<>();
         if (fuelOpt.isEmpty() || !(lantern.getItem() instanceof DomainLanternItem lanternItem)) {
             return list;
@@ -2869,7 +2911,21 @@ public class LanternScreen extends ThrottledScreen {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && LanternGuiController.isStrictlyCompatibleFuel(stack, lanternItem, fuelType)) {
-                list.add(new InvFuelEntry(i, stack));
+                list.add(new InvFuelEntry(i, stack, stack.getCount(), false));
+            }
+        }
+        if (fuelData.backpackLink() && !backpackSync.fuels().isEmpty()) {
+            List<LanternGuiSyncPayload.BackpackFuelEntry> bpFuels = backpackSync.fuels();
+            for (int i = 0; i < bpFuels.size(); i++) {
+                LanternGuiSyncPayload.BackpackFuelEntry entry = bpFuels.get(i);
+                if (!entry.sample().isEmpty() && entry.totalCount() > 0) {
+                    list.add(new InvFuelEntry(
+                            LanternGuiController.BACKPACK_SLOT_BASE - i,
+                            entry.sample(),
+                            entry.totalCount(),
+                            true
+                    ));
+                }
             }
         }
         return list;
@@ -2885,7 +2941,7 @@ public class LanternScreen extends ThrottledScreen {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (PotionDomainHelper.isPotionContainer(stack)) {
-                list.add(new InvFuelEntry(i, stack));
+                list.add(new InvFuelEntry(i, stack, stack.getCount(), false));
             }
         }
         return list;
@@ -2907,13 +2963,14 @@ public class LanternScreen extends ThrottledScreen {
         return total;
     }
 
-    private int countClientMaterial(Item item, boolean includeBackpack) {
-        int total = countClientInventory(item);
-        Minecraft mc = Minecraft.getInstance();
-        if (includeBackpack && mc.player != null) {
-            total += SophisticatedBackpackCompat.countMatching(mc.player, stack -> stack.is(item));
+    private static String formatCompactCount(int count) {
+        if (count >= 10_000) {
+            return (count / 1000) + "k";
         }
-        return total;
+        if (count >= 1_000) {
+            return String.format(Locale.ROOT, "%.1fk", count / 1000.0f);
+        }
+        return String.valueOf(count);
     }
 
     private void queueTooltip(List<Component> lines) {
@@ -2938,7 +2995,7 @@ public class LanternScreen extends ThrottledScreen {
     private record NavEntry(int tabId, Component label, String badge) {
     }
 
-    private record InvFuelEntry(int invSlot, ItemStack stack) {
+    private record InvFuelEntry(int invSlot, ItemStack stack, int displayCount, boolean fromBackpack) {
     }
 
     private record InteractiveRegion(float x, float y, float w, float h, Runnable action) {

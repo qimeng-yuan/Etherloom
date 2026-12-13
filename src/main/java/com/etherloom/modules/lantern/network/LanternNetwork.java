@@ -14,12 +14,18 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("2");
+            PayloadRegistrar registrar = event.registrar("3");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
                     OpenLanternGuiPayload.STREAM_CODEC,
                     OpenLanternGuiPayload::handleOnServer
+            );
+
+            registrar.playToServer(
+                    ToggleLanternPayload.TYPE,
+                    ToggleLanternPayload.STREAM_CODEC,
+                    ToggleLanternPayload::handleOnServer
             );
 
             registrar.playToServer(

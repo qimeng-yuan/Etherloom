@@ -1,0 +1,61 @@
+{
+  "lantern.ignite": {
+    "subtitle": "subtitles.etherloom.lantern.ignite",
+    "sounds": [
+      "etherloom:lantern_ignite"
+    ]
+  },
+  "lantern.extinguish": {
+    "subtitle": "subtitles.etherloom.lantern.extinguish",
+    "sounds": [
+      "etherloom:lantern_extinguish"
+    ]
+  },
+  "lantern.refuel": {
+    "subtitle": "subtitles.etherloom.lantern.refuel",
+    "sounds": [
+      "etherloom:lantern_refuel"
+    ]
+  },
+  "lantern.upgrade": {
+    "subtitle": "subtitles.etherloom.lantern.upgrade",
+    "sounds": [
+      "etherloom:lantern_upgrade"
+    ]
+  },
+  "lantern.type_switch": {
+    "subtitle": "subtitles.etherloom.lantern.type_switch",
+    "sounds": [
+      "etherloom:lantern_type_switch"
+    ]
+  },
+  "sky.ready": {
+    "subtitle": "subtitles.etherloom.sky.ready",
+    "sounds": [
+      "etherloom:sky_ready"
+    ]
+  },
+  "sky.depleted": {
+    "subtitle": "subtitles.etherloom.sky.depleted",
+    "sounds": [
+      "etherloom:sky_depleted"
+    ]
+  },
+  "potion.insert": {
+    "subtitle": "subtitles.etherloom.potion.insert",
+    "sounds": [
+      "etherloom:potion_insert"
+    ]
+  },
+  "potion.pulse": {
+    "subtitle": "subtitles.etherloom.potion.pulse",
+    "sounds": [
+      "etherloom:potion_pulse"
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      "etherloom:ui_click"
+    ]
+  }
+}

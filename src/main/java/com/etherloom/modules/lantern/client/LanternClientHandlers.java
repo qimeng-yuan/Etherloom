@@ -14,9 +14,18 @@ public final class LanternClientHandlers {
     public static void handleGuiSync(LanternGuiSyncPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof LanternScreen existing) {
-            existing.applyServerSync(payload.selectedIndex(), payload.equippedLanterns(), payload.feedbackKey());
+            existing.applyServerSync(
+                    payload.selectedIndex(),
+                    payload.equippedLanterns(),
+                    payload.feedbackKey(),
+                    payload.backpackSync()
+            );
         } else if (payload.openIfClosed() && !payload.equippedLanterns().isEmpty()) {
-            mc.setScreen(new LanternScreen(payload.selectedIndex(), payload.equippedLanterns()));
+            mc.setScreen(new LanternScreen(
+                    payload.selectedIndex(),
+                    payload.equippedLanterns(),
+                    payload.backpackSync()
+            ));
         }
     }
 }

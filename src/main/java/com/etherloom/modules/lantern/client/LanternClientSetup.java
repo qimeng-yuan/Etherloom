@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.client;
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
+import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -30,12 +31,20 @@ public final class LanternClientSetup {
             "key.categories.etherloom"
     );
 
+    public static final KeyMapping TOGGLE_LANTERN_KEY = new KeyMapping(
+            "key.etherloom.toggle_lantern",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G,
+            "key.categories.etherloom"
+    );
+
     private LanternClientSetup() {
     }
 
     @SubscribeEvent
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_LANTERN_GUI_KEY);
+        event.register(TOGGLE_LANTERN_KEY);
     }
 
     @SubscribeEvent
@@ -54,6 +63,9 @@ public final class LanternClientSetup {
         }
         while (OPEN_LANTERN_GUI_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new OpenLanternGuiPayload());
+        }
+        while (TOGGLE_LANTERN_KEY.consumeClick()) {
+            PacketDistributor.sendToServer(new ToggleLanternPayload());
         }
     }
 

@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.domain;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
@@ -49,6 +50,7 @@ import java.util.Optional;
 public final class LanternGuiController {
 
     public static final int OMNI_COMPLETE_UNIT_TICKS = 10_800; // 9:00 = smallest 1-item fuel unit
+    public static final int BACKPACK_SLOT_BASE = -100;       // Virtual slot index base for synced Sophisticated Backpack fuels
 
     public static final int DOMAIN_AMETHYST = 0;
     public static final int DOMAIN_BLAZE = 1;
@@ -102,6 +104,134 @@ public final class LanternGuiController {
             return;
         }
         sendSync(player, true, 0, "");
+    }
+
+    /**
+     * Quick-toggle shortcut triggered by the Lantern Toggle keybind (default: G).
+     * If any equipped lantern is currently lit, extinguishes all lit lanterns;
+     * otherwise ignites all equipped lanterns that have fuel or an installed Sky core.
+     */
+    public static void toggleEquippedLanterns(ServerPlayer player) {
+        List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
+        if (equipped.isEmpty()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.gui.no_lantern").withStyle(ChatFormatting.GRAY),
+                    true
+            );
+            return;
+        }
+
+        boolean anyLit = false;
+        for (ItemStack stack : equipped) {
+            if (isLanternCurrentlyLit(stack)) {
+                anyLit = true;
+                break;
+            }
+        }
+
+        if (anyLit) {
+            boolean hadNightVision = false;
+            java.util.List<LanternPotionComponent.StoredPotionEntry> disabledPotions = new java.util.ArrayList<>();
+            for (ItemStack stack : equipped) {
+                if (!(stack.getItem() instanceof DomainLanternItem dl) || !isLanternCurrentlyLit(stack)) {
+                    continue;
+                }
+                LanternFuelComponent data = DomainLanternItem.getFuelData(stack);
+                LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(stack);
+                if (dl.isSkyLantern()) {
+                    int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
+                    int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
+                    DomainLanternItem.setFuelData(stack, data.withSkyState(ticks, cap, false));
+                } else {
+                    boolean omniHasSky = dl.isOmniLantern() && u.skyInstalled();
+                    if ("night_vision".equals(dl.getBoundFuelId())
+                            || (dl.isOmniLantern() && data.activeEffects().contains("night_vision") && u.isEffectEnabled("night_vision"))) {
+                        hadNightVision = true;
+                    }
+                    if (dl.hasPotionModule(stack)) {
+                        LanternPotionComponent pc = DomainLanternItem.getPotionData(stack);
+                        if (pc.playerModuleEnabled()) {
+                            disabledPotions.addAll(pc.playerPotions());
+                        }
+                    }
+                    DomainLanternItem.setFuelData(stack, omniHasSky ? data.withEnabledForce(false) : data.withEnabled(false));
+                }
+            }
+            if (!disabledPotions.isEmpty()) {
+                cleanupDisabledPlayerEffects(player, disabledPotions);
+            }
+            if (hadNightVision && !hasAnyOtherActiveNightVision(player, ItemStack.EMPTY)) {
+                MobEffectInstance nv = player.getEffect(MobEffects.NIGHT_VISION);
+                if (nv != null && nv.getDuration() <= 270) {
+                    EtherloomEffectAuthority.removeEffectInternally(player, MobEffects.NIGHT_VISION);
+                }
+            }
+            playSound(player, EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.75f, 1.0f);
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.lantern.disabled").withStyle(ChatFormatting.GRAY),
+                    true
+            );
+            player.inventoryMenu.broadcastChanges();
+            return;
+        }
+
+        int ignited = 0;
+        for (ItemStack stack : equipped) {
+            if (!(stack.getItem() instanceof DomainLanternItem dl)) {
+                continue;
+            }
+            LanternFuelComponent data = DomainLanternItem.getFuelData(stack);
+            LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(stack);
+            if (dl.isSkyLantern()) {
+                if (!data.autoRefuel()) {
+                    continue;
+                }
+                int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
+                int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
+                DomainLanternItem.setFuelData(stack, data.withSkyState(ticks, cap, true));
+                ignited++;
+            } else {
+                boolean omniHasSky = dl.isOmniLantern() && u.skyInstalled();
+                if (!data.hasFuel() && !omniHasSky) {
+                    continue;
+                }
+                DomainLanternItem.setFuelData(stack, omniHasSky ? data.withEnabledForce(true) : data.withEnabled(true));
+                ignited++;
+            }
+        }
+
+        if (ignited > 0) {
+            playSound(player, EtherloomSounds.LANTERN_IGNITE.get(), 0.75f, 1.04f);
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.lantern.enabled").withStyle(ChatFormatting.GOLD),
+                    true
+            );
+            player.inventoryMenu.broadcastChanges();
+        } else {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+            player.displayClientMessage(
+                    Component.translatable("message.etherloom.lantern.no_fuel_to_toggle").withStyle(ChatFormatting.GRAY),
+                    true
+            );
+        }
+    }
+
+    private static boolean isLanternCurrentlyLit(ItemStack stack) {
+        if (!(stack.getItem() instanceof DomainLanternItem dl)) {
+            return false;
+        }
+        LanternFuelComponent data = DomainLanternItem.getFuelData(stack);
+        if (!data.enabled()) {
+            return false;
+        }
+        if (dl.isSkyLantern()) {
+            return data.autoRefuel();
+        }
+        if (dl.isOmniLantern() && DomainLanternItem.getUpgradeData(stack).skyInstalled()) {
+            return true;
+        }
+        return data.hasFuel();
     }
 
     public static void openForStack(ServerPlayer player, ItemStack targetStack) {
@@ -196,7 +326,7 @@ public final class LanternGuiController {
             int cap = u.isSkyPermanent() ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(u.skyLevel());
             int ticks = u.isSkyPermanent() ? cap : data.fuelTicks();
             DomainLanternItem.setFuelData(lanternStack, data.withSkyState(ticks, cap, next));
-            playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.2f : 1.0f);
+            playSound(player, next ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.72f, next ? 1.08f : 1.0f);
             return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
         }
         boolean omniHasSky = lanternItem.isOmniLantern() && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled();
@@ -206,7 +336,7 @@ public final class LanternGuiController {
         }
         boolean next = !data.enabled();
         DomainLanternItem.setFuelData(lanternStack, omniHasSky ? data.withEnabledForce(next) : data.withEnabled(next));
-        playSound(player, next ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRE_EXTINGUISH, 0.65f, next ? 1.15f : 1.0f);
+        playSound(player, next ? EtherloomSounds.LANTERN_IGNITE.get() : EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.72f, next ? 1.02f : 1.0f);
         return next ? "gui.etherloom.lantern.feedback.lit" : "gui.etherloom.lantern.feedback.extinguished";
     }
 
@@ -230,10 +360,18 @@ public final class LanternGuiController {
         ItemStack lanternStack = equippedSlot.get();
         DomainLanternItem lanternItem = initialLanternItem;
         LanternFuelType fuelType = initialFuelType;
+        LanternFuelComponent initialData = DomainLanternItem.getFuelData(lanternStack);
+
+        boolean prefersBackpack = preferredInvSlot <= BACKPACK_SLOT_BASE && initialData.backpackLink();
+        ItemStack selectedBackpackSample = prefersBackpack
+                ? resolveBackpackFuelSample(player, preferredInvSlot, lanternItem, fuelType)
+                : ItemStack.EMPTY;
 
         // For normal lanterns (excluding Omni & Potion), check if the player selected a DIFFERENT base fuel
         if (!lanternItem.isOmniLantern() && !lanternItem.isPotionLantern()) {
-            ItemStack preferred = getInventorySlot(player, preferredInvSlot);
+            ItemStack preferred = prefersBackpack
+                    ? selectedBackpackSample
+                    : getInventorySlot(player, preferredInvSlot);
             Optional<LanternFuelType> preferredFuelOpt = findMatchingNormalFuel(preferred);
             if (preferredFuelOpt.isPresent() && !preferredFuelOpt.get().id().equals(fuelType.id())) {
                 LanternFuelComponent current = DomainLanternItem.getFuelData(lanternStack);
@@ -245,15 +383,31 @@ public final class LanternGuiController {
                 Optional<DomainLanternItem> targetItemOpt = LanternItems.findNormalLanternByFuelId(targetFuel.id());
                 if (targetItemOpt.isPresent()) {
                     DomainLanternItem targetItem = targetItemOpt.get();
+                    ItemStack extractedFromBp = ItemStack.EMPTY;
+                    if (prefersBackpack && !creative) {
+                        final ItemStack sampleToTake = preferred;
+                        Optional<ItemStack> ext = SophisticatedBackpackCompat.extractOneMatching(
+                                player,
+                                s -> ItemStack.isSameItemSameComponents(s, sampleToTake)
+                        );
+                        if (ext.isEmpty()) {
+                            return "gui.etherloom.lantern.feedback.need_fuel";
+                        }
+                        extractedFromBp = ext.get();
+                    }
+
                     ItemStack transformed = lanternStack.transmuteCopy(targetItem, 1);
                     DomainLanternItem.setFuelData(
                             transformed,
                             current.addFuel(targetFuel.id(), targetFuel.ticksPerIngredient(), targetFuel.maxFuelTicks())
                     );
                     if (!equippedSlot.set(transformed)) {
+                        if (!extractedFromBp.isEmpty()) {
+                            player.getInventory().placeItemBackInInventory(extractedFromBp);
+                        }
                         return "gui.etherloom.lantern.feedback.slot_locked";
                     }
-                    if (!creative) {
+                    if (!creative && !prefersBackpack) {
                         preferred.shrink(1);
                     }
                     lanternStack = transformed;
@@ -262,7 +416,7 @@ public final class LanternGuiController {
                     addedCount++;
                     switchedType = true;
                     if (!fillMax) {
-                        playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+                        playSound(player, EtherloomSounds.LANTERN_TYPE_SWITCH.get(), 0.72f, 1.02f);
                         return "gui.etherloom.lantern.feedback.type_switched";
                     }
                 }
@@ -275,23 +429,73 @@ public final class LanternGuiController {
                 break;
             }
 
-            ItemStack source = pickFuelStack(player, preferredInvSlot, lanternItem, fuelType, current);
+            ItemStack source = ItemStack.EMPTY;
             boolean pulledFromBackpack = false;
+
+            // If user explicitly selected a synced Sophisticated Backpack fuel entry, draw from it first
+            if (prefersBackpack && current.backpackLink() && !selectedBackpackSample.isEmpty()) {
+                final ItemStack targetSample = selectedBackpackSample;
+                final DomainLanternItem curItem = lanternItem;
+                final LanternFuelType curFuelType = fuelType;
+                final LanternFuelComponent curData = current;
+                if (isMatchingForAdd(targetSample, curItem, curFuelType, curData)) {
+                    if (creative) {
+                        source = targetSample;
+                        pulledFromBackpack = true;
+                    } else {
+                        Optional<ItemStack> extracted = SophisticatedBackpackCompat.extractOneMatching(
+                                player,
+                                candidate -> ItemStack.isSameItemSameComponents(candidate, targetSample)
+                                        && isMatchingForAdd(candidate, curItem, curFuelType, curData)
+                        );
+                        if (extracted.isPresent()) {
+                            source = extracted.get();
+                            pulledFromBackpack = true;
+                        }
+                    }
+                } else if (lanternItem.isOmniLantern() && current.hasFuel() && isDifferentOmniAmalgamStack(targetSample, current)) {
+                    return addedCount > 0
+                            ? "gui.etherloom.lantern.feedback.added"
+                            : "gui.etherloom.lantern.feedback.clear_before_replace";
+                }
+            }
+
+            // Standard player inventory lookup
+            if (source.isEmpty()) {
+                source = pickFuelStack(player, prefersBackpack ? -1 : preferredInvSlot, lanternItem, fuelType, current);
+            }
+
+            // General Sophisticated Backpack fallback whenever backpackLink is installed
             if (source.isEmpty() && current.backpackLink()) {
                 final DomainLanternItem curItem = lanternItem;
                 final LanternFuelType curFuelType = fuelType;
                 final LanternFuelComponent curData = current;
-                Optional<ItemStack> extracted = SophisticatedBackpackCompat.extractOneMatching(
-                        player,
-                        candidate -> isMatchingForAdd(candidate, curItem, curFuelType, curData)
-                );
-                if (extracted.isPresent()) {
-                    source = extracted.get();
-                    pulledFromBackpack = true;
+                if (creative) {
+                    List<SophisticatedBackpackCompat.AggregatedStack> bpMatches =
+                            SophisticatedBackpackCompat.collectAggregatedMatching(
+                                    player,
+                                    candidate -> isMatchingForAdd(candidate, curItem, curFuelType, curData)
+                            );
+                    if (!bpMatches.isEmpty()) {
+                        source = bpMatches.getFirst().sample();
+                        pulledFromBackpack = true;
+                    }
+                } else {
+                    Optional<ItemStack> extracted = SophisticatedBackpackCompat.extractOneMatching(
+                            player,
+                            candidate -> isMatchingForAdd(candidate, curItem, curFuelType, curData)
+                    );
+                    if (extracted.isPresent()) {
+                        source = extracted.get();
+                        pulledFromBackpack = true;
+                    }
                 }
             }
+
             if (source.isEmpty()) {
-                if (lanternItem.isOmniLantern() && current.hasFuel() && isDifferentOmniAmalgamInSlot(player, preferredInvSlot, current)) {
+                if (lanternItem.isOmniLantern() && current.hasFuel()
+                        && (isDifferentOmniAmalgamInSlot(player, preferredInvSlot, current)
+                                || (prefersBackpack && isDifferentOmniAmalgamStack(selectedBackpackSample, current)))) {
                     return addedCount > 0
                             ? "gui.etherloom.lantern.feedback.added"
                             : "gui.etherloom.lantern.feedback.clear_before_replace";
@@ -303,9 +507,15 @@ public final class LanternGuiController {
             if (lanternItem.isOmniLantern()) {
                 EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(source);
                 if (!amalgam.isValid()) {
+                    if (pulledFromBackpack && !creative) {
+                        player.getInventory().placeItemBackInInventory(source);
+                    }
                     break;
                 }
                 if (current.hasFuel() && !current.activeEffects().equals(amalgam.effects())) {
+                    if (pulledFromBackpack && !creative) {
+                        player.getInventory().placeItemBackInInventory(source);
+                    }
                     return addedCount > 0
                             ? "gui.etherloom.lantern.feedback.added"
                             : "gui.etherloom.lantern.feedback.clear_before_replace";
@@ -327,10 +537,10 @@ public final class LanternGuiController {
 
         if (addedCount > 0) {
             if (switchedType) {
-                playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+                playSound(player, EtherloomSounds.LANTERN_TYPE_SWITCH.get(), 0.72f, 1.02f);
                 return "gui.etherloom.lantern.feedback.type_switched";
             }
-            playSound(player, SoundEvents.BUNDLE_INSERT, 0.7f, 1.1f);
+            playSound(player, EtherloomSounds.LANTERN_REFUEL.get(), 0.7f, 1.04f);
             return "gui.etherloom.lantern.feedback.added";
         }
 
@@ -360,7 +570,11 @@ public final class LanternGuiController {
             return "gui.etherloom.lantern.feedback.clear_before_replace";
         }
 
-        ItemStack candidate = getInventorySlot(player, selectedInvSlot);
+        boolean creative = player.getAbilities().instabuild;
+        boolean fromBackpack = selectedInvSlot <= BACKPACK_SLOT_BASE && current.backpackLink();
+        ItemStack candidate = fromBackpack
+                ? resolveBackpackFuelSample(player, selectedInvSlot, lanternItem, fuelType)
+                : getInventorySlot(player, selectedInvSlot);
         if (candidate.isEmpty() || !isStrictlyCompatibleFuel(candidate, lanternItem, fuelType)) {
             return "gui.etherloom.lantern.feedback.select_fuel_first";
         }
@@ -370,22 +584,34 @@ public final class LanternGuiController {
             if (!amalgam.isValid()) {
                 return "gui.etherloom.lantern.feedback.select_fuel_first";
             }
+            if (fromBackpack && !creative) {
+                final ItemStack targetSample = candidate;
+                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameComponents(s, targetSample)).isEmpty()) {
+                    return "gui.etherloom.lantern.feedback.need_fuel";
+                }
+            }
             LanternFuelComponent replaced = current.addOmniFuel(amalgam.effects(), amalgam.burnTicks(), fuelType.maxFuelTicks());
             DomainLanternItem.setFuelData(lanternStack, replaced);
-            if (!player.getAbilities().instabuild) {
+            if (!creative && !fromBackpack) {
                 candidate.shrink(1);
             }
-            playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+            playSound(player, EtherloomSounds.LANTERN_TYPE_SWITCH.get(), 0.72f, 1.0f);
             return "gui.etherloom.lantern.feedback.replaced";
         }
 
         if (lanternItem.isPotionLantern()) {
+            if (fromBackpack && !creative) {
+                final ItemStack targetSample = candidate;
+                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameComponents(s, targetSample)).isEmpty()) {
+                    return "gui.etherloom.lantern.feedback.need_fuel";
+                }
+            }
             LanternFuelComponent replaced = current.addFuel(fuelType.id(), fuelType.ticksPerIngredient(), fuelType.maxFuelTicks());
             DomainLanternItem.setFuelData(lanternStack, replaced);
-            if (!player.getAbilities().instabuild) {
+            if (!creative && !fromBackpack) {
                 candidate.shrink(1);
             }
-            playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+            playSound(player, EtherloomSounds.LANTERN_REFUEL.get(), 0.7f, 1.04f);
             return "gui.etherloom.lantern.feedback.replaced";
         }
 
@@ -401,23 +627,39 @@ public final class LanternGuiController {
         }
         DomainLanternItem targetItem = targetItemOpt.get();
 
+        ItemStack extractedFromBp = ItemStack.EMPTY;
+        if (fromBackpack && !creative) {
+            final ItemStack targetSample = candidate;
+            Optional<ItemStack> ext = SophisticatedBackpackCompat.extractOneMatching(
+                    player,
+                    s -> ItemStack.isSameItemSameComponents(s, targetSample)
+            );
+            if (ext.isEmpty()) {
+                return "gui.etherloom.lantern.feedback.need_fuel";
+            }
+            extractedFromBp = ext.get();
+        }
+
         boolean changedType = targetItem != lanternItem;
         LanternFuelComponent replaced = current.addFuel(targetFuel.id(), targetFuel.ticksPerIngredient(), targetFuel.maxFuelTicks());
         if (changedType) {
             ItemStack transformed = lanternStack.transmuteCopy(targetItem, 1);
             DomainLanternItem.setFuelData(transformed, replaced);
             if (!equippedSlot.set(transformed)) {
+                if (!extractedFromBp.isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(extractedFromBp);
+                }
                 return "gui.etherloom.lantern.feedback.slot_locked";
             }
         } else {
             DomainLanternItem.setFuelData(lanternStack, replaced);
         }
 
-        if (!player.getAbilities().instabuild) {
+        if (!creative && !fromBackpack) {
             candidate.shrink(1);
         }
 
-        playSound(player, SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7f, 1.2f);
+        playSound(player, changedType ? EtherloomSounds.LANTERN_TYPE_SWITCH.get() : EtherloomSounds.LANTERN_REFUEL.get(), 0.72f, 1.02f);
         return changedType
                 ? "gui.etherloom.lantern.feedback.type_switched"
                 : "gui.etherloom.lantern.feedback.replaced";
@@ -446,7 +688,7 @@ public final class LanternGuiController {
             boolean keepEnabled = DomainLanternItem.getUpgradeData(lanternStack).skyInstalled() && current.enabled();
             DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(OMNI_COMPLETE_UNIT_TICKS, keepEnabled));
             player.getInventory().placeItemBackInInventory(refund);
-            playSound(player, SoundEvents.BUNDLE_REMOVE_ONE, 0.75f, 1.05f);
+            playSound(player, EtherloomSounds.LANTERN_REFUEL.get(), 0.65f, 0.82f);
             return "gui.etherloom.lantern.feedback.extracted";
         }
 
@@ -462,7 +704,7 @@ public final class LanternGuiController {
 
         DomainLanternItem.setFuelData(lanternStack, current.consumeTicks(unitTicks));
         player.getInventory().placeItemBackInInventory(refund);
-        playSound(player, SoundEvents.BUNDLE_REMOVE_ONE, 0.75f, 1.05f);
+        playSound(player, EtherloomSounds.LANTERN_REFUEL.get(), 0.65f, 0.82f);
         return "gui.etherloom.lantern.feedback.extracted";
     }
 
@@ -510,7 +752,7 @@ public final class LanternGuiController {
                 && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled()
                 && current.enabled();
         DomainLanternItem.setFuelData(lanternStack, current.emptyKeepingUpgrades(keepEnabled));
-        playSound(player, SoundEvents.FIRE_EXTINGUISH, 0.65f, 0.9f);
+        playSound(player, EtherloomSounds.LANTERN_EXTINGUISH.get(), 0.68f, 0.92f);
         return refundedAny
                 ? "gui.etherloom.lantern.feedback.cleared_refund"
                 : "gui.etherloom.lantern.feedback.cleared_no_refund";
@@ -556,7 +798,7 @@ public final class LanternGuiController {
             } else if (upgraded.isSkyPermanent()) {
                 DomainLanternItem.setFuelData(lanternStack, fuelData.withOmniSkyTicks(4_800));
             }
-            playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+            playSound(player, EtherloomSounds.LANTERN_UPGRADE.get(), 0.72f, 1.04f);
             return "gui.etherloom.lantern.feedback.upgraded";
         }
 
@@ -582,7 +824,7 @@ public final class LanternGuiController {
                     ? current.upgradePotionPlayer()
                     : current.upgradePotionEnemy();
             DomainLanternItem.setUpgradeData(lanternStack, upgraded);
-            playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+            playSound(player, EtherloomSounds.LANTERN_UPGRADE.get(), 0.72f, 1.0f);
             return "gui.etherloom.lantern.feedback.upgraded";
         }
 
@@ -624,7 +866,7 @@ public final class LanternGuiController {
         };
 
         DomainLanternItem.setUpgradeData(lanternStack, upgraded);
-        playSound(player, SoundEvents.PLAYER_LEVELUP, 0.55f, 1.35f);
+        playSound(player, EtherloomSounds.LANTERN_UPGRADE.get(), 0.72f, 1.0f);
         return "gui.etherloom.lantern.feedback.upgraded";
     }
 
@@ -632,7 +874,7 @@ public final class LanternGuiController {
         LanternFuelComponent data = DomainLanternItem.getFuelData(lanternStack);
         boolean next = !data.ambientParticles();
         DomainLanternItem.setFuelData(lanternStack, data.withAmbientParticles(next));
-        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, next ? 1.12f : 0.92f);
         return next
                 ? "gui.etherloom.lantern.feedback.ambient_on"
                 : "gui.etherloom.lantern.feedback.ambient_off";
@@ -664,7 +906,7 @@ public final class LanternGuiController {
                 EtherloomEffectAuthority.removeEffectInternally(player, MobEffects.NIGHT_VISION);
             }
         }
-        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, nowEnabled ? 1.15f : 0.9f);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, nowEnabled ? 1.12f : 0.92f);
         return nowEnabled
                 ? "gui.etherloom.lantern.feedback.effect_on"
                 : "gui.etherloom.lantern.feedback.effect_off";
@@ -674,7 +916,7 @@ public final class LanternGuiController {
         if (player.server.isSingleplayer() || player.hasPermissions(2)) {
             EtherloomConfig.setSkyOverflowCompressedFallback(allow);
         }
-        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, allow ? 1.15f : 0.9f);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, allow ? 1.12f : 0.92f);
         return "";
     }
 
@@ -682,7 +924,7 @@ public final class LanternGuiController {
         if (player.server.isSingleplayer() || player.hasPermissions(2)) {
             EtherloomConfig.setSkyLastQuarterPriority(priority);
         }
-        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, 1.1f);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, 1.06f);
         return "";
     }
 
@@ -702,7 +944,7 @@ public final class LanternGuiController {
             if (!next) {
                 cleanupDisabledPlayerEffects(player, current.playerPotions());
             }
-            playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+            playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, next ? 1.12f : 0.92f);
             return next ? "gui.etherloom.lantern.feedback.effect_on" : "gui.etherloom.lantern.feedback.effect_off";
         } else {
             LanternUpgradeComponent u = DomainLanternItem.getUpgradeData(lanternStack);
@@ -712,7 +954,7 @@ public final class LanternGuiController {
             }
             boolean next = !current.enemyModuleEnabled();
             DomainLanternItem.setPotionData(lanternStack, current.withEnemyModuleEnabled(next));
-            playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, next ? 1.15f : 0.9f);
+            playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, next ? 1.12f : 0.92f);
             return next ? "gui.etherloom.lantern.feedback.effect_on" : "gui.etherloom.lantern.feedback.effect_off";
         }
     }
@@ -759,7 +1001,7 @@ public final class LanternGuiController {
                 if (!player.getAbilities().instabuild) {
                     candidate.shrink(1);
                 }
-                playSound(player, SoundEvents.BOTTLE_FILL, 0.65f, 1.25f);
+                playSound(player, EtherloomSounds.POTION_INSERT.get(), 0.72f, 1.14f);
                 return "gui.etherloom.potion.feedback.stacked";
             }
 
@@ -781,7 +1023,7 @@ public final class LanternGuiController {
         if (!player.getAbilities().instabuild) {
             candidate.shrink(1);
         }
-        playSound(player, SoundEvents.BOTTLE_FILL, 0.65f, 1.15f);
+        playSound(player, EtherloomSounds.POTION_INSERT.get(), 0.72f, 1.0f);
         return "gui.etherloom.potion.feedback.added";
     }
 
@@ -827,7 +1069,7 @@ public final class LanternGuiController {
             }
         }
 
-        playSound(player, SoundEvents.BOTTLE_EMPTY, 0.65f, 1.05f);
+        playSound(player, EtherloomSounds.POTION_INSERT.get(), 0.6f, 0.8f);
         return "gui.etherloom.potion.feedback.removed";
     }
 
@@ -856,7 +1098,7 @@ public final class LanternGuiController {
         if (!forEnemy && !nowEnabled) {
             cleanupDisabledPlayerEffects(player, List.of(before));
         }
-        playSound(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.45f, nowEnabled ? 1.15f : 0.9f);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, nowEnabled ? 1.12f : 0.92f);
         return nowEnabled ? "gui.etherloom.potion.feedback.slot_on" : "gui.etherloom.potion.feedback.slot_off";
     }
 
@@ -958,12 +1200,35 @@ public final class LanternGuiController {
     }
 
     private static boolean isDifferentOmniAmalgamInSlot(ServerPlayer player, int slot, LanternFuelComponent current) {
-        ItemStack stack = getInventorySlot(player, slot);
+        return isDifferentOmniAmalgamStack(getInventorySlot(player, slot), current);
+    }
+
+    private static boolean isDifferentOmniAmalgamStack(ItemStack stack, LanternFuelComponent current) {
         if (stack.isEmpty() || !(stack.getItem() instanceof EtherAmalgamItem)) {
             return false;
         }
         EtherAmalgamComponent amalgam = EtherAmalgamItem.getAmalgamData(stack);
         return amalgam.isValid() && !current.activeEffects().equals(amalgam.effects());
+    }
+
+    private static ItemStack resolveBackpackFuelSample(
+            ServerPlayer player,
+            int virtualSlot,
+            DomainLanternItem lanternItem,
+            LanternFuelType fuelType
+    ) {
+        if (virtualSlot > BACKPACK_SLOT_BASE) {
+            return ItemStack.EMPTY;
+        }
+        int bpIdx = BACKPACK_SLOT_BASE - virtualSlot;
+        List<SophisticatedBackpackCompat.AggregatedStack> entries = SophisticatedBackpackCompat.collectAggregatedMatching(
+                player,
+                candidate -> isStrictlyCompatibleFuel(candidate, lanternItem, fuelType)
+        );
+        if (bpIdx < 0 || bpIdx >= entries.size()) {
+            return ItemStack.EMPTY;
+        }
+        return entries.get(bpIdx).sample();
     }
 
     private static boolean isMatchingForAdd(
@@ -1046,7 +1311,47 @@ public final class LanternGuiController {
         List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
         List<ItemStack> copies = equipped.stream().map(ItemStack::copy).toList();
         int clamped = copies.isEmpty() ? 0 : Math.max(0, Math.min(selectedIndex, copies.size() - 1));
-        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(openIfClosed, clamped, copies, feedbackKey));
+        LanternGuiSyncPayload.BackpackSyncData backpackSync = copies.isEmpty()
+                ? LanternGuiSyncPayload.BackpackSyncData.EMPTY
+                : buildBackpackSync(player, copies.get(clamped));
+        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(openIfClosed, clamped, copies, feedbackKey, backpackSync));
+    }
+
+    private static LanternGuiSyncPayload.BackpackSyncData buildBackpackSync(ServerPlayer player, ItemStack selectedLantern) {
+        if (!(selectedLantern.getItem() instanceof DomainLanternItem lanternItem)) {
+            return LanternGuiSyncPayload.BackpackSyncData.EMPTY;
+        }
+        LanternFuelComponent fuelData = DomainLanternItem.getFuelData(selectedLantern);
+        if (!fuelData.backpackLink() || !SophisticatedBackpackCompat.isLoaded()) {
+            return LanternGuiSyncPayload.BackpackSyncData.EMPTY;
+        }
+
+        List<LanternGuiSyncPayload.BackpackFuelEntry> syncedFuels = List.of();
+        if (!lanternItem.isSkyLantern()) {
+            Optional<LanternFuelType> fuelTypeOpt = lanternItem.getBoundFuelType();
+            if (fuelTypeOpt.isPresent()) {
+                LanternFuelType fuelType = fuelTypeOpt.get();
+                List<SophisticatedBackpackCompat.AggregatedStack> matches =
+                        SophisticatedBackpackCompat.collectAggregatedMatching(
+                                player,
+                                candidate -> isStrictlyCompatibleFuel(candidate, lanternItem, fuelType)
+                        );
+                if (!matches.isEmpty()) {
+                    syncedFuels = matches.stream()
+                            .map(e -> new LanternGuiSyncPayload.BackpackFuelEntry(e.sample(), e.count()))
+                            .toList();
+                }
+            }
+        }
+
+        int feathers = 0;
+        int compressedFeathers = 0;
+        if (lanternItem.hasSkyFlightModule(selectedLantern)) {
+            feathers = SophisticatedBackpackCompat.countMatching(player, s -> s.is(Items.FEATHER));
+            compressedFeathers = SophisticatedBackpackCompat.countMatching(player, s -> s.is(LanternItems.COMPRESSED_FEATHER.get()));
+        }
+
+        return new LanternGuiSyncPayload.BackpackSyncData(syncedFuels, feathers, compressedFeathers);
     }
 
     public enum Action {

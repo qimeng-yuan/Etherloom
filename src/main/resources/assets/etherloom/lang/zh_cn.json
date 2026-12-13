@@ -9,6 +9,17 @@
 
   "key.categories.etherloom": "灵织万象",
   "key.etherloom.open_lantern_gui": "打开光域提灯界面",
+  "key.etherloom.toggle_lantern": "开关光域提灯",
+
+  "subtitles.etherloom.lantern.ignite": "光域提灯点亮",
+  "subtitles.etherloom.lantern.extinguish": "光域提灯熄灭",
+  "subtitles.etherloom.lantern.refuel": "光域提灯充能",
+  "subtitles.etherloom.lantern.upgrade": "光域核心升级",
+  "subtitles.etherloom.lantern.type_switch": "光域提灯切换属性",
+  "subtitles.etherloom.sky.ready": "苍穹羽流充能就绪",
+  "subtitles.etherloom.sky.depleted": "苍穹飞行能量耗尽",
+  "subtitles.etherloom.potion.insert": "灵药置入光域提灯",
+  "subtitles.etherloom.potion.pulse": "对敌灵药光环扩散",
 
   "block.etherloom.astral_ore": "星辉晶矿",
   "block.etherloom.deepslate_astral_ore": "深层星辉晶矿",
@@ -87,7 +98,7 @@
   "tooltip.etherloom.lantern.compact_auto": "✦ 自动续燃",
   "tooltip.etherloom.lantern.backpack_linked": "✦ 背包供能",
   "tooltip.etherloom.lantern.armor_bonus": "+%s 护甲",
-  "tooltip.etherloom.lantern.open_gui_hint": "潜行+右键 或 [%s] 打开控制界面",
+  "tooltip.etherloom.lantern.open_gui_hint": "[%s] 开关 · [%s] 或潜行右键打开控制界面",
 
   "tooltip.etherloom.omni_lantern.dynamic_hint": "在「概览与燃料」中装填万象灵烬以激活对应光域",
   "tooltip.etherloom.omni_lantern.loaded_effects": "光域：%s",
@@ -216,6 +227,7 @@
   "gui.etherloom.lantern.tip.replace_potion": "清空后装入灵药粉剂",
   "gui.etherloom.lantern.tip.replace_normal": "清空后装入其他基础燃料可转换提灯类型",
   "gui.etherloom.lantern.tip.switch_to_type": "清空后更换即可切换为 光域提灯·%s",
+  "gui.etherloom.lantern.tip.from_backpack": "来自精妙背包 · 共 %s 个",
   "gui.etherloom.lantern.tip.clear": "清空全部燃料并返还完整未用完部分",
   "gui.etherloom.lantern.tip.upgrade_cost": "消耗 %s 个 %s 升至 Lv.%s",
   "gui.etherloom.lantern.tip.color_mode": "关闭为自动矿石色，开启可自定义颜色",
@@ -337,5 +349,6 @@
   "message.etherloom.lantern.disabled": "光域提灯已熄灭。",
   "message.etherloom.lantern.refueled": "已装填：%s",
   "message.etherloom.lantern.auto_refueled": "已自动续燃：%s",
-  "message.etherloom.lantern.depleted": "光域提灯燃料已耗尽。"
+  "message.etherloom.lantern.depleted": "光域提灯燃料已耗尽。",
+  "message.etherloom.lantern.no_fuel_to_toggle": "已装备提灯暂无可用燃料或未安装苍穹核心。"
 }
