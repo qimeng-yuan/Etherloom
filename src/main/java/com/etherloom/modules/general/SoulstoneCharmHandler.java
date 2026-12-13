@@ -55,8 +55,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>{@link LivingIncomingDamageEvent} at {@link EventPriority#HIGHEST} enforcing a 2-second post-rescue
  *       grace immunity shield against i-frame-bypassing follow-up hits</li>
  * </ol>
- * Yields only to administrative {@code /kill} ({@link DamageTypes#GENERIC_KILL}) so modded
- * {@code BYPASSES_INVULNERABILITY} / true-damage attacks are still intercepted cleanly.
+ * Intercepts {@code /kill} ({@link DamageTypes#GENERIC_KILL}) as well as modded
+ * {@code BYPASSES_INVULNERABILITY} and true-damage attacks whenever the charm is armed (&ge; 50 charge).
  */
 public final class SoulstoneCharmHandler {
 
@@ -141,10 +141,6 @@ public final class SoulstoneCharmHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        DamageSource source = event.getSource();
-        if (source != null && source.is(DamageTypes.GENERIC_KILL)) {
-            return;
-        }
         if (isUnderGraceShield(player)) {
             event.setCanceled(true);
         }
@@ -182,11 +178,7 @@ public final class SoulstoneCharmHandler {
      * effects, grants tiered survival buffs + 2s grace shield, and blasts nearby hostiles back.
      */
     public static boolean tryTriggerRescue(ServerPlayer player, @Nullable DamageSource source) {
-        if (player.level().isClientSide() || player.isCreative() || player.isSpectator()) {
-            return false;
-        }
-        // Only yield to administrative /kill; intercept modded BYPASSES_INVULNERABILITY & true-damage attacks!
-        if (source != null && source.is(DamageTypes.GENERIC_KILL)) {
+        if (player.level().isClientSide() || player.isSpectator()) {
             return false;
         }
         // Avoid trapping players in an infinite rescue loop deep in the Void abyss

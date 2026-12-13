@@ -1,5 +1,6 @@
 package com.etherloom.modules.general;
 
+import com.etherloom.core.compat.CuriosTotemSlotCompat;
 import com.etherloom.core.module.ModModule;
 import com.etherloom.core.registry.CreativeTabManager;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +29,7 @@ public final class GeneralModule implements ModModule {
     @Override
     public void registerGameEvents(IEventBus gameEventBus) {
         SoulstoneCharmHandler.registerGameEvents(gameEventBus);
+        CuriosTotemSlotCompat.registerGameEvents(gameEventBus);
     }
 
     @Override

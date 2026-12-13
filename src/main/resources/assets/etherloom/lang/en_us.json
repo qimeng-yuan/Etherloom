@@ -146,8 +146,8 @@
   "tooltip.etherloom.soulstone_charm.next_tier": "Next Tier: %s Charge · Heals %s%%",
   "tooltip.etherloom.soulstone_charm.need_min": "Slay hostiles to reach %s charge · Base heal %s%%",
   "tooltip.etherloom.soulstone_charm.tiers_overview": "Tiers: 50/75/100/150/200/400 → 20%/30%/40%/50%/60%/70% HP",
-  "tooltip.etherloom.soulstone_charm.desc_totem": "High-priority fatal rescue using all charge: tiered heal, cleanses debuffs, grants strong buffs, grace shield & soul knockback",
-  "tooltip.etherloom.soulstone_charm.slot_hint": "Fits in Charm slot or hands · Reusable after recharge",
+  "tooltip.etherloom.soulstone_charm.desc_totem": "Top-priority fatal rescue including /kill using all charge: tiered heal, cleanses debuffs, grants strong buffs, grace shield & soul knockback",
+  "tooltip.etherloom.soulstone_charm.slot_hint": "Fits in Charm slot, Totem slot, or hands · Reusable after recharge",
 
   "gui.etherloom.lantern.title": "Lantern Control",
   "gui.etherloom.lantern.tab_prefix": "%s",
@@ -498,7 +498,7 @@
   "rv.etherloom.info.sky.line1": "Requires Sky Auto-Refuel Core. Auto-charges Feathers or Compressed Feathers while landed and pauses mid-air.",
   "rv.etherloom.info.sky.line2": "Lv.1+ accepts Compressed Feathers. Customize HUD position, scale, and last-25% charge rules in the panel.",
   "rv.etherloom.info.soulstone_charm.title": "Soulstone Charm",
-  "rv.etherloom.info.soulstone_charm.line1": "Crafted from Soulstone Ward Cores, Nether Star, Soulstone Ingots, Totem of Undying, Diamonds, and Netherite Ingot. Fits in Charm slot or hands.",
+  "rv.etherloom.info.soulstone_charm.line1": "Crafted from Soulstone Ward Cores, Nether Star, Soulstone Ingots, Totem of Undying, Diamonds, and Netherite Ingot. Fits in Charm slot, Totem slot, or hands.",
   "rv.etherloom.info.soulstone_charm.line2": "Charges up to 400 on hostile kills; triggers from 50/75/100/150/200/400 to heal 20%/30%/40%/50%/60%/70% HP, consuming all charge.",
-  "rv.etherloom.info.soulstone_charm.line3": "Outranks vanilla Totems and standard lethal mechanics, cleanses debuffs while keeping buffs, adds a 2s grace shield & knocks enemies back."
+  "rv.etherloom.info.soulstone_charm.line3": "Intercepts /kill and outranks vanilla Totems and standard lethal mechanics, cleanses debuffs while keeping buffs, adds a 2s grace shield & knocks enemies back."
 }

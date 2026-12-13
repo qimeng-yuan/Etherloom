@@ -146,8 +146,8 @@
   "tooltip.etherloom.soulstone_charm.next_tier": "下一档位：%s 充能 · 触发回血 %s%%",
   "tooltip.etherloom.soulstone_charm.need_min": "击杀敌方充能至 %s 激活 · 基础回血 %s%%",
   "tooltip.etherloom.soulstone_charm.tiers_overview": "档位：50/75/100/150/200/400 → 20%/30%/40%/50%/60%/70% 生命",
-  "tooltip.etherloom.soulstone_charm.desc_totem": "高优先级抵御致命伤害并消耗全部充能：按档回血、清负面留增益、赋予强效庇护与无敌护盾并震退敌方",
-  "tooltip.etherloom.soulstone_charm.slot_hint": "可佩戴于护符栏或手持生效，触发后不销毁可重复充能",
+  "tooltip.etherloom.soulstone_charm.desc_totem": "极高优先级抵御致命伤害含 /kill 并消耗全部充能：按档回血、清负面留增益、赋予强效庇护与无敌护盾并震退敌方",
+  "tooltip.etherloom.soulstone_charm.slot_hint": "可佩戴于护符栏、不死图腾槽或手持生效，触发后不销毁可重复充能",
 
   "gui.etherloom.lantern.title": "光域提灯",
   "gui.etherloom.lantern.tab_prefix": "提灯·%s",
@@ -498,7 +498,7 @@
   "rv.etherloom.info.sky.line1": "须先安装苍穹续燃核心，未飞行时自动消耗羽毛或压缩羽毛充能，飞行时暂停充能。",
   "rv.etherloom.info.sky.line2": "Lv.1 起支持使用压缩羽毛，控制面板可调整进度条位置、缩放与后 25% 充能策略。",
   "rv.etherloom.info.soulstone_charm.title": "冥魂护符",
-  "rv.etherloom.info.soulstone_charm.line1": "由冥魂镇核、下界之星、冥魂锭、不死图腾、钻石与下界合金锭合成，可佩戴于护符栏或手持生效。",
+  "rv.etherloom.info.soulstone_charm.line1": "由冥魂镇核、下界之星、冥魂锭、不死图腾、钻石与下界合金锭合成，可佩戴于护符栏、不死图腾槽或手持生效。",
   "rv.etherloom.info.soulstone_charm.line2": "击杀敌方自动分段充能，上限 400；达到 50/75/100/150/200/400 触发分别回血 20%/30%/40%/50%/60%/70% 并消耗全部充能。",
-  "rv.etherloom.info.soulstone_charm.line3": "具备极高免死优先级，优先于原版图腾与常规致死机制生效，清除负面保留增益、附加 2 秒无敌盾并震退周围敌人。"
+  "rv.etherloom.info.soulstone_charm.line3": "具备极高免死优先级，可拦截 /kill 并优先于原版图腾与常规致死机制生效，清除负面保留增益、附加 2 秒无敌盾并震退周围敌人。"
 }
