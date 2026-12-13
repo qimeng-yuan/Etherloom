@@ -20,12 +20,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -45,10 +42,10 @@ import java.util.Map;
  * Continuous, flicker-free 3D world overlay renderer for Amethyst Light Domains.
  * <ul>
  *   <li>Performs fast chunk-section-accelerated exact-radius sphere scans ({@code dx^2 + dy^2 + dz^2 <= R^2})</li>
- *   <li>Renders continuous smooth lines from the player's crosshair/pointer straight to every detected ore vein</li>
- *   <li>Renders crisp glowing 3D wireframe outlines around every detected ore block</li>
- *   <li>At Lv.4 (max Amethyst upgrade on Omni Lantern), disables depth test so both lines and outlines
- *       (plus subtle translucent ore faces) remain visible through all solid blocks</li>
+ *   <li>Lv.0–3 (and Normal Amethyst Lantern): renders continuous depth-tested lines from the crosshair/pointer
+ *       straight toward every detected ore vein, with NO block outlines</li>
+ *   <li>Lv.4 (max Amethyst upgrade on Omni Lantern): removes lines and renders glowing 3D ore block outlines
+ *       (plus subtle translucent faces) visible through all solid blocks</li>
  * </ul>
  */
 @EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
@@ -99,7 +96,7 @@ public final class AmethystOreOverlayRenderer {
                 || Math.abs(gameTick - lastScanTick) >= RESCAN_INTERVAL_TICKS;
 
         if (needsScan) {
-            rescanOres(level, player, origin, config);
+            rescanOres(level, origin, config);
             lastLevel = level;
             lastOrigin = origin.immutable();
             lastScanTick = gameTick;
@@ -167,7 +164,7 @@ public final class AmethystOreOverlayRenderer {
      * Exact-radius sphere scan accelerated via direct {@link LevelChunkSection} palette access
      * (skips air-only 16x16x16 sections instantly) and 26-neighbor vein clustering.
      */
-    private static void rescanOres(ClientLevel level, LocalPlayer player, BlockPos origin, ActiveAmethystConfig config) {
+    private static void rescanOres(ClientLevel level, BlockPos origin, ActiveAmethystConfig config) {
         int r = config.radius();
         int rSq = r * r;
         int ox = origin.getX();
@@ -261,17 +258,23 @@ public final class AmethystOreOverlayRenderer {
             posMap.put(ore.pos(), ore);
         }
 
-        List<OutlinedOre> outlines = new ArrayList<>(Math.min(MAX_OUTLINED_BLOCKS, detected.size()));
-        List<TracerTarget> tracers = new ArrayList<>(MAX_TRACER_VEINS);
-        ArrayDeque<DetectedOre> queue = new ArrayDeque<>();
-        Vec3 eyePos = player.getEyePosition();
         boolean throughWalls = config.throughWalls();
+        List<OutlinedOre> outlines = throughWalls
+                ? new ArrayList<>(Math.min(MAX_OUTLINED_BLOCKS, detected.size()))
+                : List.of();
+        List<TracerTarget> tracers = throughWalls
+                ? List.of()
+                : new ArrayList<>(MAX_TRACER_VEINS);
+        ArrayDeque<DetectedOre> queue = new ArrayDeque<>();
 
         for (DetectedOre seed : detected) {
             if (!posMap.containsKey(seed.pos())) {
                 continue; // Already visited as part of an earlier vein
             }
-            if (tracers.size() >= MAX_TRACER_VEINS && outlines.size() >= MAX_OUTLINED_BLOCKS) {
+            if (throughWalls && outlines.size() >= MAX_OUTLINED_BLOCKS) {
+                break;
+            }
+            if (!throughWalls && tracers.size() >= MAX_TRACER_VEINS) {
                 break;
             }
 
@@ -280,15 +283,21 @@ public final class AmethystOreOverlayRenderer {
             posMap.remove(seed.pos());
             queue.add(seed);
 
-            DetectedOre visibleAnchor = null;
+            // Lv.0-3: continuous pointer-to-vein tracer line (no outlines); seed is closest block of vein
+            if (!throughWalls && tracers.size() < MAX_TRACER_VEINS) {
+                tracers.add(new TracerTarget(
+                        seed.pos().getX() + 0.5,
+                        seed.pos().getY() + 0.5,
+                        seed.pos().getZ() + 0.5,
+                        seed.rgb()
+                ));
+            }
 
             while (!queue.isEmpty()) {
                 DetectedOre cur = queue.poll();
-                if (outlines.size() < MAX_OUTLINED_BLOCKS) {
+                // Lv.4 (max): through-blocks 3D block outlines only (no lines)
+                if (throughWalls && outlines.size() < MAX_OUTLINED_BLOCKS) {
                     outlines.add(new OutlinedOre(cur.pos(), cur.rgb()));
-                }
-                if (visibleAnchor == null && (throughWalls || hasLineOfSight(level, player, eyePos, cur.pos()))) {
-                    visibleAnchor = cur;
                 }
                 int bx = cur.pos().getX();
                 int by = cur.pos().getY();
@@ -309,36 +318,11 @@ public final class AmethystOreOverlayRenderer {
                     }
                 }
             }
-
-            if (visibleAnchor != null && tracers.size() < MAX_TRACER_VEINS) {
-                tracers.add(new TracerTarget(
-                        visibleAnchor.pos().getX() + 0.5,
-                        visibleAnchor.pos().getY() + 0.5,
-                        visibleAnchor.pos().getZ() + 0.5,
-                        visibleAnchor.rgb()
-                ));
-            }
         }
 
         cachedOres = outlines;
         cachedTracers = tracers;
         cachedThroughWalls = throughWalls;
-    }
-
-    /**
-     * Checks whether the player has direct visual line-of-sight to {@code targetPos}
-     * (used below Lv.4 so tracer lines do not leak through solid walls).
-     */
-    private static boolean hasLineOfSight(ClientLevel level, LocalPlayer player, Vec3 eyePos, BlockPos targetPos) {
-        Vec3 center = Vec3.atCenterOf(targetPos);
-        BlockHitResult hit = level.clip(new ClipContext(
-                eyePos,
-                center,
-                ClipContext.Block.VISUAL,
-                ClipContext.Fluid.NONE,
-                player
-        ));
-        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(targetPos);
     }
 
     private static int resolveBeamRgb(ClientLevel level, BlockPos pos, BlockState state, ActiveAmethystConfig config) {
@@ -390,7 +374,7 @@ public final class AmethystOreOverlayRenderer {
                 RenderSystem.enableDepthTest();
             }
 
-            // Pass 1 (Lv.4 X-ray only): Subtle translucent ore block faces so buried ores stand out crisply
+            // Lv.4 (max): through-blocks translucent faces + crisp 3D ore outlines ONLY (no lines)
             if (throughWalls && !ores.isEmpty()) {
                 RenderSystem.disableCull();
                 RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -403,16 +387,12 @@ public final class AmethystOreOverlayRenderer {
                     BufferUploader.drawWithShader(faceMesh);
                 }
                 RenderSystem.enableCull();
-            }
 
-            // Pass 2: Crisp 3D wireframe outlines around every detected ore block
-            if (!ores.isEmpty()) {
                 RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
-                RenderSystem.lineWidth(throughWalls ? 2.4f : 2.1f);
+                RenderSystem.lineWidth(2.4f);
                 BufferBuilder outlineBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-                int outlineAlpha = throughWalls ? 245 : 230;
                 for (OutlinedOre ore : ores) {
-                    emitBoxEdges(outlineBuf, ore.pos(), camPos, ore.rgb(), outlineAlpha);
+                    emitBoxEdges(outlineBuf, ore.pos(), camPos, ore.rgb(), 245);
                 }
                 MeshData outlineMesh = outlineBuf.build();
                 if (outlineMesh != null) {
@@ -420,17 +400,16 @@ public final class AmethystOreOverlayRenderer {
                 }
             }
 
-            // Pass 3: Continuous smooth tracer lines from crosshair/pointer straight to every detected vein
-            if (!tracers.isEmpty()) {
+            // Lv.0-3: continuous depth-tested crosshair-to-ore tracer lines ONLY (no outlines)
+            if (!throughWalls && !tracers.isEmpty()) {
                 RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
-                RenderSystem.lineWidth(throughWalls ? 1.8f : 1.6f);
+                RenderSystem.lineWidth(1.8f);
                 BufferBuilder tracerBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-                int tracerAlpha = throughWalls ? 200 : 185;
                 for (TracerTarget t : tracers) {
                     float tx = (float) (t.x() - camPos.x);
                     float ty = (float) (t.y() - camPos.y);
                     float tz = (float) (t.z() - camPos.z);
-                    emitLine(tracerBuf, ptrX, ptrY, ptrZ, tx, ty, tz, t.rgb(), tracerAlpha);
+                    emitLine(tracerBuf, ptrX, ptrY, ptrZ, tx, ty, tz, t.rgb(), 200);
                 }
                 MeshData tracerMesh = tracerBuf.build();
                 if (tracerMesh != null) {

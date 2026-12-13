@@ -43,7 +43,7 @@
 
   "lantern_fuel.etherloom.amethyst.short": "紫晶",
   "lantern_fuel.etherloom.amethyst.name": "紫晶（紫水晶碎片）",
-  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：从准星指针持续连线至周围矿脉并勾勒矿石 3D 轮廓（满级 Lv.4 可穿透方块显示）",
+  "lantern_fuel.etherloom.amethyst.effect": "共鸣探矿域：Lv.0–3 从准星持续连线指引矿脉（无轮廓）；满级 Lv.4 去除连线，转为穿透方块的矿石 3D 轮廓透视",
 
   "lantern_fuel.etherloom.blaze.short": "炽焰",
   "lantern_fuel.etherloom.blaze.name": "炽焰（烈焰粉）",
@@ -126,15 +126,15 @@
   "gui.etherloom.lantern.btn.maxed": "已满级",
 
   "gui.etherloom.lantern.upgrade.amethyst_title": "紫晶共鸣核心",
-  "gui.etherloom.lantern.upgrade.amethyst_cap": "最大探测范围：%s 格（满级 Lv.4 解锁穿方块透视）",
-  "gui.etherloom.lantern.upgrade.amethyst_cap_xray": "最大探测范围：%s 格 · 已解锁穿方块透视",
+  "gui.etherloom.lantern.upgrade.amethyst_cap": "最大探测范围：%s 格（满级 Lv.4 升级为穿方块轮廓透视）",
+  "gui.etherloom.lantern.upgrade.amethyst_cap_xray": "最大探测范围：%s 格 · 已启用穿方块轮廓透视（无连线）",
   "gui.etherloom.lantern.upgrade.blaze_title": "炽焰暖域核心",
   "gui.etherloom.lantern.upgrade.blaze_cap": "最大清除范围：%s 格（永久绑定此灯）",
   "gui.etherloom.lantern.upgrade.soul_title": "魂火庇护核心",
   "gui.etherloom.lantern.upgrade.soul_cap": "上限：%s 格 · 缓慢 %s（永久绑定）",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "探测范围（格）",
-  "gui.etherloom.lantern.ctrl.beam_note": "从准星持续连线至矿脉并标出 3D 轮廓，满级 Lv.4 可穿透方块显示（不追踪本 Mod 升级矿石）",
+  "gui.etherloom.lantern.ctrl.beam_note": "Lv.0–3 持续显示准星至矿脉的引导连线（无轮廓）；满级 Lv.4 仅显示穿透方块的矿石 3D 轮廓（不追踪本 Mod 升级矿石）",
   "gui.etherloom.lantern.ctrl.particle_color": "自定义连线颜色",
   "gui.etherloom.lantern.color.global_title": "连线颜色 · 全局默认",
   "gui.etherloom.lantern.color.ore_title": "单矿颜色 · %s",
