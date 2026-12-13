@@ -31,6 +31,9 @@ public final class LanternRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<OmniPotionFusionRecipe>> OMNI_POTION_FUSION =
             RECIPE_SERIALIZERS.register("omni_potion_fusion", () -> new SimpleCraftingRecipeSerializer<>(OmniPotionFusionRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<OmniVerdantFusionRecipe>> OMNI_VERDANT_FUSION =
+            RECIPE_SERIALIZERS.register("omni_verdant_fusion", () -> new SimpleCraftingRecipeSerializer<>(OmniVerdantFusionRecipe::new));
+
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<LanternBackpackUpgradeRecipe>> LANTERN_BACKPACK_UPGRADE =
             RECIPE_SERIALIZERS.register("lantern_backpack_upgrade", () -> new SimpleCraftingRecipeSerializer<>(LanternBackpackUpgradeRecipe::new));
 

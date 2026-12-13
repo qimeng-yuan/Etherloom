@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SDS",
+    "IPI",
+    "SGS"
+  ],
+  "key": {
+    "S": { "item": "minecraft:soul_sand" },
+    "D": { "item": "minecraft:diamond" },
+    "I": { "item": "etherloom:soulstone_ingot" },
+    "P": { "item": "etherloom:prism_core" },
+    "G": { "item": "minecraft:gold_block" }
+  },
+  "result": {
+    "id": "etherloom:soul_pedestal_core",
+    "count": 1
+  }
+}

@@ -1,11 +1,14 @@
 package com.etherloom.modules.lantern.item;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.modules.lantern.block.LanternBlocks;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.component.LanternVerdantComponent;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
@@ -71,6 +74,15 @@ public final class LanternItems {
                     .component(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY))
     );
 
+    public static final DeferredItem<DomainLanternItem> VERDANT_DOMAIN_LANTERN = ITEMS.register(
+            "verdant_domain_lantern",
+            () -> new DomainLanternItem("verdant", new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(Rarity.RARE)
+                    .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
+                    .component(LanternComponents.LANTERN_VERDANT.get(), LanternVerdantComponent.DEFAULT))
+    );
+
     public static final DeferredItem<DomainLanternItem> OMNI_DOMAIN_LANTERN = ITEMS.register(
             "omni_domain_lantern",
             () -> new DomainLanternItem("omni", new Item.Properties()
@@ -78,7 +90,8 @@ public final class LanternItems {
                     .rarity(Rarity.RARE)
                     .component(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY)
                     .component(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT)
-                    .component(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY))
+                    .component(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY)
+                    .component(LanternComponents.LANTERN_VERDANT.get(), LanternVerdantComponent.DEFAULT))
     );
 
     public static final DeferredItem<AutoRefuelCoreItem> AUTO_REFUEL_CORE = ITEMS.register(
@@ -147,6 +160,47 @@ public final class LanternItems {
             "elixir_miasma_core",
             () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.elixir_miasma",
                     new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<LanternUpgradeCoreItem> VERDANT_UPGRADE_CORE = ITEMS.register(
+            "verdant_upgrade_core",
+            () -> new LanternUpgradeCoreItem("tooltip.etherloom.upgrade_core.verdant",
+                    new Item.Properties().rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<BlockItem> LANTERN_PEDESTAL = ITEMS.register(
+            "lantern_pedestal",
+            () -> new BlockItem(LanternBlocks.LANTERN_PEDESTAL.get(), new Item.Properties().rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> SOUL_PEDESTAL_CORE = ITEMS.register(
+            "soul_pedestal_core",
+            () -> new PedestalPowerCoreItem("soul", 0x38D9D9, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> BLAZE_PEDESTAL_CORE = ITEMS.register(
+            "blaze_pedestal_core",
+            () -> new PedestalPowerCoreItem("blaze", 0xFF7B29, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> NIGHT_VISION_PEDESTAL_CORE = ITEMS.register(
+            "night_vision_pedestal_core",
+            () -> new PedestalPowerCoreItem("night_vision", 0xB8294B, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> POTION_PEDESTAL_CORE = ITEMS.register(
+            "potion_pedestal_core",
+            () -> new PedestalPowerCoreItem("potion", 0xD946EF, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> VERDANT_PEDESTAL_CORE = ITEMS.register(
+            "verdant_pedestal_core",
+            () -> new PedestalPowerCoreItem("verdant", 0x22C55E, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
+    );
+
+    public static final DeferredItem<PedestalPowerCoreItem> OMNI_PEDESTAL_CORE = ITEMS.register(
+            "omni_pedestal_core",
+            () -> new PedestalPowerCoreItem("omni", 0xF59E0B, new Item.Properties().stacksTo(16).rarity(Rarity.EPIC))
     );
 
     private LanternItems() {

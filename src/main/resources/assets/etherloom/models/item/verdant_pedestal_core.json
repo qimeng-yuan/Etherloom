@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "etherloom:item/verdant_pedestal_core"
+  }
+}

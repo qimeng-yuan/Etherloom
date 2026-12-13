@@ -15,6 +15,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.PotionDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SkyDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
+import com.etherloom.modules.lantern.fuel.impl.VerdantDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
@@ -184,6 +185,12 @@ public final class LanternDomainTicker {
                         contributedAnyEffect = true;
                     }
                 }
+                // Fused Verdant module shares Omni Lantern's Ether Amalgam fuel tank
+                if (DomainLanternItem.getVerdantData(lanternStack).installed() && upgrades.isEffectEnabled("verdant")) {
+                    if (VerdantDomainFuel.tickVerdantDomain(level, player.blockPosition(), player, lanternStack, serverTick, executedEffects, false)) {
+                        contributedAnyEffect = true;
+                    }
+                }
                 if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0 && fuelData.ambientParticles()) {
                     level.sendParticles(
                             ParticleTypes.END_ROD,
@@ -195,6 +202,10 @@ public final class LanternDomainTicker {
             } else if ("potion".equals(fuelType.id())) {
                 contributedAnyEffect = PotionDomainFuel.tickPotionDomain(
                         level, player, lanternStack, serverTick, executedEffects, LAST_POTION_ENEMY_PULSE
+                );
+            } else if ("verdant".equals(fuelType.id())) {
+                contributedAnyEffect = VerdantDomainFuel.tickVerdantDomain(
+                        level, player.blockPosition(), player, lanternStack, serverTick, executedEffects, false
                 );
             } else {
                 if (executedEffects.add(fuelType.id())) {

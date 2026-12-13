@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SNB",
+    "VPT",
+    " C "
+  ],
+  "key": {
+    "S": { "item": "etherloom:soul_pedestal_core" },
+    "N": { "item": "minecraft:nether_star" },
+    "B": { "item": "etherloom:blaze_pedestal_core" },
+    "V": { "item": "etherloom:verdant_pedestal_core" },
+    "P": { "item": "etherloom:prism_core" },
+    "T": { "item": "etherloom:potion_pedestal_core" },
+    "C": { "item": "etherloom:night_vision_pedestal_core" }
+  },
+  "result": {
+    "id": "etherloom:omni_pedestal_core",
+    "count": 1
+  }
+}

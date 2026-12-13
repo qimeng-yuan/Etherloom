@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "EDE",
+    "IPI",
+    "CGC"
+  ],
+  "key": {
+    "E": { "item": "minecraft:fermented_spider_eye" },
+    "D": { "item": "minecraft:diamond" },
+    "I": { "item": "etherloom:astral_ingot" },
+    "P": { "item": "etherloom:prism_core" },
+    "C": { "item": "minecraft:golden_carrot" },
+    "G": { "item": "minecraft:gold_block" }
+  },
+  "result": {
+    "id": "etherloom:night_vision_pedestal_core",
+    "count": 1
+  }
+}

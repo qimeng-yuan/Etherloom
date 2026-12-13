@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.fuel.impl;
 import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,6 +11,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
 
 /**
@@ -72,6 +74,31 @@ public final class NightVisionDomainFuel implements LanternFuelType {
                         1, 0.35, 0.2, 0.35, 0.0
                 );
             }
+        }
+    }
+
+    /**
+     * Stationary pedestal-centered Night Vision beacon: grants flicker-free Night Vision
+     * to all players within 24 blocks of the pedestal.
+     */
+    public static void tickAreaNightVision(ServerLevel level, BlockPos origin, ItemStack lanternStack, long serverTick) {
+        if (serverTick % 20 != 0) {
+            return;
+        }
+        AABB box = new AABB(origin).inflate(24.0);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, box, p -> p.isAlive() && !p.isSpectator())) {
+            EtherloomEffectAuthority.applyEffect(
+                    player,
+                    new MobEffectInstance(MobEffects.NIGHT_VISION, 260, 0, true, false, true),
+                    null
+            );
+        }
+        if (DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
+            level.sendParticles(
+                    NOCTURNE_DUST,
+                    origin.getX() + 0.5, origin.getY() + 1.25, origin.getZ() + 0.5,
+                    1, 0.25, 0.15, 0.25, 0.0
+            );
         }
     }
 }

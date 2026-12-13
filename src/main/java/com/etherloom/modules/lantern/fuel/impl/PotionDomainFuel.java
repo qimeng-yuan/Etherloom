@@ -9,6 +9,7 @@ import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -241,6 +242,145 @@ public final class PotionDomainFuel implements LanternFuelType {
                                 EtherloomSounds.POTION_PULSE.get(),
                                 SoundSource.PLAYERS,
                                 0.38f,
+                                1.0f
+                        );
+                    }
+                }
+            }
+        }
+
+        return contributed;
+    }
+
+    /**
+     * Stationary pedestal-centered Elixir Beacon: grants stored Player Potions to all players
+     * within 16 blocks and pulses stored Enemy Potions to hostile mobs around the pedestal
+     * with individual 20s per-enemy cooldowns.
+     */
+    public static boolean tickPotionDomainAt(
+            ServerLevel level,
+            BlockPos origin,
+            ItemStack lanternStack,
+            long serverTick,
+            Map<UUID, Long> enemyTimers
+    ) {
+        LanternPotionComponent potions = DomainLanternItem.getPotionData(lanternStack);
+        LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
+        LanternFuelComponent fuelData = DomainLanternItem.getFuelData(lanternStack);
+        boolean contributed = false;
+
+        // 1. Area Player Buffs (16-block radius around pedestal)
+        if (potions.hasAnyEnabledPlayerPotion()) {
+            contributed = true;
+            if (serverTick % 20 == 0) {
+                Map<Holder<MobEffect>, Integer> bestAmplifiers = new LinkedHashMap<>();
+                for (LanternPotionComponent.StoredPotionEntry entry : potions.playerPotions()) {
+                    if (!entry.enabled() || entry.stack().isEmpty()) {
+                        continue;
+                    }
+                    for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
+                        Holder<MobEffect> effect = inst.getEffect();
+                        if (!effect.value().isInstantenous()) {
+                            bestAmplifiers.merge(effect, inst.getAmplifier(), Math::max);
+                        }
+                    }
+                }
+                if (!bestAmplifiers.isEmpty()) {
+                    AABB box = new AABB(origin).inflate(16.0);
+                    List<ServerPlayer> players = level.getEntitiesOfClass(
+                            ServerPlayer.class, box, p -> p.isAlive() && !p.isSpectator()
+                    );
+                    for (ServerPlayer player : players) {
+                        for (Map.Entry<Holder<MobEffect>, Integer> entry : bestAmplifiers.entrySet()) {
+                            Holder<MobEffect> holder = entry.getKey();
+                            int amp = entry.getValue();
+                            boolean isNv = holder.equals(MobEffects.NIGHT_VISION);
+                            int targetDuration = isNv ? 260 : 150;
+                            int refreshThreshold = isNv ? 215 : 49;
+                            MobEffectInstance existing = player.getEffect(holder);
+                            if (existing == null
+                                    || existing.getAmplifier() < amp
+                                    || (existing.getAmplifier() == amp
+                                            && existing.getDuration() != MobEffectInstance.INFINITE_DURATION
+                                            && existing.getDuration() <= refreshThreshold)) {
+                                EtherloomEffectAuthority.applyEffect(
+                                        player,
+                                        new MobEffectInstance(holder, targetDuration, amp, true, fuelData.ambientParticles(), true),
+                                        null
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            if (fuelData.ambientParticles() && serverTick % 20 == 0) {
+                level.sendParticles(
+                        ParticleTypes.WITCH,
+                        origin.getX() + 0.5, origin.getY() + 1.2, origin.getZ() + 0.5,
+                        1, 0.3, 0.2, 0.3, 0.01
+                );
+            }
+        }
+
+        // 2. Area Hostile Enemy Aura around pedestal
+        int enemyRadius = LanternUpgradeComponent.potionEnemyRadius(upgrades.potionEnemyLevel());
+        if (enemyRadius > 0 && potions.hasAnyEnabledEnemyPotion()) {
+            contributed = true;
+            if (serverTick % 10 == 0) {
+                if (serverTick % 200 == 0 && !enemyTimers.isEmpty()) {
+                    enemyTimers.entrySet().removeIf(e ->
+                            serverTick - e.getValue() >= ENEMY_PULSE_INTERVAL_TICKS * 2L || serverTick < e.getValue()
+                    );
+                }
+                AABB box = new AABB(origin).inflate(enemyRadius);
+                double cx = origin.getX() + 0.5;
+                double cy = origin.getY() + 0.5;
+                double cz = origin.getZ() + 0.5;
+                double maxDistSq = (double) enemyRadius * (double) enemyRadius;
+                List<LivingEntity> candidates = level.getEntitiesOfClass(
+                        LivingEntity.class,
+                        box,
+                        entity -> entity.isAlive()
+                                && entity instanceof Enemy
+                                && entity.distanceToSqr(cx, cy, cz) <= maxDistSq
+                );
+                if (!candidates.isEmpty()) {
+                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = null;
+                    boolean pulsedAny = false;
+                    for (LivingEntity target : candidates) {
+                        UUID targetId = target.getUUID();
+                        long lastHit = enemyTimers.getOrDefault(targetId, -ENEMY_PULSE_INTERVAL_TICKS);
+                        if (serverTick - lastHit < ENEMY_PULSE_INTERVAL_TICKS && serverTick >= lastHit) {
+                            continue;
+                        }
+                        if (bestEnemyEffects == null) {
+                            bestEnemyEffects = collectBestEnemyEffects(potions);
+                            if (bestEnemyEffects.isEmpty()) {
+                                break;
+                            }
+                        }
+                        enemyTimers.put(targetId, serverTick);
+                        pulsedAny = true;
+                        for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
+                            EnemyEffectSpec spec = entry.getValue();
+                            EtherloomEffectAuthority.applyEffect(
+                                    target,
+                                    new MobEffectInstance(entry.getKey(), spec.duration, spec.amplifier, false, true, true),
+                                    null
+                            );
+                        }
+                        level.sendParticles(
+                                ParticleTypes.WITCH,
+                                target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
+                                4, 0.3, 0.3, 0.3, 0.02
+                        );
+                    }
+                    if (pulsedAny) {
+                        level.playSound(
+                                null, cx, cy, cz,
+                                EtherloomSounds.POTION_PULSE.get(),
+                                SoundSource.BLOCKS,
+                                0.35f,
                                 1.0f
                         );
                     }

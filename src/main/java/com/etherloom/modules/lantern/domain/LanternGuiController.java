@@ -8,6 +8,7 @@ import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.component.LanternVerdantComponent;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
@@ -58,6 +59,7 @@ public final class LanternGuiController {
     public static final int DOMAIN_SKY = 3;
     public static final int DOMAIN_POTION_PLAYER = 4;
     public static final int DOMAIN_POTION_ENEMY = 5;
+    public static final int DOMAIN_VERDANT = 6;
 
     private LanternGuiController() {
     }
@@ -70,6 +72,7 @@ public final class LanternGuiController {
             case DOMAIN_SKY -> LanternItems.SKY_UPGRADE_CORE.get();
             case DOMAIN_POTION_PLAYER -> LanternItems.ELIXIR_VESSEL_CORE.get();
             case DOMAIN_POTION_ENEMY -> LanternItems.ELIXIR_MIASMA_CORE.get();
+            case DOMAIN_VERDANT -> LanternItems.VERDANT_UPGRADE_CORE.get();
             default -> Items.AIR;
         };
     }
@@ -307,6 +310,11 @@ public final class LanternGuiController {
                     "enemy_all".equals(payload.textArg())
             );
             case TOGGLE_POTION_SLOT -> handleTogglePotionSlot(player, lanternStack, lanternItem, payload.arg1(), "enemy".equals(payload.textArg()));
+            case TOGGLE_VERDANT_GROWTH -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 0);
+            case TOGGLE_VERDANT_SATIATION -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 1);
+            case TOGGLE_VERDANT_HARVEST -> handleToggleVerdantFeature(player, lanternStack, lanternItem, 2);
+            case SET_VERDANT_RADIUS -> handleSetVerdantRadius(lanternStack, lanternItem, payload.arg1());
+            case CLEAR_VERDANT_CHEST -> handleClearVerdantChest(player, lanternStack, lanternItem);
             default -> "";
         };
 
@@ -367,8 +375,8 @@ public final class LanternGuiController {
                 ? resolveBackpackFuelSample(player, preferredInvSlot, lanternItem, fuelType)
                 : ItemStack.EMPTY;
 
-        // For normal lanterns (excluding Omni & Potion), check if the player selected a DIFFERENT base fuel
-        if (!lanternItem.isOmniLantern() && !lanternItem.isPotionLantern()) {
+        // For normal lanterns (excluding Omni, Potion & Verdant), check if the player selected a DIFFERENT base fuel
+        if (!lanternItem.isOmniLantern() && !lanternItem.isPotionLantern() && !lanternItem.isVerdantLantern()) {
             ItemStack preferred = prefersBackpack
                     ? selectedBackpackSample
                     : getInventorySlot(player, preferredInvSlot);
@@ -599,7 +607,7 @@ public final class LanternGuiController {
             return "gui.etherloom.lantern.feedback.replaced";
         }
 
-        if (lanternItem.isPotionLantern()) {
+        if (lanternItem.isPotionLantern() || lanternItem.isVerdantLantern()) {
             if (fromBackpack && !creative) {
                 final ItemStack targetSample = candidate;
                 if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameComponents(s, targetSample)).isEmpty()) {
@@ -828,6 +836,28 @@ public final class LanternGuiController {
             return "gui.etherloom.lantern.feedback.upgraded";
         }
 
+        if (domainId == DOMAIN_VERDANT) {
+            if (!lanternItem.hasVerdantModule(lanternStack)) {
+                return "";
+            }
+            LanternVerdantComponent current = DomainLanternItem.getVerdantData(lanternStack);
+            if (current.level() >= LanternVerdantComponent.MAX_LEVEL) {
+                return "gui.etherloom.lantern.feedback.max_level";
+            }
+            Item requiredItem = getUpgradeItem(DOMAIN_VERDANT);
+            int requiredCount = getUpgradeCost(current.level());
+            if (!player.getAbilities().instabuild) {
+                if (countItemInInventory(player, requiredItem) < requiredCount) {
+                    playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.7f);
+                    return "gui.etherloom.lantern.feedback.missing_upgrade_mat";
+                }
+                consumeItemFromInventory(player, requiredItem, requiredCount);
+            }
+            DomainLanternItem.setVerdantData(lanternStack, current.upgrade());
+            playSound(player, EtherloomSounds.LANTERN_UPGRADE.get(), 0.72f, 1.05f);
+            return "gui.etherloom.lantern.feedback.upgraded";
+        }
+
         if (!lanternItem.isOmniLantern()) {
             return "gui.etherloom.lantern.feedback.omni_only";
         }
@@ -895,6 +925,9 @@ public final class LanternGuiController {
         }
         LanternUpgradeComponent current = DomainLanternItem.getUpgradeData(lanternStack);
         if ("sky".equals(effectId) && !current.skyInstalled()) {
+            return "";
+        }
+        if ("verdant".equals(effectId) && !DomainLanternItem.getVerdantData(lanternStack).installed()) {
             return "";
         }
         LanternUpgradeComponent next = current.toggleEffectEnabled(effectId);
@@ -1166,6 +1199,57 @@ public final class LanternGuiController {
         return false;
     }
 
+    private static String handleToggleVerdantFeature(
+            ServerPlayer player,
+            ItemStack lanternStack,
+            DomainLanternItem lanternItem,
+            int featureIdx
+    ) {
+        if (!lanternItem.hasVerdantModule(lanternStack)) {
+            return "";
+        }
+        LanternVerdantComponent cur = DomainLanternItem.getVerdantData(lanternStack);
+        if (featureIdx == 2 && !cur.isAutoHarvestUnlocked()) {
+            playSound(player, SoundEvents.LANTERN_HIT, 0.5f, 0.75f);
+            return "gui.etherloom.verdant.feedback.harvest_locked";
+        }
+        LanternVerdantComponent next = switch (featureIdx) {
+            case 0 -> cur.withGrowthEnabled(!cur.growthEnabled());
+            case 1 -> cur.withSatiationEnabled(!cur.satiationEnabled());
+            default -> cur.withAutoHarvestEnabled(!cur.autoHarvestEnabled());
+        };
+        boolean enabled = switch (featureIdx) {
+            case 0 -> next.growthEnabled();
+            case 1 -> next.satiationEnabled();
+            default -> next.autoHarvestEnabled();
+        };
+        DomainLanternItem.setVerdantData(lanternStack, next);
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, enabled ? 1.12f : 0.92f);
+        return enabled ? "gui.etherloom.lantern.feedback.effect_on" : "gui.etherloom.lantern.feedback.effect_off";
+    }
+
+    private static String handleSetVerdantRadius(ItemStack lanternStack, DomainLanternItem lanternItem, int radius) {
+        if (!lanternItem.hasVerdantModule(lanternStack)) {
+            return "";
+        }
+        LanternVerdantComponent cur = DomainLanternItem.getVerdantData(lanternStack);
+        DomainLanternItem.setVerdantData(lanternStack, cur.withRadius(radius));
+        return "";
+    }
+
+    private static String handleClearVerdantChest(ServerPlayer player, ItemStack lanternStack, DomainLanternItem lanternItem) {
+        if (!lanternItem.hasVerdantModule(lanternStack)) {
+            return "";
+        }
+        LanternVerdantComponent cur = DomainLanternItem.getVerdantData(lanternStack);
+        if (!cur.hasBoundChest()) {
+            return "";
+        }
+        DomainLanternItem.setVerdantData(lanternStack, cur.clearBoundChest());
+        playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, 0.92f);
+        return "gui.etherloom.verdant.feedback.chest_cleared";
+    }
+
     private static String handleTuneOmni(
             ItemStack lanternStack,
             DomainLanternItem lanternItem,
@@ -1267,7 +1351,7 @@ public final class LanternGuiController {
                     && candidate.getItem() instanceof EtherAmalgamItem
                     && EtherAmalgamItem.getAmalgamData(candidate).isValid();
         }
-        if (lanternItem.isPotionLantern()) {
+        if (lanternItem.isPotionLantern() || lanternItem.isVerdantLantern()) {
             return lanternItem.supportsFuel(fuelType) && fuelType.matchesIngredient(candidate);
         }
         return findMatchingNormalFuel(candidate).isPresent();
@@ -1379,7 +1463,12 @@ public final class LanternGuiController {
         TOGGLE_POTION_ENEMY_MODULE(21),
         ADD_POTION_SLOT(22),
         REMOVE_POTION_SLOT(23),
-        TOGGLE_POTION_SLOT(24);
+        TOGGLE_POTION_SLOT(24),
+        TOGGLE_VERDANT_GROWTH(25),
+        TOGGLE_VERDANT_SATIATION(26),
+        TOGGLE_VERDANT_HARVEST(27),
+        SET_VERDANT_RADIUS(28),
+        CLEAR_VERDANT_CHEST(29);
 
         private final int id;
 

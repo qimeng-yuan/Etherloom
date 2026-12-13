@@ -5,6 +5,7 @@ import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
 import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -133,6 +134,54 @@ public final class SoulDomainFuel implements LanternFuelType {
                     ParticleTypes.SOUL_FIRE_FLAME,
                     undead.getX(), undead.getY() + undead.getBbHeight() * 0.6, undead.getZ(),
                     3, 0.3, 0.3, 0.3, 0.015
+            );
+        }
+    }
+
+    /**
+     * Stationary pedestal-centered Soul Ward domain: cleanses Slowness on nearby players
+     * and suppresses hostile undead within radius.
+     */
+    public static void tickAreaWard(ServerLevel level, BlockPos origin, ItemStack lanternStack, long serverTick) {
+        if (serverTick % 15 == 0 && DomainLanternItem.getFuelData(lanternStack).ambientParticles()) {
+            level.sendParticles(
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    origin.getX() + 0.5, origin.getY() + 1.15, origin.getZ() + 0.5,
+                    1, 0.3, 0.15, 0.3, 0.01
+            );
+        }
+        if (serverTick % 20 != 0) {
+            return;
+        }
+        boolean isOmni = lanternStack.getItem() instanceof DomainLanternItem item && item.isOmniLantern();
+        LanternUpgradeComponent upgrades = isOmni
+                ? DomainLanternItem.getUpgradeData(lanternStack)
+                : LanternUpgradeComponent.DEFAULT;
+        double radius = isOmni ? upgrades.soulRadius() : 9.0;
+        int strength = isOmni ? upgrades.soulStrength() : 2;
+        int slowAmplifier = Math.max(0, strength - 1);
+
+        AABB auraBox = new AABB(origin).inflate(radius);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, auraBox, p -> p.isAlive() && !p.isSpectator())) {
+            if (player.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) {
+                EtherloomEffectAuthority.removeEffectInternally(player, MobEffects.MOVEMENT_SLOWDOWN);
+            }
+        }
+        List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
+                LivingEntity.class,
+                auraBox,
+                entity -> entity.isAlive() && entity.getType().is(EntityTypeTags.UNDEAD)
+        );
+        for (LivingEntity undead : undeadEntities) {
+            EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true), null);
+            if (strength >= 4) {
+                int weakAmplifier = strength >= 6 ? 2 : (strength >= 5 ? 1 : 0);
+                EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false), null);
+            }
+            level.sendParticles(
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    undead.getX(), undead.getY() + undead.getBbHeight() * 0.6, undead.getZ(),
+                    2, 0.25, 0.25, 0.25, 0.015
             );
         }
     }

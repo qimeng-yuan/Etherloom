@@ -1,0 +1,75 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "top": "etherloom:block/lantern_pedestal_top",
+    "side": "etherloom:block/lantern_pedestal_side",
+    "pillar": "etherloom:block/lantern_pedestal_pillar",
+    "particle": "etherloom:block/lantern_pedestal_side"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 3, 14],
+      "faces": {
+        "north": { "uv": [2, 13, 14, 16], "texture": "#side" },
+        "south": { "uv": [2, 13, 14, 16], "texture": "#side" },
+        "west":  { "uv": [2, 13, 14, 16], "texture": "#side" },
+        "east":  { "uv": [2, 13, 14, 16], "texture": "#side" },
+        "up":    { "uv": [2, 2, 14, 14],  "texture": "#top" },
+        "down":  { "uv": [2, 2, 14, 14],  "texture": "#top", "cullface": "down" }
+      }
+    },
+    {
+      "from": [4, 3, 4],
+      "to": [6, 10, 6],
+      "faces": {
+        "north": { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "south": { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "west":  { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "east":  { "uv": [4, 3, 6, 10], "texture": "#pillar" }
+      }
+    },
+    {
+      "from": [10, 3, 4],
+      "to": [12, 10, 6],
+      "faces": {
+        "north": { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "south": { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "west":  { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "east":  { "uv": [10, 3, 12, 10], "texture": "#pillar" }
+      }
+    },
+    {
+      "from": [4, 3, 10],
+      "to": [6, 10, 12],
+      "faces": {
+        "north": { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "south": { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "west":  { "uv": [4, 3, 6, 10], "texture": "#pillar" },
+        "east":  { "uv": [4, 3, 6, 10], "texture": "#pillar" }
+      }
+    },
+    {
+      "from": [10, 3, 10],
+      "to": [12, 10, 12],
+      "faces": {
+        "north": { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "south": { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "west":  { "uv": [10, 3, 12, 10], "texture": "#pillar" },
+        "east":  { "uv": [10, 3, 12, 10], "texture": "#pillar" }
+      }
+    },
+    {
+      "from": [2, 10, 2],
+      "to": [14, 13, 14],
+      "faces": {
+        "north": { "uv": [2, 0, 14, 3], "texture": "#side" },
+        "south": { "uv": [2, 0, 14, 3], "texture": "#side" },
+        "west":  { "uv": [2, 0, 14, 3], "texture": "#side" },
+        "east":  { "uv": [2, 0, 14, 3], "texture": "#side" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#top" },
+        "down":  { "uv": [2, 2, 14, 14], "texture": "#top" }
+      }
+    }
+  ]
+}

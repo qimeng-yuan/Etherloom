@@ -9,6 +9,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -205,6 +206,25 @@ public final class SophisticatedBackpackCompat {
 
     public static boolean consumeOne(Player player, Predicate<ItemStack> predicate) {
         return extractOneMatching(player, predicate).isPresent();
+    }
+
+    /**
+     * Inserts {@code toInsert} into Sophisticated Backpacks carried by {@code player} using
+     * {@link ItemHandlerHelper#insertItemStacked}, returning any leftover items that did not fit.
+     */
+    public static ItemStack insertItem(Player player, ItemStack toInsert) {
+        if (!isLoaded() || player == null || player.level().isClientSide() || toInsert.isEmpty()) {
+            return toInsert;
+        }
+        ItemStack remainder = toInsert.copy();
+        Set<UUID> visitedUuids = new HashSet<>();
+        for (ResolvedBackpack bp : collectBackpacks(player, visitedUuids)) {
+            remainder = ItemHandlerHelper.insertItemStacked(bp.handler(), remainder, false);
+            if (remainder.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+        }
+        return remainder;
     }
 
     private static int countInHandler(

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ADA",
+    "VPM",
+    "AGA"
+  ],
+  "key": {
+    "A": { "item": "etherloom:alchemy_fuel" },
+    "D": { "item": "minecraft:diamond" },
+    "V": { "item": "etherloom:elixir_vessel_core" },
+    "P": { "item": "etherloom:prism_core" },
+    "M": { "item": "etherloom:elixir_miasma_core" },
+    "G": { "item": "minecraft:gold_block" }
+  },
+  "result": {
+    "id": "etherloom:potion_pedestal_core",
+    "count": 1
+  }
+}

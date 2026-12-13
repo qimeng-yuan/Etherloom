@@ -6,23 +6,32 @@ import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.component.LanternVerdantComponent;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
+import com.etherloom.modules.lantern.fuel.impl.VerdantDomainFuel;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.capabilities.Capabilities;
 
 import java.util.List;
 import java.util.Optional;
@@ -60,12 +69,20 @@ public class DomainLanternItem extends Item {
         return "potion".equals(boundFuelId);
     }
 
+    public boolean isVerdantLantern() {
+        return "verdant".equals(boundFuelId);
+    }
+
     public boolean hasSkyFlightModule(ItemStack stack) {
         return isSkyLantern() || (isOmniLantern() && getUpgradeData(stack).skyInstalled());
     }
 
     public boolean hasPotionModule(ItemStack stack) {
         return isPotionLantern() || (isOmniLantern() && getUpgradeData(stack).potionInstalled());
+    }
+
+    public boolean hasVerdantModule(ItemStack stack) {
+        return isVerdantLantern() || (isOmniLantern() && getVerdantData(stack).installed());
     }
 
     /**
@@ -108,6 +125,14 @@ public class DomainLanternItem extends Item {
         stack.set(LanternComponents.LANTERN_POTIONS.get(), component);
     }
 
+    public static LanternVerdantComponent getVerdantData(ItemStack stack) {
+        return stack.getOrDefault(LanternComponents.LANTERN_VERDANT.get(), LanternVerdantComponent.DEFAULT);
+    }
+
+    public static void setVerdantData(ItemStack stack, LanternVerdantComponent component) {
+        stack.set(LanternComponents.LANTERN_VERDANT.get(), component);
+    }
+
     public static boolean isActiveLantern(ItemStack stack) {
         return stack.getItem() instanceof DomainLanternItem && getFuelData(stack).isActive();
     }
@@ -127,7 +152,7 @@ public class DomainLanternItem extends Item {
                 return;
             }
             if (lanternItem.isOmniLantern()) {
-                // Creative Omni Lantern showcase always includes ALL effects & modules (Base 4 + Sky + Potion)
+                // Creative Omni Lantern showcase always includes ALL effects & modules (Base 4 + Sky + Potion + Verdant)
                 List<String> effects = LanternFuelRegistry.allBaseFuelIds();
                 int skyCap = LanternUpgradeComponent.maxSkyFlightTicks(0);
                 setFuelData(
@@ -141,6 +166,7 @@ public class DomainLanternItem extends Item {
                                 .withPotionInstalled(true, 0, 0)
                 );
                 setPotionData(stack, LanternPotionComponent.EMPTY);
+                setVerdantData(stack, LanternVerdantComponent.DEFAULT.withInstalled(true));
                 return;
             }
             setFuelData(
@@ -154,6 +180,50 @@ public class DomainLanternItem extends Item {
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
         return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        ItemStack stack = context.getItemInHand();
+        Level level = context.getLevel();
+        if (player != null && player.isShiftKeyDown() && hasVerdantModule(stack)) {
+            BlockPos pos = context.getClickedPos();
+            Direction face = context.getClickedFace();
+            boolean hasHandler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, face) != null
+                    || level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) != null;
+            if (hasHandler) {
+                if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                    if (VerdantDomainFuel.resolveContainerAt(serverLevel, pos, face) != null) {
+                        String dimId = serverLevel.dimension().location().toString();
+                        LanternVerdantComponent next = getVerdantData(stack).withBoundChest(dimId, pos, face);
+                        setVerdantData(stack, next);
+                        Component blockName = serverLevel.getBlockState(pos).getBlock().getName();
+                        player.displayClientMessage(
+                                Component.translatable(
+                                        "message.etherloom.verdant.chest_bound",
+                                        blockName, pos.getX(), pos.getY(), pos.getZ()
+                                ).withStyle(ChatFormatting.GREEN),
+                                true
+                        );
+                        serverLevel.playSound(
+                                null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                                EtherloomSounds.LANTERN_TYPE_SWITCH.get(),
+                                SoundSource.PLAYERS,
+                                0.65f,
+                                1.15f
+                        );
+                        serverLevel.sendParticles(
+                                ParticleTypes.HAPPY_VILLAGER,
+                                pos.getX() + 0.5, pos.getY() + 0.85, pos.getZ() + 0.5,
+                                8, 0.35, 0.25, 0.35, 0.02
+                        );
+                    }
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide());
+            }
+        }
+        return super.useOn(context);
     }
 
     @Override
@@ -349,8 +419,10 @@ public class DomainLanternItem extends Item {
         }
 
         LanternUpgradeComponent upgrades = getUpgradeData(stack);
+        LanternVerdantComponent verdant = getVerdantData(stack);
         boolean omniHasSky = isOmniLantern() && upgrades.skyInstalled();
         boolean omniHasPotion = isOmniLantern() && upgrades.potionInstalled();
+        boolean omniHasVerdant = isOmniLantern() && verdant.installed();
 
         if (!data.hasFuel()) {
             if (omniHasSky) {
@@ -387,7 +459,13 @@ public class DomainLanternItem extends Item {
             }
         }
 
-        if (isOmniLantern() && ((data.hasFuel() && !data.activeEffects().isEmpty()) || omniHasSky || omniHasPotion)) {
+        if (isVerdantLantern() && verdant.hasBoundChest()) {
+            BlockPos bp = verdant.boundPos();
+            tooltip.add(Component.translatable("tooltip.etherloom.verdant.bound_chest", bp.getX(), bp.getY(), bp.getZ())
+                    .withStyle(ChatFormatting.GREEN));
+        }
+
+        if (isOmniLantern() && ((data.hasFuel() && !data.activeEffects().isEmpty()) || omniHasSky || omniHasPotion || omniHasVerdant)) {
             MutableComponent compactEffects = Component.empty();
             int appended = 0;
             if (data.hasFuel()) {
@@ -434,6 +512,21 @@ public class DomainLanternItem extends Item {
                             ? Style.EMPTY.withColor(pot.colorRgb())
                             : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
                     compactEffects.append(pot.shortName().copy().withStyle(style));
+                    appended++;
+                }
+            }
+            if (omniHasVerdant) {
+                Optional<LanternFuelType> verdOpt = LanternFuelRegistry.findById("verdant");
+                if (verdOpt.isPresent()) {
+                    LanternFuelType verd = verdOpt.get();
+                    if (appended > 0) {
+                        compactEffects.append(Component.literal(" / ").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    boolean enabled = upgrades.isEffectEnabled("verdant") && verdant.hasAnyFeatureEnabled();
+                    Style style = enabled
+                            ? Style.EMPTY.withColor(verd.colorRgb())
+                            : Style.EMPTY.withColor(ChatFormatting.DARK_GRAY).withStrikethrough(true);
+                    compactEffects.append(verd.shortName().copy().withStyle(style));
                 }
             }
             tooltip.add(Component.translatable("tooltip.etherloom.omni_lantern.loaded_effects", compactEffects)

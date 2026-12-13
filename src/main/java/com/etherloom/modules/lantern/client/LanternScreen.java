@@ -9,6 +9,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
+import com.etherloom.modules.lantern.component.LanternVerdantComponent;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.fuel.LanternFuelType;
@@ -92,6 +93,7 @@ public class LanternScreen extends ThrottledScreen {
     private static final int TAB_SOUL = 4;
     private static final int TAB_SKY = 5;
     private static final int TAB_POTION = 6;
+    private static final int TAB_VERDANT = 7;
 
     private static final int[] COLOR_PRESETS = {
             0x8B5CF6, // Amethyst
@@ -213,6 +215,10 @@ public class LanternScreen extends ThrottledScreen {
         return currentLantern().getItem() instanceof DomainLanternItem item && item.isPotionLantern();
     }
 
+    private boolean isSelectedLanternVerdant() {
+        return currentLantern().getItem() instanceof DomainLanternItem item && item.isVerdantLantern();
+    }
+
     private boolean hasSelectedSkyModule() {
         ItemStack stack = currentLantern();
         return stack.getItem() instanceof DomainLanternItem item && item.hasSkyFlightModule(stack);
@@ -221,6 +227,11 @@ public class LanternScreen extends ThrottledScreen {
     private boolean hasSelectedPotionModule() {
         ItemStack stack = currentLantern();
         return stack.getItem() instanceof DomainLanternItem item && item.hasPotionModule(stack);
+    }
+
+    private boolean hasSelectedVerdantModule() {
+        ItemStack stack = currentLantern();
+        return stack.getItem() instanceof DomainLanternItem item && item.hasVerdantModule(stack);
     }
 
     public static boolean isPreviewingSkyHud(Screen screen) {
@@ -236,6 +247,9 @@ public class LanternScreen extends ThrottledScreen {
         }
         if (tabId == TAB_POTION) {
             return hasSelectedPotionModule();
+        }
+        if (tabId == TAB_VERDANT) {
+            return hasSelectedVerdantModule();
         }
         return isSelectedLanternOmni();
     }
@@ -536,7 +550,9 @@ public class LanternScreen extends ThrottledScreen {
         boolean isOmni = isSelectedLanternOmni();
         boolean isSky = isSelectedLanternSky();
         boolean isPotion = isSelectedLanternPotion();
+        boolean isVerdant = isSelectedLanternVerdant();
         LanternPotionComponent potions = DomainLanternItem.getPotionData(currentLantern());
+        LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(currentLantern());
         int loadedPotions = potions.playerPotions().size() + potions.enemyPotions().size();
 
         List<NavEntry> navEntries = new ArrayList<>();
@@ -555,6 +571,9 @@ public class LanternScreen extends ThrottledScreen {
                 navEntries.add(new NavEntry(TAB_POTION, Component.translatable("gui.etherloom.lantern.nav.potion"),
                         loadedPotions > 0 ? loadedPotions + "/" + maxPot : "Lv." + upgrades.potionPlayerLevel()));
             }
+            if (verdant.installed()) {
+                navEntries.add(new NavEntry(TAB_VERDANT, Component.translatable("gui.etherloom.lantern.nav.verdant"), "Lv." + verdant.level()));
+            }
         } else if (isSky) {
             navEntries.add(new NavEntry(TAB_SKY, Component.translatable("gui.etherloom.lantern.nav.sky"), "Lv." + upgrades.skyLevel()));
         } else if (isPotion) {
@@ -562,10 +581,12 @@ public class LanternScreen extends ThrottledScreen {
                     + LanternUpgradeComponent.maxPotionEnemySlots(upgrades.potionEnemyLevel());
             navEntries.add(new NavEntry(TAB_POTION, Component.translatable("gui.etherloom.lantern.nav.potion"),
                     loadedPotions > 0 ? loadedPotions + "/" + maxPot : "Lv." + upgrades.potionPlayerLevel()));
+        } else if (isVerdant) {
+            navEntries.add(new NavEntry(TAB_VERDANT, Component.translatable("gui.etherloom.lantern.nav.verdant"), "Lv." + verdant.level()));
         }
 
-        float itemH = navEntries.size() >= 7 ? 21.0f : 24.0f;
-        float itemGap = navEntries.size() >= 7 ? 2.5f : 3.0f;
+        float itemH = navEntries.size() >= 8 ? 19.5f : (navEntries.size() >= 7 ? 21.0f : 24.0f);
+        float itemGap = navEntries.size() >= 8 ? 2.0f : (navEntries.size() >= 7 ? 2.5f : 3.0f);
         float bodyLineH = SmoothTextRenderer.lineHeight(FONT_BODY);
         float smallLineH = SmoothTextRenderer.lineHeight(FONT_SMALL);
 
@@ -645,6 +666,7 @@ public class LanternScreen extends ThrottledScreen {
             case TAB_SOUL -> Component.translatable("gui.etherloom.lantern.nav.soul");
             case TAB_SKY -> Component.translatable("gui.etherloom.lantern.nav.sky_title");
             case TAB_POTION -> Component.translatable("gui.etherloom.lantern.nav.potion_title");
+            case TAB_VERDANT -> Component.translatable("gui.etherloom.lantern.nav.verdant_title");
             default -> Component.translatable("gui.etherloom.lantern.nav.overview");
         };
         SmoothTextRenderer.drawString(graphics, sectionTitle, areaX + padX, headerY + 2.5f, FONT_HEADING, true, COL_TEXT_PRIMARY);
@@ -681,6 +703,7 @@ public class LanternScreen extends ThrottledScreen {
             case TAB_SOUL -> renderSoulTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, upgrades);
             case TAB_SKY -> renderSkyTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, fuelData, upgrades);
             case TAB_POTION -> renderPotionTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, upgrades);
+            case TAB_VERDANT -> renderVerdantTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, upgrades);
             default -> renderOverviewTab(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewY, viewY + viewH, lantern, fuelData, upgrades, fuelOpt);
         };
 
@@ -865,8 +888,9 @@ public class LanternScreen extends ThrottledScreen {
             y += 7.0f;
         }
 
-        // Omni quick per-effect toggle card when amalgam effects, fused Sky, or fused Potion are present
-        if (isSelectedLanternOmni() && ((fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) || upgrades.skyInstalled() || upgrades.potionInstalled())) {
+        // Omni quick per-effect toggle card when amalgam effects, fused Sky, fused Potion, or fused Verdant are present
+        LanternVerdantComponent omniVerdant = DomainLanternItem.getVerdantData(lantern);
+        if (isSelectedLanternOmni() && ((fuelData.hasFuel() && !fuelData.activeEffects().isEmpty()) || upgrades.skyInstalled() || upgrades.potionInstalled() || omniVerdant.installed())) {
             List<LanternFuelType> loadedDomains = new ArrayList<>();
             if (fuelData.hasFuel()) {
                 for (String effId : fuelData.activeEffects()) {
@@ -875,6 +899,9 @@ public class LanternScreen extends ThrottledScreen {
             }
             if (upgrades.skyInstalled()) {
                 LanternFuelRegistry.findById("sky").ifPresent(loadedDomains::add);
+            }
+            if (omniVerdant.installed()) {
+                LanternFuelRegistry.findById("verdant").ifPresent(loadedDomains::add);
             }
             LanternPotionComponent omniPotions = DomainLanternItem.getPotionData(lantern);
             int totalCells = loadedDomains.size() + (upgrades.potionInstalled() ? 2 : 0);
@@ -996,9 +1023,11 @@ public class LanternScreen extends ThrottledScreen {
 
         boolean isOmni = isSelectedLanternOmni();
         boolean isPotion = isSelectedLanternPotion();
+        boolean isVerdant = isSelectedLanternVerdant();
         Component replaceTip = Component.translatable(
                 isOmni ? "gui.etherloom.lantern.tip.replace"
-                        : (isPotion ? "gui.etherloom.lantern.tip.replace_potion" : "gui.etherloom.lantern.tip.replace_normal")
+                        : (isPotion ? "gui.etherloom.lantern.tip.replace_potion"
+                                : (isVerdant ? "gui.etherloom.lantern.tip.replace_verdant" : "gui.etherloom.lantern.tip.replace_normal"))
         );
         renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, barX + (btnW + gap) * 3.0f, btnY, btnW, btnH,
                 Component.translatable("gui.etherloom.lantern.btn.replace"),
@@ -1030,7 +1059,8 @@ public class LanternScreen extends ThrottledScreen {
                 x + 12.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
         Component invHint = Component.translatable(
                 isOmni ? "gui.etherloom.lantern.inv_hint_omni"
-                        : (isPotion ? "gui.etherloom.lantern.inv_hint_potion" : "gui.etherloom.lantern.inv_hint_normal")
+                        : (isPotion ? "gui.etherloom.lantern.inv_hint_potion"
+                                : (isVerdant ? "gui.etherloom.lantern.inv_hint_verdant" : "gui.etherloom.lantern.inv_hint_normal"))
         );
         SmoothTextRenderer.drawRightAlignedString(graphics, invHint, x + w - 12.0f, y + 9.5f, FONT_TINY, false, COL_TEXT_MUTED);
 
@@ -1151,6 +1181,9 @@ public class LanternScreen extends ThrottledScreen {
             }
             if (upgrades.potionInstalled()) {
                 LanternFuelRegistry.findById("potion").ifPresent(activeDomains::add);
+            }
+            if (DomainLanternItem.getVerdantData(lantern).installed()) {
+                LanternFuelRegistry.findById("verdant").ifPresent(activeDomains::add);
             }
         } else {
             fuelOpt.ifPresent(activeDomains::add);
@@ -2222,6 +2255,124 @@ public class LanternScreen extends ThrottledScreen {
         return y + cardH;
     }
 
+    // ==================== TAB 7: VERDANT / FERTILITY TUNING & CHEST BINDING ====================
+
+    private float renderVerdantTab(
+            GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
+            float dt,
+            float x,
+            float y,
+            float w,
+            float clipTop,
+            float clipBottom,
+            ItemStack lantern,
+            LanternUpgradeComponent upgrades
+    ) {
+        LanternVerdantComponent verdant = DomainLanternItem.getVerdantData(lantern);
+
+        if (isSelectedLanternOmni()) {
+            y = renderToggleSettingRow(
+                    graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                    "tab_eff_verdant",
+                    Component.translatable("gui.etherloom.lantern.row.enable_verdant"),
+                    Component.translatable("gui.etherloom.lantern.tip.effect_switch"),
+                    upgrades.isEffectEnabled("verdant"),
+                    () -> sendControl(LanternGuiController.Action.TOGGLE_OMNI_EFFECT, 0, "verdant")
+            );
+            y += 7.0f;
+        }
+
+        int maxRad = LanternVerdantComponent.maxRadius(verdant.level());
+        Component capLabel = verdant.isAutoHarvestUnlocked()
+                ? Component.translatable("gui.etherloom.verdant.upgrade_cap_harvest", maxRad)
+                : Component.translatable("gui.etherloom.verdant.upgrade_cap", maxRad);
+        y = renderUpgradeCard(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                LanternGuiController.DOMAIN_VERDANT,
+                verdant.level(),
+                Component.translatable("gui.etherloom.verdant.upgrade_title"),
+                capLabel
+        );
+        y += 7.0f;
+
+        y = renderSliderSettingRow(
+                graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
+                8,
+                Component.translatable("gui.etherloom.verdant.ctrl_radius"),
+                Component.translatable("gui.etherloom.lantern.radius", verdant.radius()).getString(),
+                Component.translatable("gui.etherloom.verdant.ctrl_radius_desc"),
+                4,
+                maxRad,
+                verdant.radius(),
+                val -> sendControl(LanternGuiController.Action.SET_VERDANT_RADIUS, val, "")
+        );
+        y += 7.0f;
+
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "verd_growth",
+                Component.translatable("gui.etherloom.verdant.row.growth"),
+                Component.translatable("gui.etherloom.verdant.tip.growth"),
+                verdant.growthEnabled(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_VERDANT_GROWTH)
+        );
+        y += 7.0f;
+
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "verd_satiation",
+                Component.translatable("gui.etherloom.verdant.row.satiation"),
+                Component.translatable("gui.etherloom.verdant.tip.satiation"),
+                verdant.satiationEnabled(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_VERDANT_SATIATION)
+        );
+        y += 7.0f;
+
+        y = renderToggleSettingRow(
+                graphics, mouseX, mouseY, dt, x, y, w, clipTop, clipBottom,
+                "verd_harvest",
+                Component.translatable("gui.etherloom.verdant.row.harvest"),
+                Component.translatable(verdant.isAutoHarvestUnlocked()
+                        ? "gui.etherloom.verdant.tip.harvest"
+                        : "gui.etherloom.verdant.tip.harvest_locked"),
+                verdant.isAutoHarvestActive(),
+                () -> sendControl(LanternGuiController.Action.TOGGLE_VERDANT_HARVEST)
+        );
+        y += 7.0f;
+
+        // Bound Container Status Card
+        float chestH = 48.0f;
+        SmoothVectorGui.drawFloatingCard(graphics, x, y, w, chestH, 8.5f, COL_WHITE, COL_CARD_BORDER);
+        SmoothVectorGui.fillCircle(graphics, x + 15.0f, y + 14.0f, 3.2f, verdant.hasBoundChest() ? 0xFF22C55E : COL_TEXT_MUTED);
+        SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.verdant.chest_title"),
+                x + 23.0f, y + 9.0f, FONT_BODY, true, COL_TEXT_PRIMARY);
+
+        if (verdant.hasBoundChest()) {
+            net.minecraft.core.BlockPos bp = verdant.boundPos();
+            String shortDim = verdant.boundDim().contains(":")
+                    ? verdant.boundDim().substring(verdant.boundDim().indexOf(':') + 1)
+                    : verdant.boundDim();
+            Component coordText = Component.translatable("gui.etherloom.verdant.chest_coords",
+                    bp.getX(), bp.getY(), bp.getZ(), shortDim);
+            SmoothTextRenderer.drawString(graphics, coordText, x + 12.0f, y + 27.0f, FONT_SMALL, false, 0xFF15803D);
+
+            float clrW = 54.0f;
+            float clrH = 18.0f;
+            renderActionPill(graphics, mouseX, mouseY, clipTop, clipBottom, x + w - clrW - 10.0f, y + 15.0f, clrW, clrH,
+                    Component.translatable("gui.etherloom.verdant.btn.clear_chest"),
+                    Component.translatable("gui.etherloom.verdant.tip.clear_chest"),
+                    PillStyle.NEUTRAL,
+                    () -> sendControl(LanternGuiController.Action.CLEAR_VERDANT_CHEST));
+        } else {
+            SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.verdant.chest_unbound"),
+                    x + 12.0f, y + 27.0f, FONT_SMALL, false, COL_TEXT_SECONDARY);
+        }
+
+        return y + chestH + 6.0f;
+    }
+
     // ==================== REUSABLE VECTOR SETTINGS WIDGETS ====================
 
     private float renderToggleSettingRow(
@@ -2888,6 +3039,13 @@ public class LanternScreen extends ThrottledScreen {
                 yield eRad > 0
                         ? Component.translatable("gui.etherloom.potion.stat_both", pSlots, eRad).getString()
                         : Component.translatable("gui.etherloom.potion.stat_player_only", pSlots).getString();
+            }
+            case "verdant" -> {
+                LanternVerdantComponent v = DomainLanternItem.getVerdantData(currentLantern());
+                String base = Component.translatable("gui.etherloom.lantern.radius", v.radius()).getString();
+                yield v.isAutoHarvestActive()
+                        ? base + " · " + Component.translatable("gui.etherloom.verdant.stat_harvest").getString()
+                        : base;
             }
             default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();
         };

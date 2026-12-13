@@ -8,6 +8,7 @@ import com.etherloom.modules.lantern.fuel.impl.OmniDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.PotionDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SkyDomainFuel;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
+import com.etherloom.modules.lantern.fuel.impl.VerdantDomainFuel;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Collection;
@@ -48,6 +49,7 @@ public final class LanternFuelRegistry {
         register(new NightVisionDomainFuel());
         register(new SkyDomainFuel());
         register(new PotionDomainFuel());
+        register(new VerdantDomainFuel());
         register(new OmniDomainFuel());
 
         ModConstants.LOGGER.info("[Etherloom] Registered {} default lantern fuel types.", FUELS.size());

@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern;
 
 import com.etherloom.core.module.ModModule;
 import com.etherloom.core.registry.CreativeTabManager;
+import com.etherloom.modules.lantern.block.LanternBlocks;
 import com.etherloom.modules.lantern.component.LanternComponents;
 import com.etherloom.modules.lantern.domain.LanternDomainTicker;
 import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
@@ -30,6 +31,7 @@ public final class LanternModule implements ModModule {
     public void register(IEventBus modEventBus) {
         LanternFuelRegistry.registerDefaults();
         LanternComponents.register(modEventBus);
+        LanternBlocks.register(modEventBus);
         LanternItems.register(modEventBus);
         LanternRecipes.register(modEventBus);
         LanternNetwork.register(modEventBus);
@@ -63,13 +65,24 @@ public final class LanternModule implements ModModule {
         tabManager.addItems(TAB_ID, LanternItems.POTION_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.POTION_DOMAIN_LANTERN.get(), false, false));
 
+        // Verdant / Fertility Domain Lantern (empty + fueled showcase)
+        tabManager.addItems(TAB_ID, LanternItems.VERDANT_DOMAIN_LANTERN);
+        tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.VERDANT_DOMAIN_LANTERN.get(), false, false));
+
         // Omni-Domain Lantern (empty + full ALL-effects showcase stack)
         tabManager.addItems(TAB_ID, LanternItems.OMNI_DOMAIN_LANTERN);
         tabManager.addStack(TAB_ID, () -> DomainLanternItem.createPrefilledStack(LanternItems.OMNI_DOMAIN_LANTERN.get(), false, false));
 
-        // Auto-Refuel Cores, specialized fuels, processed domain upgrade cores, and sample 4-effect Ether Amalgam
+        // Pedestal, Pedestal Power Cores, Auto-Refuel Cores, specialized fuels, upgrade cores, and sample Ether Amalgam
         tabManager.addItems(
                 TAB_ID,
+                LanternItems.LANTERN_PEDESTAL,
+                LanternItems.SOUL_PEDESTAL_CORE,
+                LanternItems.BLAZE_PEDESTAL_CORE,
+                LanternItems.NIGHT_VISION_PEDESTAL_CORE,
+                LanternItems.POTION_PEDESTAL_CORE,
+                LanternItems.VERDANT_PEDESTAL_CORE,
+                LanternItems.OMNI_PEDESTAL_CORE,
                 LanternItems.AUTO_REFUEL_CORE,
                 LanternItems.SKY_AUTO_REFUEL_CORE,
                 LanternItems.COMPRESSED_FEATHER,
@@ -79,7 +92,8 @@ public final class LanternModule implements ModModule {
                 LanternItems.SOULSTONE_UPGRADE_CORE,
                 LanternItems.SKY_UPGRADE_CORE,
                 LanternItems.ELIXIR_VESSEL_CORE,
-                LanternItems.ELIXIR_MIASMA_CORE
+                LanternItems.ELIXIR_MIASMA_CORE,
+                LanternItems.VERDANT_UPGRADE_CORE
         );
         tabManager.addEntries(TAB_ID, output -> {
             if (ModList.get().isLoaded("sophisticatedbackpacks")) {

@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
+import com.etherloom.modules.lantern.block.LanternBlocks;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -13,6 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -53,6 +55,11 @@ public final class LanternClientSetup {
                 ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "sky_flight_hud"),
                 SkyFlightHudOverlay::render
         );
+    }
+
+    @SubscribeEvent
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(LanternBlocks.LANTERN_PEDESTAL_BE.get(), LanternPedestalRenderer::new);
     }
 
     @SubscribeEvent

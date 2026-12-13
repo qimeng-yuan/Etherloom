@@ -62,14 +62,33 @@ repositories {
         name = 'Illusive Soulworks (Curios)'
         url = 'https://maven.theillusivec4.top/'
     }
+    maven {
+        name = 'BlameJared (JEI)'
+        url = 'https://maven.blamejared.com/'
+    }
+    maven {
+        name = 'TerraformersMC (EMI)'
+        url = 'https://maven.terraformersmc.com/'
+    }
+    maven {
+        name = 'Shedaniel (REI & Cloth Config)'
+        url = 'https://maven.shedaniel.me/'
+    }
+    maven {
+        name = 'Architectury'
+        url = 'https://maven.architectury.dev/'
+    }
 }
 
 dependencies {
-    // Optional official Curios API for NeoForge 1.21.1:
-    // Core AccessoryCompat binds safely at runtime so the mod compiles and runs
-    // with or without Curios installed. Uncomment below when adding 3D Curios renderers:
-    // compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
-    // runtimeOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+    // Optional recipe viewer compile-only APIs (zero hard runtime dependency; plugins load only when installed)
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+    compileOnly "me.shedaniel:RoughlyEnoughItems-api-neoforge:${rei_version}"
+    compileOnly "me.shedaniel:RoughlyEnoughItems-default-plugin-neoforge:${rei_version}"
+    compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

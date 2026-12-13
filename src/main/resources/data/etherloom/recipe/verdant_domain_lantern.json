@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EBE",
+    "BLB",
+    "SBS"
+  ],
+  "key": {
+    "E": { "item": "minecraft:emerald" },
+    "B": { "item": "minecraft:bone_meal" },
+    "L": { "item": "etherloom:domain_lantern" },
+    "S": { "item": "minecraft:wheat_seeds" }
+  },
+  "result": {
+    "id": "etherloom:verdant_domain_lantern",
+    "count": 1
+  }
+}
