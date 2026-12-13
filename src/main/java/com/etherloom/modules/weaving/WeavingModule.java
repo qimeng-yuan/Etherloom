@@ -35,13 +35,20 @@ public final class WeavingModule implements ModModule {
         tabManager.addItems(
                 TAB_ID,
                 WeavingItems.LAW_SHUTTLE,
+                WeavingItems.WEAVE_GOGGLES,
                 WeavingItems.BLANK_LAW_THREAD,
                 WeavingItems.BOUNCY_LAW_THREAD,
                 WeavingItems.SLIPPERY_LAW_THREAD,
                 WeavingItems.BLASTPROOF_LAW_THREAD,
                 WeavingItems.GLOWING_LAW_THREAD,
                 WeavingItems.THORNS_LAW_THREAD,
-                WeavingItems.PHANTOM_LAW_THREAD
+                WeavingItems.PHANTOM_LAW_THREAD,
+                WeavingItems.CLIMBABLE_LAW_THREAD,
+                WeavingItems.SPEEDY_LAW_THREAD,
+                WeavingItems.STICKY_LAW_THREAD,
+                WeavingItems.CUSHION_LAW_THREAD,
+                WeavingItems.FIREPROOF_LAW_THREAD,
+                WeavingItems.UPDRAFT_LAW_THREAD
         );
     }
 }

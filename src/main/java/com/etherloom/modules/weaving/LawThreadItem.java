@@ -1,13 +1,11 @@
 package com.etherloom.modules.weaving;
 
-import com.etherloom.core.registry.EtherloomSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -22,8 +20,7 @@ import java.util.List;
 
 /**
  * A spool of either blank or law-infused thread.
- * Infused threads can be woven onto blocks directly via right-click or consumed in bulk
- * by the {@link LawShuttleItem}.
+ * Threads cannot be woven onto blocks directly; they are consumed by the {@link LawShuttleItem}.
  */
 public class LawThreadItem extends Item {
 
@@ -48,63 +45,13 @@ public class LawThreadItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         Player player = context.getPlayer();
-        if (player == null) {
-            return InteractionResult.PASS;
+        if (player != null && !level.isClientSide()) {
+            String key = trait == null
+                    ? "message.etherloom.weaving.use_shuttle_extract"
+                    : "message.etherloom.weaving.thread_use_shuttle";
+            player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.GRAY), true);
         }
-        if (trait == null) {
-            if (!level.isClientSide()) {
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.weaving.use_shuttle_extract")
-                                .withStyle(ChatFormatting.GRAY),
-                        true
-                );
-            }
-            return InteractionResult.sidedSuccess(level.isClientSide());
-        }
-
-        BlockPos pos = context.getClickedPos();
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
-        if (!(level instanceof ServerLevel serverLevel)) {
-            return InteractionResult.PASS;
-        }
-
-        LawWeaveManager.WeaveResult result = LawWeaveManager.addTrait(serverLevel, pos, trait);
-        switch (result) {
-            case SUCCESS -> {
-                if (!player.isCreative()) {
-                    context.getItemInHand().shrink(1);
-                }
-                spawnTraitParticles(serverLevel, pos, trait, 14);
-                serverLevel.playSound(null, pos, EtherloomSounds.LANTERN_UPGRADE.get(), SoundSource.BLOCKS, 0.75F, 1.15F);
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.weaving.woven_single", trait.displayName())
-                                .withStyle(Style.EMPTY.withColor(trait.colorRgb())),
-                        true
-                );
-                return InteractionResult.CONSUME;
-            }
-            case ALREADY_PRESENT -> {
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.weaving.already_woven", trait.displayName())
-                                .withStyle(ChatFormatting.GOLD),
-                        true
-                );
-                return InteractionResult.FAIL;
-            }
-            case MAX_TRAITS_REACHED -> {
-                player.displayClientMessage(
-                        Component.translatable("message.etherloom.weaving.max_traits", LawTrait.MAX_TRAITS_PER_BLOCK)
-                                .withStyle(ChatFormatting.RED),
-                        true
-                );
-                return InteractionResult.FAIL;
-            }
-            default -> {
-                return InteractionResult.PASS;
-            }
-        }
+        return InteractionResult.PASS;
     }
 
     @Override

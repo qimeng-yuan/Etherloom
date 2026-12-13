@@ -1,8 +1,10 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
+import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,6 +12,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -30,6 +33,7 @@ import java.util.List;
 /**
  * The Law Shuttle: extracts physical laws from world blocks into Blank Law Threads,
  * weaves Law Threads onto single blocks or 3x3 planes, and strips woven traits cleanly back into threads.
+ * Supports optional Sophisticated Backpacks linking via {@code BackpackFeedModuleItem}.
  */
 public class LawShuttleItem extends Item {
 
@@ -51,6 +55,8 @@ public class LawShuttleItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (level.isClientSide()) {
             LanternClientHandlers.openLawShuttleScreen(hand);
+        } else if (player instanceof ServerPlayer sp && getConfig(stack).backpackLinked()) {
+            LawShuttleBackpackSyncPayload.sendTo(sp);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
@@ -68,6 +74,8 @@ public class LawShuttleItem extends Item {
         if (player.isShiftKeyDown()) {
             if (level.isClientSide()) {
                 LanternClientHandlers.openLawShuttleScreen(context.getHand());
+            } else if (player instanceof ServerPlayer sp && getConfig(stack).backpackLinked()) {
+                LawShuttleBackpackSyncPayload.sendTo(sp);
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
@@ -80,11 +88,15 @@ public class LawShuttleItem extends Item {
         }
 
         ShuttleConfig cfg = getConfig(stack);
-        return switch (cfg.mode()) {
+        InteractionResult result = switch (cfg.mode()) {
             case ShuttleConfig.MODE_EXTRACT -> handleExtract(serverLevel, player, stack, cfg, context.getClickedPos());
             case ShuttleConfig.MODE_STRIP -> handleStrip(serverLevel, player, cfg, context.getClickedPos(), context.getClickedFace());
             default -> handleWeave(serverLevel, player, cfg, context.getClickedPos(), context.getClickedFace());
         };
+        if (cfg.backpackLinked() && player instanceof ServerPlayer sp) {
+            LawShuttleBackpackSyncPayload.sendTo(sp);
+        }
+        return result;
     }
 
     private InteractionResult handleExtract(ServerLevel level, Player player, ItemStack shuttleStack, ShuttleConfig cfg, BlockPos pos) {
@@ -100,7 +112,7 @@ public class LawShuttleItem extends Item {
         }
 
         Item blankItem = WeavingItems.BLANK_LAW_THREAD.get();
-        if (!player.isCreative() && !consumeOneItem(player, blankItem)) {
+        if (!player.isCreative() && !consumeOneThread(player, blankItem, cfg.backpackLinked())) {
             player.displayClientMessage(
                     Component.translatable("message.etherloom.weaving.need_blank_thread")
                             .withStyle(ChatFormatting.GOLD),
@@ -109,9 +121,7 @@ public class LawShuttleItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        ItemStack resultThread = new ItemStack(extracted.threadItem());
-        player.getInventory().placeItemBackInInventory(resultThread);
-        // Conveniently pre-select the newly extracted trait for immediate weaving
+        giveThreadBack(player, new ItemStack(extracted.threadItem()), cfg.backpackLinked());
         setConfig(shuttleStack, cfg.withSelectedTrait(extracted.id()));
 
         LawThreadItem.spawnTraitParticles(level, pos, extracted, 18);
@@ -127,6 +137,7 @@ public class LawShuttleItem extends Item {
     private InteractionResult handleWeave(ServerLevel level, Player player, ShuttleConfig cfg, BlockPos clickedPos, Direction face) {
         LawTrait trait = cfg.selectedTrait();
         Item threadItem = trait.threadItem();
+        boolean bpLink = cfg.backpackLinked();
         List<BlockPos> targets = collectBrushTargets(level, clickedPos, face, cfg.areaBrush3x3());
 
         int wovenCount = 0;
@@ -135,7 +146,7 @@ public class LawShuttleItem extends Item {
         boolean ranOut = false;
 
         for (BlockPos targetPos : targets) {
-            if (!player.isCreative() && countItemInInventory(player, threadItem) <= 0) {
+            if (!player.isCreative() && countAvailableThreads(player, threadItem, bpLink) <= 0) {
                 ranOut = true;
                 break;
             }
@@ -143,7 +154,7 @@ public class LawShuttleItem extends Item {
             switch (res) {
                 case SUCCESS -> {
                     if (!player.isCreative()) {
-                        consumeOneItem(player, threadItem);
+                        consumeOneThread(player, threadItem, bpLink);
                     }
                     wovenCount++;
                     LawThreadItem.spawnTraitParticles(level, targetPos, trait, targets.size() > 1 ? 6 : 14);
@@ -207,7 +218,7 @@ public class LawShuttleItem extends Item {
                 totalThreads += removed.size();
                 if (!player.isCreative()) {
                     for (LawTrait t : removed) {
-                        player.getInventory().placeItemBackInInventory(new ItemStack(t.threadItem()));
+                        giveThreadBack(player, new ItemStack(t.threadItem()), cfg.backpackLinked());
                     }
                 }
                 level.sendParticles(
@@ -240,6 +251,20 @@ public class LawShuttleItem extends Item {
                 true
         );
         return InteractionResult.FAIL;
+    }
+
+    private static void giveThreadBack(Player player, ItemStack stack, boolean backpackLinked) {
+        if (player.getInventory().add(stack)) {
+            return;
+        }
+        if (backpackLinked && SophisticatedBackpackCompat.isLoaded()) {
+            ItemStack rem = SophisticatedBackpackCompat.insertItem(player, stack);
+            if (rem.isEmpty()) {
+                return;
+            }
+            stack = rem;
+        }
+        player.getInventory().placeItemBackInInventory(stack);
     }
 
     /**
@@ -282,6 +307,21 @@ public class LawShuttleItem extends Item {
         return count;
     }
 
+    /**
+     * Counts available threads across player inventory and (when {@code backpackLinked})
+     * Sophisticated Backpacks (authoritative on server, synced cache on client).
+     */
+    public static int countAvailableThreads(Player player, Item item, boolean backpackLinked) {
+        int total = countItemInInventory(player, item);
+        if (!backpackLinked || !SophisticatedBackpackCompat.isLoaded()) {
+            return total;
+        }
+        if (player.level().isClientSide()) {
+            return total + ShuttleBackpackStockCache.getItemCount(item);
+        }
+        return total + SophisticatedBackpackCompat.countMatching(player, s -> s.is(item));
+    }
+
     public static boolean consumeOneItem(Player player, Item item) {
         Inventory inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -290,6 +330,16 @@ public class LawShuttleItem extends Item {
                 st.shrink(1);
                 return true;
             }
+        }
+        return false;
+    }
+
+    public static boolean consumeOneThread(Player player, Item item, boolean backpackLinked) {
+        if (consumeOneItem(player, item)) {
+            return true;
+        }
+        if (backpackLinked && SophisticatedBackpackCompat.isLoaded()) {
+            return SophisticatedBackpackCompat.consumeOne(player, s -> s.is(item));
         }
         return false;
     }
@@ -313,7 +363,13 @@ public class LawShuttleItem extends Item {
                     trait.displayName().copy().withStyle(Style.EMPTY.withColor(trait.colorRgb())))
                     .withStyle(ChatFormatting.GRAY));
         }
+        if (cfg.backpackLinked()) {
+            tooltip.add(Component.translatable("tooltip.etherloom.law_shuttle_backpack_linked")
+                    .withStyle(ChatFormatting.GOLD));
+        }
         tooltip.add(Component.translatable("tooltip.etherloom.law_shuttle_hint")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.etherloom.law_shuttle_scroll_hint")
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 }

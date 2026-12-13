@@ -2,6 +2,8 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
+import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.general.GeneralItems;
 import com.etherloom.modules.general.SoulstoneCharmItem;
 import com.etherloom.modules.lantern.block.LanternBlocks;
@@ -9,11 +11,16 @@ import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.ShuttleBackpackStockCache;
+import com.etherloom.modules.weaving.WeaveGogglesItem;
 import com.etherloom.modules.weaving.client.LawWeaveHudOverlay;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -47,6 +54,13 @@ public final class LanternClientSetup {
             "key.categories.etherloom"
     );
 
+    public static final KeyMapping TOGGLE_WEAVE_VISION_KEY = new KeyMapping(
+            "key.etherloom.toggle_weave_vision",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_H,
+            "key.categories.etherloom"
+    );
+
     private LanternClientSetup() {
     }
 
@@ -63,6 +77,7 @@ public final class LanternClientSetup {
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_LANTERN_GUI_KEY);
         event.register(TOGGLE_LANTERN_KEY);
+        event.register(TOGGLE_WEAVE_VISION_KEY);
     }
 
     @SubscribeEvent
@@ -94,6 +109,27 @@ public final class LanternClientSetup {
         while (TOGGLE_LANTERN_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new ToggleLanternPayload());
         }
+        while (TOGGLE_WEAVE_VISION_KEY.consumeClick()) {
+            if (!WeaveGogglesItem.isWornBy(minecraft.player)) {
+                minecraft.player.displayClientMessage(
+                        Component.translatable("message.etherloom.weaving.need_goggles").withStyle(ChatFormatting.GOLD),
+                        true
+                );
+            } else {
+                boolean next = !EtherloomConfig.isWeaveVisionEnabled();
+                EtherloomConfig.setWeaveVisionEnabled(next);
+                minecraft.getSoundManager().play(
+                        SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), next ? 1.15f : 0.88f, 0.48f)
+                );
+                minecraft.player.displayClientMessage(
+                        Component.translatable(next
+                                ? "message.etherloom.weaving.vision_on"
+                                : "message.etherloom.weaving.vision_off")
+                                .withStyle(next ? ChatFormatting.AQUA : ChatFormatting.GRAY),
+                        true
+                );
+            }
+        }
     }
 
     @SubscribeEvent
@@ -101,6 +137,7 @@ public final class LanternClientSetup {
         SkyFlightHudOverlay.dispose();
         LawWeaveHudOverlay.dispose();
         LawWeaveManager.clearClientCache();
+        ShuttleBackpackStockCache.clear();
         SmoothTextRenderer.clearCache();
         LanternPedestalBlockEntity.clearClientTracking();
     }

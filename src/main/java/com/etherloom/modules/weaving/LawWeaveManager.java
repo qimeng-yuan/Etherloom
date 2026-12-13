@@ -1,5 +1,7 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.compat.SophisticatedBackpackCompat;
+import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
 import net.minecraft.core.BlockPos;
@@ -21,6 +23,7 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
@@ -55,7 +58,24 @@ public final class LawWeaveManager {
         gameEventBus.addListener(EventPriority.HIGH, ExplosionEvent.Detonate.class, LawWeaveManager::onExplosionDetonate);
         gameEventBus.addListener(EventPriority.NORMAL, BlockEvent.BreakEvent.class, LawWeaveManager::onBlockBreak);
         gameEventBus.addListener(EventPriority.NORMAL, EntityMobGriefingEvent.class, LawWeaveManager::onEndermanGrief);
+        gameEventBus.addListener(PlayerTickEvent.Post.class, LawWeaveManager::onPlayerTick);
         gameEventBus.addListener(ServerStoppingEvent.class, event -> SERVER_CACHE.clear());
+    }
+
+    private static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!SophisticatedBackpackCompat.isLoaded()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player) || (player.tickCount % 20) != 0) {
+            return;
+        }
+        ItemStack main = player.getMainHandItem();
+        ItemStack off = player.getOffhandItem();
+        boolean linkedHeld = (main.getItem() instanceof LawShuttleItem && LawShuttleItem.getConfig(main).backpackLinked())
+                || (off.getItem() instanceof LawShuttleItem && LawShuttleItem.getConfig(off).backpackLinked());
+        if (linkedHeld) {
+            LawShuttleBackpackSyncPayload.sendTo(player);
+        }
     }
 
     // ==================== FAST QUERIES (CALLED BY MIXINS) ====================

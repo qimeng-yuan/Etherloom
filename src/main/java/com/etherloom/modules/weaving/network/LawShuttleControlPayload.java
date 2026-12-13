@@ -13,15 +13,16 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * C2S payload sent from {@code LawShuttleScreen} when the player updates mode, selected trait,
- * 3x3 area brush, or 3D weave-line overlay settings on their held {@link LawShuttleItem}.
+ * C2S payload sent from {@code LawShuttleScreen} or scroll hotkeys when the player updates mode,
+ * selected trait, 3x3 area brush, 3D weave-line overlay, or quick-select wheel on their held {@link LawShuttleItem}.
  */
 public record LawShuttleControlPayload(
         int handOrdinal,
         int mode,
         String traitId,
         boolean areaBrush3x3,
-        boolean showOverlay
+        boolean showOverlay,
+        int quickSelectMask
 ) implements CustomPacketPayload {
 
     public static final Type<LawShuttleControlPayload> TYPE = new Type<>(ModConstants.id("law_shuttle_control"));
@@ -32,6 +33,7 @@ public record LawShuttleControlPayload(
             ByteBufCodecs.stringUtf8(32), LawShuttleControlPayload::traitId,
             ByteBufCodecs.BOOL, LawShuttleControlPayload::areaBrush3x3,
             ByteBufCodecs.BOOL, LawShuttleControlPayload::showOverlay,
+            ByteBufCodecs.VAR_INT, LawShuttleControlPayload::quickSelectMask,
             LawShuttleControlPayload::new
     );
 
@@ -48,18 +50,21 @@ public record LawShuttleControlPayload(
             InteractionHand hand = payload.handOrdinal() == 1 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             ItemStack stack = player.getItemInHand(hand);
             if (!(stack.getItem() instanceof LawShuttleItem)) {
-                // Fallback: check the other hand in case player swapped hands
                 InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
                 stack = player.getItemInHand(other);
                 if (!(stack.getItem() instanceof LawShuttleItem)) {
                     return;
                 }
             }
+            // Always preserve server-authoritative backpackLinked state
+            boolean backpackLinked = LawShuttleItem.getConfig(stack).backpackLinked();
             ShuttleConfig updated = new ShuttleConfig(
                     payload.mode(),
                     payload.traitId(),
                     payload.areaBrush3x3(),
-                    payload.showOverlay()
+                    payload.showOverlay(),
+                    backpackLinked,
+                    payload.quickSelectMask()
             );
             LawShuttleItem.setConfig(stack, updated);
         });

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Registers the Law Shuttle and all Blank / Infused Law Thread spools.
+ * Registers the Law Shuttle, Weave Goggles, and all Blank / Infused Law Thread spools.
  */
 public final class WeavingItems {
 
@@ -17,6 +17,11 @@ public final class WeavingItems {
     public static final DeferredItem<LawShuttleItem> LAW_SHUTTLE = ITEMS.register(
             "law_shuttle",
             () -> new LawShuttleItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE))
+    );
+
+    public static final DeferredItem<WeaveGogglesItem> WEAVE_GOGGLES = ITEMS.register(
+            "weave_goggles",
+            () -> new WeaveGogglesItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE))
     );
 
     public static final DeferredItem<LawThreadItem> BLANK_LAW_THREAD = ITEMS.register(
@@ -52,6 +57,36 @@ public final class WeavingItems {
     public static final DeferredItem<LawThreadItem> PHANTOM_LAW_THREAD = ITEMS.register(
             "phantom_law_thread",
             () -> new LawThreadItem(LawTrait.PHANTOM, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> CLIMBABLE_LAW_THREAD = ITEMS.register(
+            "climbable_law_thread",
+            () -> new LawThreadItem(LawTrait.CLIMBABLE, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> SPEEDY_LAW_THREAD = ITEMS.register(
+            "speedy_law_thread",
+            () -> new LawThreadItem(LawTrait.SPEEDY, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> STICKY_LAW_THREAD = ITEMS.register(
+            "sticky_law_thread",
+            () -> new LawThreadItem(LawTrait.STICKY, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> CUSHION_LAW_THREAD = ITEMS.register(
+            "cushion_law_thread",
+            () -> new LawThreadItem(LawTrait.CUSHION, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> FIREPROOF_LAW_THREAD = ITEMS.register(
+            "fireproof_law_thread",
+            () -> new LawThreadItem(LawTrait.FIREPROOF, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<LawThreadItem> UPDRAFT_LAW_THREAD = ITEMS.register(
+            "updraft_law_thread",
+            () -> new LawThreadItem(LawTrait.UPDRAFT, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
     );
 
     private WeavingItems() {

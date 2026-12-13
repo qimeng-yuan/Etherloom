@@ -1,10 +1,11 @@
 package com.etherloom.modules.weaving.client;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.weaving.LawShuttleItem;
-import com.etherloom.modules.weaving.LawThreadItem;
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.WeaveGogglesItem;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -37,9 +38,12 @@ import java.util.Map;
 /**
  * Batched 3D world-space visualizer for Law Weaving.
  * <p>
- * When the player holds a {@link LawShuttleItem} (with overlay enabled) or an infused {@link LawThreadItem},
- * highlights every woven block within 24 blocks with color-coded trait outlines and renders an exact
- * 1x1 / 3x3 brush footprint preview (or source-block extraction frame) on the aimed block.
+ * Highlights all woven blocks within 24 blocks whenever EITHER:
+ * <ul>
+ *   <li>The player holds a {@link LawShuttleItem} with Weave Vision enabled, OR</li>
+ *   <li>The player wears {@link WeaveGogglesItem} (Helmet or Curios/Accessories head slot) with vision toggled ON.</li>
+ * </ul>
+ * Also renders an exact 1x1 / 3x3 brush footprint preview or source-block extraction frame while holding the Law Shuttle.
  */
 @EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
 public final class LawWeaveOverlayRenderer {
@@ -63,13 +67,15 @@ public final class LawWeaveOverlayRenderer {
         }
 
         ItemStack shuttleStack = findHeldShuttle(player);
-        LawTrait heldThreadTrait = shuttleStack.isEmpty() ? findHeldInfusedThread(player) : null;
-        if (shuttleStack.isEmpty() && heldThreadTrait == null) {
+        ShuttleConfig cfg = shuttleStack.isEmpty() ? null : LawShuttleItem.getConfig(shuttleStack);
+
+        boolean gogglesVision = WeaveGogglesItem.isWornBy(player) && EtherloomConfig.isWeaveVisionEnabled();
+        boolean shuttleVision = cfg != null && cfg.showOverlay();
+        boolean showNearbyWoven = gogglesVision || shuttleVision;
+
+        if (!showNearbyWoven && cfg == null) {
             return;
         }
-
-        ShuttleConfig cfg = shuttleStack.isEmpty() ? null : LawShuttleItem.getConfig(shuttleStack);
-        boolean showNearbyWoven = cfg != null ? cfg.showOverlay() : true;
 
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
@@ -99,35 +105,28 @@ public final class LawWeaveOverlayRenderer {
             }
         }
 
-        // Collect brush / extraction preview boxes on aimed block
+        // Collect brush / extraction preview boxes on aimed block when holding Law Shuttle
         List<BlockPos> previewTargets = List.of();
         int previewRgb = 0;
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (cfg != null && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             BlockPos hitPos = hit.getBlockPos();
-            if (cfg != null) {
-                switch (cfg.mode()) {
-                    case ShuttleConfig.MODE_WEAVE -> {
-                        previewTargets = LawShuttleItem.collectBrushTargets(level, hitPos, hit.getDirection(), cfg.areaBrush3x3());
-                        previewRgb = cfg.selectedTrait().colorRgb();
-                    }
-                    case ShuttleConfig.MODE_STRIP -> {
-                        previewTargets = LawShuttleItem.collectBrushTargets(level, hitPos, hit.getDirection(), cfg.areaBrush3x3());
-                        previewRgb = STRIP_PREVIEW_RGB;
-                    }
-                    case ShuttleConfig.MODE_EXTRACT -> {
-                        LawTrait src = LawTrait.fromSourceBlock(level.getBlockState(hitPos));
-                        if (src != null) {
-                            previewTargets = List.of(hitPos);
-                            previewRgb = src.colorRgb();
-                        }
-                    }
-                    default -> {
+            switch (cfg.mode()) {
+                case ShuttleConfig.MODE_WEAVE -> {
+                    previewTargets = LawShuttleItem.collectBrushTargets(level, hitPos, hit.getDirection(), cfg.areaBrush3x3());
+                    previewRgb = cfg.selectedTrait().colorRgb();
+                }
+                case ShuttleConfig.MODE_STRIP -> {
+                    previewTargets = LawShuttleItem.collectBrushTargets(level, hitPos, hit.getDirection(), cfg.areaBrush3x3());
+                    previewRgb = STRIP_PREVIEW_RGB;
+                }
+                case ShuttleConfig.MODE_EXTRACT -> {
+                    LawTrait src = LawTrait.fromSourceBlock(level.getBlockState(hitPos));
+                    if (src != null) {
+                        previewTargets = List.of(hitPos);
+                        previewRgb = src.colorRgb();
                     }
                 }
-            } else if (heldThreadTrait != null) {
-                if (!level.getBlockState(hitPos).isAir()) {
-                    previewTargets = List.of(hitPos);
-                    previewRgb = heldThreadTrait.colorRgb();
+                default -> {
                 }
             }
         }
@@ -172,7 +171,7 @@ public final class LawWeaveOverlayRenderer {
 
             for (WovenVisual wv : wovenVisuals) {
                 int primaryRgb = wv.traits.getFirst().colorRgb();
-                emitAabbFaces(faceBuf, new AABB(wv.pos).inflate(0.004), camPos, primaryRgb, 26);
+                emitAabbFaces(faceBuf, new AABB(wv.pos).inflate(0.004), camPos, primaryRgb, 24);
                 hasFaces = true;
             }
             for (BlockPos target : previewTargets) {
@@ -229,18 +228,6 @@ public final class LawWeaveOverlayRenderer {
             return off;
         }
         return ItemStack.EMPTY;
-    }
-
-    private static LawTrait findHeldInfusedThread(LocalPlayer player) {
-        ItemStack main = player.getMainHandItem();
-        if (main.getItem() instanceof LawThreadItem lt && lt.trait() != null) {
-            return lt.trait();
-        }
-        ItemStack off = player.getOffhandItem();
-        if (off.getItem() instanceof LawThreadItem lt && lt.trait() != null) {
-            return lt.trait();
-        }
-        return null;
     }
 
     private static void emitAabbEdges(BufferBuilder buf, AABB box, Vec3 camPos, int rgb, int alpha) {

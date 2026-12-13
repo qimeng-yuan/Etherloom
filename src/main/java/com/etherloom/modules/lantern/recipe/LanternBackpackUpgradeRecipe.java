@@ -3,6 +3,8 @@ package com.etherloom.modules.lantern.recipe;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.LawShuttleItem;
+import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -12,8 +14,8 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 /**
- * Installs {@link LanternItems#BACKPACK_FEED_MODULE} onto any attuned {@link DomainLanternItem},
- * enabling the lantern to pull fuel directly from Sophisticated Backpacks carried by the player.
+ * Installs {@link LanternItems#BACKPACK_FEED_MODULE} onto any attuned {@link DomainLanternItem}
+ * OR {@link LawShuttleItem}, enabling direct fuel/thread drawing from Sophisticated Backpacks.
  */
 public class LanternBackpackUpgradeRecipe extends CustomRecipe {
 
@@ -23,18 +25,23 @@ public class LanternBackpackUpgradeRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
-        return findTargetLantern(input) != null;
+        return findTarget(input) != null;
     }
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        ItemStack lanternStack = findTargetLantern(input);
-        if (lanternStack == null) {
+        ItemStack targetStack = findTarget(input);
+        if (targetStack == null) {
             return ItemStack.EMPTY;
         }
-        ItemStack result = lanternStack.copyWithCount(1);
-        LanternFuelComponent current = DomainLanternItem.getFuelData(result);
-        DomainLanternItem.setFuelData(result, current.withBackpackLink(true));
+        ItemStack result = targetStack.copyWithCount(1);
+        if (result.getItem() instanceof DomainLanternItem) {
+            LanternFuelComponent current = DomainLanternItem.getFuelData(result);
+            DomainLanternItem.setFuelData(result, current.withBackpackLink(true));
+        } else if (result.getItem() instanceof LawShuttleItem) {
+            ShuttleConfig current = LawShuttleItem.getConfig(result);
+            LawShuttleItem.setConfig(result, current.withBackpackLinked(true));
+        }
         return result;
     }
 
@@ -48,8 +55,8 @@ public class LanternBackpackUpgradeRecipe extends CustomRecipe {
         return LanternRecipes.LANTERN_BACKPACK_UPGRADE.get();
     }
 
-    private static ItemStack findTargetLantern(CraftingInput input) {
-        ItemStack lanternStack = ItemStack.EMPTY;
+    private static ItemStack findTarget(CraftingInput input) {
+        ItemStack targetStack = ItemStack.EMPTY;
         boolean hasModule = false;
 
         for (int i = 0; i < input.size(); i++) {
@@ -57,11 +64,11 @@ public class LanternBackpackUpgradeRecipe extends CustomRecipe {
             if (stack.isEmpty()) {
                 continue;
             }
-            if (stack.getItem() instanceof DomainLanternItem) {
-                if (!lanternStack.isEmpty()) {
+            if (stack.getItem() instanceof DomainLanternItem || stack.getItem() instanceof LawShuttleItem) {
+                if (!targetStack.isEmpty()) {
                     return null;
                 }
-                lanternStack = stack;
+                targetStack = stack;
             } else if (stack.is(LanternItems.BACKPACK_FEED_MODULE.get())) {
                 if (hasModule) {
                     return null;
@@ -72,12 +79,17 @@ public class LanternBackpackUpgradeRecipe extends CustomRecipe {
             }
         }
 
-        if (lanternStack.isEmpty() || !hasModule) {
+        if (targetStack.isEmpty() || !hasModule) {
             return null;
         }
-        if (DomainLanternItem.getFuelData(lanternStack).backpackLink()) {
+        if (targetStack.getItem() instanceof DomainLanternItem
+                && DomainLanternItem.getFuelData(targetStack).backpackLink()) {
             return null;
         }
-        return lanternStack;
+        if (targetStack.getItem() instanceof LawShuttleItem
+                && LawShuttleItem.getConfig(targetStack).backpackLinked()) {
+            return null;
+        }
+        return targetStack;
     }
 }

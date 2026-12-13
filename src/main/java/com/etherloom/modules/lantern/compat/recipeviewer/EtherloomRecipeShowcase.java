@@ -11,7 +11,9 @@ import com.etherloom.modules.lantern.fuel.LanternFuelRegistry;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
+import com.etherloom.modules.weaving.LawShuttleItem;
 import com.etherloom.modules.weaving.LawTrait;
+import com.etherloom.modules.weaving.WeavingComponents;
 import com.etherloom.modules.weaving.WeavingItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -147,6 +149,16 @@ public final class EtherloomRecipeShowcase {
                             List.of(new ItemStack(LanternItems.BACKPACK_FEED_MODULE.get()))
                     ),
                     bpResult
+            ));
+            ItemStack bpShuttle = new ItemStack(WeavingItems.LAW_SHUTTLE.get());
+            LawShuttleItem.setConfig(bpShuttle, WeavingComponents.ShuttleConfig.DEFAULT.withBackpackLinked(true));
+            out.add(new DynamicCraftingEntry(
+                    ModConstants.id("showcase/install_shuttle_backpack_module"),
+                    List.of(
+                            List.of(new ItemStack(WeavingItems.LAW_SHUTTLE.get())),
+                            List.of(new ItemStack(LanternItems.BACKPACK_FEED_MODULE.get()))
+                    ),
+                    bpShuttle
             ));
         }
 
@@ -354,13 +366,20 @@ public final class EtherloomRecipeShowcase {
                 ModConstants.id("info/law_weaving"),
                 List.of(
                         new ItemStack(WeavingItems.LAW_SHUTTLE.get()),
+                        new ItemStack(WeavingItems.WEAVE_GOGGLES.get()),
                         new ItemStack(WeavingItems.BLANK_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.BOUNCY_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.SLIPPERY_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.BLASTPROOF_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.GLOWING_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.THORNS_LAW_THREAD.get()),
-                        new ItemStack(WeavingItems.PHANTOM_LAW_THREAD.get())
+                        new ItemStack(WeavingItems.PHANTOM_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.CLIMBABLE_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.SPEEDY_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.STICKY_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.CUSHION_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.FIREPROOF_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.UPDRAFT_LAW_THREAD.get())
                 ),
                 Component.translatable("rv.etherloom.info.law_weaving.title"),
                 List.of(

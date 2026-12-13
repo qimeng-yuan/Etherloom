@@ -86,4 +86,19 @@ public final class AccessoryCompat {
         }
         return results;
     }
+
+    /**
+     * Checks only dedicated accessory slots (Curios / Accessories), excluding vanilla mainhand/offhand.
+     */
+    public static boolean hasEquippedInAccessorySlot(LivingEntity entity, Predicate<ItemStack> predicate) {
+        for (AccessoryProvider provider : PROVIDERS) {
+            if ("vanilla_hands".equals(provider.id())) {
+                continue;
+            }
+            if (!provider.findEquipped(entity, predicate).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

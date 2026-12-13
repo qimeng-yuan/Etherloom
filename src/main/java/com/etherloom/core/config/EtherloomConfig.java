@@ -25,6 +25,12 @@ public final class EtherloomConfig {
     private static final ModConfigSpec.BooleanValue SKY_OVERFLOW_COMPRESSED_FALLBACK;
     private static final ModConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
 
+    private static final ModConfigSpec.BooleanValue WEAVE_VISION_ENABLED;
+    private static final ModConfigSpec.BooleanValue WEAVE_HUD_ENABLED;
+    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_X;
+    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_Y;
+    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_SCALE;
+
     public static final String PRIORITY_COMPRESSED_FIRST = "compressed_first";
     public static final String PRIORITY_FEATHER_FIRST = "feather_first";
 
@@ -51,6 +57,17 @@ public final class EtherloomConfig {
         builder.push("sky_charging");
         SKY_OVERFLOW_COMPRESSED_FALLBACK = builder.define("allow_compressed_overflow_fallback", false);
         SKY_LAST_QUARTER_PRIORITY = builder.define("last_quarter_priority", PRIORITY_COMPRESSED_FIRST, EtherloomConfig::isValidLastQuarterPriority);
+        builder.pop();
+
+        builder.push("weaving_vision");
+        WEAVE_VISION_ENABLED = builder.define("goggles_enabled", true);
+        builder.pop();
+
+        builder.push("weaving_hud");
+        WEAVE_HUD_ENABLED = builder.define("enabled", true);
+        WEAVE_HUD_POS_X = builder.define("pos_x", 50, EtherloomConfig::isValidPercent);
+        WEAVE_HUD_POS_Y = builder.define("pos_y", 56, EtherloomConfig::isValidPercent);
+        WEAVE_HUD_SCALE = builder.define("scale", 100, EtherloomConfig::isValidScale);
         builder.pop();
 
         SPEC = builder.build();
@@ -178,6 +195,65 @@ public final class EtherloomConfig {
                 : PRIORITY_COMPRESSED_FIRST;
         if (SPEC.isLoaded() && !normalized.equals(SKY_LAST_QUARTER_PRIORITY.get())) {
             SKY_LAST_QUARTER_PRIORITY.set(normalized);
+            SPEC.save();
+        }
+    }
+
+    public static boolean isWeaveVisionEnabled() {
+        return !SPEC.isLoaded() || WEAVE_VISION_ENABLED.get();
+    }
+
+    public static void setWeaveVisionEnabled(boolean enabled) {
+        if (SPEC.isLoaded() && WEAVE_VISION_ENABLED.get() != enabled) {
+            WEAVE_VISION_ENABLED.set(enabled);
+            SPEC.save();
+        }
+    }
+
+    public static boolean isWeaveHudEnabled() {
+        return !SPEC.isLoaded() || WEAVE_HUD_ENABLED.get();
+    }
+
+    public static void setWeaveHudEnabled(boolean enabled) {
+        if (SPEC.isLoaded() && WEAVE_HUD_ENABLED.get() != enabled) {
+            WEAVE_HUD_ENABLED.set(enabled);
+            SPEC.save();
+        }
+    }
+
+    public static int getWeaveHudX() {
+        return SPEC.isLoaded() ? Mth.clamp(WEAVE_HUD_POS_X.get(), 0, 100) : 50;
+    }
+
+    public static int getWeaveHudY() {
+        return SPEC.isLoaded() ? Mth.clamp(WEAVE_HUD_POS_Y.get(), 0, 100) : 56;
+    }
+
+    public static int getWeaveHudScale() {
+        return SPEC.isLoaded() ? Mth.clamp(WEAVE_HUD_SCALE.get(), 50, 200) : 100;
+    }
+
+    public static float getWeaveHudScaleFactor() {
+        return getWeaveHudScale() / 100.0f;
+    }
+
+    public static void setWeaveHudPosition(int xPercent, int yPercent) {
+        int cx = Mth.clamp(xPercent, 0, 100);
+        int cy = Mth.clamp(yPercent, 0, 100);
+        if (SPEC.isLoaded()) {
+            boolean changed = WEAVE_HUD_POS_X.get() != cx || WEAVE_HUD_POS_Y.get() != cy;
+            if (changed) {
+                WEAVE_HUD_POS_X.set(cx);
+                WEAVE_HUD_POS_Y.set(cy);
+                SPEC.save();
+            }
+        }
+    }
+
+    public static void setWeaveHudScale(int scalePercent) {
+        int cs = Mth.clamp(scalePercent, 50, 200);
+        if (SPEC.isLoaded() && WEAVE_HUD_SCALE.get() != cs) {
+            WEAVE_HUD_SCALE.set(cs);
             SPEC.save();
         }
     }
