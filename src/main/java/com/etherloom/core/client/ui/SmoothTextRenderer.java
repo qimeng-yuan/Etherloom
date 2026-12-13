@@ -1,6 +1,7 @@
 package com.etherloom.core.client.ui;
 
 import com.etherloom.core.ModConstants;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -36,12 +37,15 @@ import java.util.Set;
 
 /**
  * High-DPI anti-aliased TrueType text renderer powered by Java2D + linear-filtered GPU
- * {@link DynamicTexture} caching. Renders silky-smooth non-pixelated CJK &amp; Latin typography
- * at native physical monitor resolution, with automatic fallback to vanilla font if unavailable.
+ * {@link DynamicTexture} caching with O(1) width, wrap, and trim caches.
+ * Uses premultiplied-safe Porter-Duff alpha blending for artifact-free offscreen FBO rendering.
  */
 public final class SmoothTextRenderer {
 
-    private static final int MAX_CACHE_ENTRIES = 320;
+    private static final int MAX_RUN_CACHE = 512;
+    private static final int MAX_WIDTH_CACHE = 1024;
+    private static final int MAX_WRAP_CACHE = 256;
+    private static final int MAX_TRIM_CACHE = 512;
     private static final int PAD_PX = 2;
 
     private static boolean initialized = false;
@@ -52,10 +56,28 @@ public final class SmoothTextRenderer {
     private static int cachedDpiBucket = -1;
 
     private static final Map<FontKey, Font> FONT_CACHE = new HashMap<>();
+    private static final LinkedHashMap<RunKey, Float> WIDTH_CACHE = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<RunKey, Float> eldest) {
+            return size() > MAX_WIDTH_CACHE;
+        }
+    };
+    private static final LinkedHashMap<LayoutKey, List<String>> WRAP_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<LayoutKey, List<String>> eldest) {
+            return size() > MAX_WRAP_CACHE;
+        }
+    };
+    private static final LinkedHashMap<LayoutKey, String> TRIM_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<LayoutKey, String> eldest) {
+            return size() > MAX_TRIM_CACHE;
+        }
+    };
     private static final LinkedHashMap<RunKey, CachedRun> RUN_CACHE = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<RunKey, CachedRun> eldest) {
-            if (size() > MAX_CACHE_ENTRIES) {
+            if (size() > MAX_RUN_CACHE) {
                 releaseRun(eldest.getValue());
                 return true;
             }
@@ -120,6 +142,9 @@ public final class SmoothTextRenderer {
             releaseRun(run);
         }
         RUN_CACHE.clear();
+        WIDTH_CACHE.clear();
+        WRAP_CACHE.clear();
+        TRIM_CACHE.clear();
         FONT_CACHE.clear();
     }
 
@@ -130,7 +155,6 @@ public final class SmoothTextRenderer {
         try {
             Minecraft.getInstance().getTextureManager().release(run.texId);
         } catch (Throwable ignored) {
-            // Safe cleanup
         }
     }
 
@@ -156,10 +180,19 @@ public final class SmoothTextRenderer {
         if (!available) {
             return Minecraft.getInstance().font.width(text) * (sizeGui / 9.0f);
         }
-        float dpi = currentDpiScale();
-        Font font = resolveFont(sizeGui, bold, dpi);
+        int dpiBucket = currentDpiBucket();
+        int sizeBucket = Math.round(sizeGui * 10.0f);
+        RunKey key = new RunKey(text, sizeBucket, bold, dpiBucket);
+        Float cached = WIDTH_CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        float dpi = dpiBucket / 10.0f;
+        Font font = resolveFont(sizeBucket / 10.0f, bold, dpi);
         FontMetrics fm = scratchG2.getFontMetrics(font);
-        return (float) fm.getStringBounds(text, scratchG2).getWidth() / dpi;
+        float measured = (float) fm.getStringBounds(text, scratchG2).getWidth() / dpi;
+        WIDTH_CACHE.put(key, measured);
+        return measured;
     }
 
     public static float measureWidth(Component component, float sizeGui, boolean bold) {
@@ -174,35 +207,54 @@ public final class SmoothTextRenderer {
         if (text == null || text.isEmpty() || maxWidth <= 0.0f) {
             return "";
         }
+        int dpiBucket = available ? currentDpiBucket() : 0;
+        LayoutKey cacheKey = new LayoutKey(text, Math.round(maxWidth * 2.0f), Math.round(sizeGui * 10.0f), bold, dpiBucket);
+        String cached = TRIM_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        String result;
         if (measureWidth(text, sizeGui, bold) <= maxWidth) {
-            return text;
-        }
-        String ellipsis = "…";
-        float ellW = measureWidth(ellipsis, sizeGui, bold);
-        int lo = 0;
-        int hi = text.length();
-        while (lo < hi) {
-            int mid = (lo + hi + 1) >>> 1;
-            if (measureWidth(text.substring(0, mid), sizeGui, bold) + ellW <= maxWidth) {
-                lo = mid;
-            } else {
-                hi = mid - 1;
+            result = text;
+        } else {
+            String ellipsis = "…";
+            float ellW = measureWidth(ellipsis, sizeGui, bold);
+            int lo = 0;
+            int hi = text.length();
+            while (lo < hi) {
+                int mid = (lo + hi + 1) >>> 1;
+                if (measureWidth(text.substring(0, mid), sizeGui, bold) + ellW <= maxWidth) {
+                    lo = mid;
+                } else {
+                    hi = mid - 1;
+                }
             }
+            result = lo <= 0 ? "" : text.substring(0, lo) + ellipsis;
         }
-        return lo <= 0 ? "" : text.substring(0, lo) + ellipsis;
+        TRIM_CACHE.put(cacheKey, result);
+        return result;
     }
 
     /**
      * Wraps mixed Chinese/English text smoothly to fit inside {@code maxWidth} GUI units.
      */
     public static List<String> wrapLines(String text, float maxWidth, float sizeGui, boolean bold) {
-        List<String> lines = new ArrayList<>();
         if (text == null || text.isEmpty()) {
-            return lines;
+            return List.of();
         }
+        int dpiBucket = available ? currentDpiBucket() : 0;
+        LayoutKey cacheKey = new LayoutKey(text, Math.round(maxWidth * 2.0f), Math.round(sizeGui * 10.0f), bold, dpiBucket);
+        List<String> cached = WRAP_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        List<String> lines = new ArrayList<>();
         if (maxWidth <= 8.0f || measureWidth(text, sizeGui, bold) <= maxWidth) {
             lines.add(text);
-            return lines;
+            List<String> immutable = List.copyOf(lines);
+            WRAP_CACHE.put(cacheKey, immutable);
+            return immutable;
         }
 
         StringBuilder current = new StringBuilder();
@@ -217,7 +269,6 @@ public final class SmoothTextRenderer {
                 continue;
             }
 
-            // Group ASCII word tokens so English words wrap cleanly on spaces
             String token;
             if (ch < 128 && !Character.isWhitespace(ch)) {
                 int start = i;
@@ -244,7 +295,6 @@ public final class SmoothTextRenderer {
                     current.append(token);
                 }
             } else {
-                // Single token exceeds maxWidth: split character by character
                 for (int k = 0; k < token.length(); k++) {
                     char c = token.charAt(k);
                     if (!current.isEmpty() && measureWidth(current.toString() + c, sizeGui, bold) > maxWidth) {
@@ -258,7 +308,9 @@ public final class SmoothTextRenderer {
         if (!current.isEmpty()) {
             lines.add(current.toString().stripTrailing());
         }
-        return lines;
+        List<String> immutable = List.copyOf(lines);
+        WRAP_CACHE.put(cacheKey, immutable);
+        return immutable;
     }
 
     public static void drawString(GuiGraphics graphics, Component text, float x, float y, float sizeGui, boolean bold, int argb) {
@@ -286,7 +338,7 @@ public final class SmoothTextRenderer {
 
         CachedRun run = RUN_CACHE.get(key);
         if (run == null) {
-            run = rasterizeRun(text, sizeBucket / 10.0f, bold, dpi);
+            run = rasterizeRun(text, sizeBucket / 10.0f, bold, dpi, key);
             if (run == null) {
                 graphics.drawString(Minecraft.getInstance().font, text, Math.round(x), Math.round(y), argb, false);
                 return;
@@ -305,7 +357,12 @@ public final class SmoothTextRenderer {
 
         graphics.flush();
         RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        RenderSystem.blendFuncSeparate(
+                GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA
+        );
         RenderSystem.disableCull();
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
@@ -323,6 +380,7 @@ public final class SmoothTextRenderer {
             BufferUploader.drawWithShader(mesh);
         }
         RenderSystem.enableCull();
+        RenderSystem.defaultBlendFunc();
     }
 
     public static void drawCenteredString(GuiGraphics graphics, Component text, float centerX, float y, float sizeGui, boolean bold, int argb) {
@@ -343,11 +401,13 @@ public final class SmoothTextRenderer {
         drawString(graphics, text, rightX - w, y, sizeGui, bold, argb);
     }
 
-    private static CachedRun rasterizeRun(String text, float sizeGui, boolean bold, float dpi) {
+    private static CachedRun rasterizeRun(String text, float sizeGui, boolean bold, float dpi, RunKey key) {
         try {
             Font font = resolveFont(sizeGui, bold, dpi);
             FontMetrics fm = scratchG2.getFontMetrics(font);
-            int textW = Math.max(1, (int) Math.ceil(fm.getStringBounds(text, scratchG2).getWidth()) + 2);
+            double boundsWidth = fm.getStringBounds(text, scratchG2).getWidth();
+            WIDTH_CACHE.putIfAbsent(key, (float) (boundsWidth / dpi));
+            int textW = Math.max(1, (int) Math.ceil(boundsWidth) + 2);
             int ascent = fm.getAscent();
             int descent = fm.getDescent();
             int textH = Math.max(1, ascent + descent + 1);
@@ -369,13 +429,12 @@ public final class SmoothTextRenderer {
                 int rowOffset = py * imgW;
                 for (int px = 0; px < imgW; px++) {
                     int alpha = (pixels[rowOffset + px] >>> 24) & 0xFF;
-                    // Keep RGB = white even for alpha=0 pixels so GL_LINEAR never interpolates dark halos
                     nativeImage.setPixelRGBA(px, py, (alpha << 24) | 0x00FFFFFF);
                 }
             }
 
             DynamicTexture dynamicTexture = new DynamicTexture(nativeImage);
-            dynamicTexture.setFilter(true, false); // Smooth bilinear filtering (zero pixelation!)
+            dynamicTexture.setFilter(true, false);
             ResourceLocation texId = Minecraft.getInstance().getTextureManager().register("etherloom_st", dynamicTexture);
 
             return new CachedRun(texId, imgW / dpi, imgH / dpi, PAD_PX / dpi);
@@ -396,6 +455,9 @@ public final class SmoothTextRenderer {
     }
 
     private record RunKey(String text, int sizeBucket, boolean bold, int dpiBucket) {
+    }
+
+    private record LayoutKey(String text, int widthHalfUnits, int sizeBucket, boolean bold, int dpiBucket) {
     }
 
     private record CachedRun(ResourceLocation texId, float drawWidthGui, float drawHeightGui, float padGui) {

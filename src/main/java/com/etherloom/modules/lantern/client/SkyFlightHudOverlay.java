@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
+import com.etherloom.core.client.ui.ThrottledGuiLayer;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternUpgradeComponent;
@@ -20,12 +21,18 @@ import java.util.List;
 /**
  * Resolution-independent, non-pixelated HUD progress bar for Sky Flight
  * (supports both standalone {@code sky_domain_lantern} and Sky-fused {@code omni_domain_lantern}).
- * Dynamically positioned and scaled from {@link EtherloomConfig}.
+ * <p>
+ * Backed by a tightly-cropped 60 FPS {@link ThrottledGuiLayer} offscreen FBO with dirty-state
+ * skipping: 0 redraws/sec while idle and at most 60 redraws/sec while animating, costing a single
+ * textured quad blit on all intermediate game frames.
  */
 public final class SkyFlightHudOverlay {
 
     public static final float HUD_W = 152.0f;
     public static final float HUD_H = 30.0f;
+    private static final float FBO_PAD = 8.0f;
+    private static final float REGION_W = HUD_W + FBO_PAD * 2.0f;
+    private static final float REGION_H = HUD_H + FBO_PAD * 2.0f;
 
     private static final int COL_BG = 0xF0FFFFFF;
     private static final int COL_BORDER = 0xFFDCE3EE;
@@ -38,72 +45,167 @@ public final class SkyFlightHudOverlay {
     private static final int COL_BAR_LOW = 0xFFEF4444;
     private static final int COL_BAR_PERMANENT = 0xFF2563EB;
 
+    private static final ThrottledGuiLayer HUD_LAYER = new ThrottledGuiLayer();
+
+    // 60 Hz throttled HUD state snapshot
+    private static long lastPollNanos = 0L;
+    private static boolean cachedVisible = false;
     private static float displayedRatio = 0.0f;
-    private static long lastNanos = 0L;
+    private static float cachedDrawX = 0.0f;
+    private static float cachedDrawY = 0.0f;
+    private static float cachedScale = 1.0f;
+    private static String cachedStatusKey = "";
+    private static String cachedTimeText = "";
+    private static int cachedBarColor = COL_BAR_READY;
+    private static ItemStack cachedIcon = ItemStack.EMPTY;
+
+    // Last FBO-captured fingerprint to skip redundant redraws while idle
+    private static boolean pendingRedraw = true;
+    private static int capturedRatioBucket = -1;
+    private static int capturedBarColor = 0;
+    private static int capturedScalePct = -1;
+    private static String capturedStatusKey = "";
+    private static String capturedTimeText = "";
+    private static ItemStack capturedIcon = ItemStack.EMPTY;
+    private static boolean capturedFoil = false;
 
     private SkyFlightHudOverlay() {
+    }
+
+    public static void dispose() {
+        HUD_LAYER.dispose();
+        cachedVisible = false;
+        lastPollNanos = 0L;
+        pendingRedraw = true;
+        capturedRatioBucket = -1;
+        cachedIcon = ItemStack.EMPTY;
+        capturedIcon = ItemStack.EMPTY;
     }
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.level == null) {
+            cachedVisible = false;
             return;
         }
         if (mc.screen instanceof SkyHudPositionScreen || LanternScreen.isPreviewingSkyHud(mc.screen)) {
+            cachedVisible = false;
             return; // Editor / GUI live preview renders its own HUD card
         }
 
         LocalPlayer player = mc.player;
         if (player.isCreative() || player.isSpectator()) {
+            cachedVisible = false;
             return;
         }
-
-        ActiveSkySource source = findActiveSkySource(player);
-        if (source == null) {
-            return;
-        }
-
-        LanternFuelComponent data = DomainLanternItem.getFuelData(source.stack);
-        LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(source.stack);
 
         long now = System.nanoTime();
-        float dt = lastNanos == 0L ? 0.016f : Mth.clamp((now - lastNanos) / 1_000_000_000.0f, 0.001f, 0.08f);
-        lastNanos = now;
+        if (!cachedVisible || (now - lastPollNanos >= ThrottledGuiLayer.FRAME_INTERVAL_NANOS)) {
+            float dt = lastPollNanos == 0L
+                    ? 0.016f
+                    : Mth.clamp((now - lastPollNanos) / 1_000_000_000.0f, 0.001f, 0.08f);
+            lastPollNanos = now;
 
-        boolean isPermanent = upgrades.isSkyPermanent();
-        int maxTicks = isPermanent ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
-        int curTicks = source.isOmni ? data.skyTicks() : data.fuelTicks();
-        float targetRatio = isPermanent ? 1.0f : (maxTicks > 0 ? Mth.clamp(curTicks / (float) maxTicks, 0.0f, 1.0f) : 0.0f);
+            ActiveSkySource source = findActiveSkySource(player);
+            if (source == null) {
+                cachedVisible = false;
+                return;
+            }
 
-        float lerpSpeed = 1.0f - (float) Math.exp(-16.0 * dt);
-        displayedRatio = Mth.lerp(lerpSpeed, displayedRatio, targetRatio);
-        if (Math.abs(displayedRatio - targetRatio) < 0.001f) {
-            displayedRatio = targetRatio;
+            LanternFuelComponent data = DomainLanternItem.getFuelData(source.stack);
+            LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(source.stack);
+
+            boolean isPermanent = upgrades.isSkyPermanent();
+            int maxTicks = isPermanent ? 4_800 : LanternUpgradeComponent.maxSkyFlightTicks(upgrades.skyLevel());
+            int curTicks = source.isOmni ? data.skyTicks() : data.fuelTicks();
+            float targetRatio = isPermanent ? 1.0f : (maxTicks > 0 ? Mth.clamp(curTicks / (float) maxTicks, 0.0f, 1.0f) : 0.0f);
+
+            float lerpSpeed = 1.0f - (float) Math.exp(-16.0 * dt);
+            displayedRatio = Mth.lerp(lerpSpeed, displayedRatio, targetRatio);
+            if (Math.abs(displayedRatio - targetRatio) < 0.001f) {
+                displayedRatio = targetRatio;
+            }
+
+            boolean flying = player.getAbilities().flying && (isPermanent || curTicks > 0);
+            String statusKey;
+            String timeText;
+            int barColor;
+
+            if (isPermanent) {
+                statusKey = flying ? "hud.etherloom.sky.flying" : "hud.etherloom.sky.permanent_ready";
+                timeText = Component.translatable("tooltip.etherloom.sky.permanent").getString();
+                barColor = COL_BAR_PERMANENT;
+            } else if (curTicks <= 0) {
+                statusKey = "hud.etherloom.sky.charging";
+                timeText = formatHudDuration(0, false) + " / " + formatHudDuration(maxTicks, false);
+                barColor = COL_BAR_CHARGING;
+            } else {
+                statusKey = flying ? "hud.etherloom.sky.flying" : "hud.etherloom.sky.ready";
+                timeText = formatHudDuration(curTicks, flying) + " / " + formatHudDuration(maxTicks, false);
+                barColor = (flying && targetRatio <= 0.25f) ? COL_BAR_LOW : COL_BAR_READY;
+            }
+
+            int scalePct = EtherloomConfig.getFlightHudScale();
+            float scale = scalePct / 100.0f;
+            float x = computeX(graphics.guiWidth(), EtherloomConfig.getFlightHudX(), scale);
+            float y = computeY(graphics.guiHeight(), EtherloomConfig.getFlightHudY(), scale);
+
+            cachedVisible = true;
+            cachedScale = scale;
+            cachedDrawX = x - FBO_PAD * scale;
+            cachedDrawY = y - FBO_PAD * scale;
+            cachedStatusKey = statusKey;
+            cachedTimeText = timeText;
+            cachedBarColor = barColor;
+            cachedIcon = source.stack;
+
+            int ratioBucket = Math.round(displayedRatio * 500.0f);
+            boolean foil = source.stack.hasFoil();
+            if (ratioBucket != capturedRatioBucket
+                    || barColor != capturedBarColor
+                    || scalePct != capturedScalePct
+                    || !statusKey.equals(capturedStatusKey)
+                    || !timeText.equals(capturedTimeText)
+                    || !ItemStack.isSameItem(source.stack, capturedIcon)
+                    || foil != capturedFoil) {
+                pendingRedraw = true;
+            }
         }
 
-        boolean flying = player.getAbilities().flying && (isPermanent || curTicks > 0);
-        Component status;
-        String timeText;
-        int barColor;
-
-        if (isPermanent) {
-            status = Component.translatable(flying ? "hud.etherloom.sky.flying" : "hud.etherloom.sky.permanent_ready");
-            timeText = Component.translatable("tooltip.etherloom.sky.permanent").getString();
-            barColor = COL_BAR_PERMANENT;
-        } else if (curTicks <= 0) {
-            status = Component.translatable("hud.etherloom.sky.charging");
-            timeText = formatHudDuration(0, false) + " / " + formatHudDuration(maxTicks, false);
-            barColor = COL_BAR_CHARGING;
-        } else {
-            status = Component.translatable(flying ? "hud.etherloom.sky.flying" : "hud.etherloom.sky.ready");
-            timeText = formatHudDuration(curTicks, flying) + " / " + formatHudDuration(maxTicks, false);
-            barColor = (flying && targetRatio <= 0.25f) ? COL_BAR_LOW : COL_BAR_READY;
+        if (!cachedVisible) {
+            return;
         }
 
-        float scale = EtherloomConfig.getFlightHudScaleFactor();
-        float x = computeX(graphics.guiWidth(), EtherloomConfig.getFlightHudX(), scale);
-        float y = computeY(graphics.guiHeight(), EtherloomConfig.getFlightHudY(), scale);
-        renderCard(graphics, x, y, scale, displayedRatio, status, timeText, barColor, source.stack);
+        HUD_LAYER.renderRegion(
+                graphics,
+                cachedDrawX,
+                cachedDrawY,
+                REGION_W,
+                REGION_H,
+                cachedScale,
+                pendingRedraw,
+                g -> {
+                    renderCard(
+                            g,
+                            FBO_PAD * cachedScale,
+                            FBO_PAD * cachedScale,
+                            cachedScale,
+                            displayedRatio,
+                            Component.translatable(cachedStatusKey),
+                            cachedTimeText,
+                            cachedBarColor,
+                            cachedIcon
+                    );
+                    capturedRatioBucket = Math.round(displayedRatio * 500.0f);
+                    capturedBarColor = cachedBarColor;
+                    capturedScalePct = EtherloomConfig.getFlightHudScale();
+                    capturedStatusKey = cachedStatusKey;
+                    capturedTimeText = cachedTimeText;
+                    capturedIcon = cachedIcon.copy();
+                    capturedFoil = cachedIcon.hasFoil();
+                    pendingRedraw = false;
+                }
+        );
     }
 
     public static float scaledWidth(float scale) {

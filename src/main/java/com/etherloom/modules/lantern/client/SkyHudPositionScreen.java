@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
+import com.etherloom.core.client.ui.ThrottledScreen;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,7 @@ import java.util.List;
  * Changes write immediately to {@link EtherloomConfig}, keeping
  * {@code config/etherloom-common.toml} and the in-game UI continuously synced.
  */
-public class SkyHudPositionScreen extends Screen {
+public class SkyHudPositionScreen extends ThrottledScreen {
 
     private final Screen parent;
     private final ItemStack previewIcon = new ItemStack(LanternItems.SKY_DOMAIN_LANTERN.get());
@@ -45,7 +46,7 @@ public class SkyHudPositionScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void renderThrottled(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
         // Light airy veil so player sees the actual game HUD context underneath
         SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, 0x380F172A);
 

@@ -2,6 +2,7 @@ package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
+import com.etherloom.core.client.ui.ThrottledScreen;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -42,7 +43,7 @@ import java.util.Optional;
  * diffused ambient shadows, animated iOS toggle switches, per-ore color customization,
  * live ore search, and armor stat badges.
  */
-public class LanternScreen extends Screen {
+public class LanternScreen extends ThrottledScreen {
 
     private static final float PANEL_W = 396.0f;
     private static final float PANEL_H = 262.0f;
@@ -110,7 +111,6 @@ public class LanternScreen extends Screen {
     private boolean closing = false;
     private float displayedFuelRatio = 0.0f;
     private final Map<String, Float> switchAnims = new HashMap<>();
-    private long lastFrameNanos = 0L;
     private long lastPollMs = 0L;
 
     // Scroll & interactive state
@@ -152,7 +152,6 @@ public class LanternScreen extends Screen {
         super.init();
         this.panelX = (this.width - PANEL_W) * 0.5f;
         this.panelY = (this.height - PANEL_H) * 0.5f;
-        this.lastFrameNanos = System.nanoTime();
         this.oreOptions = OreTrackingHelper.collectAvailableOreOptions();
     }
 
@@ -244,11 +243,7 @@ public class LanternScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        long now = System.nanoTime();
-        float dt = lastFrameNanos == 0L ? 0.016f : Mth.clamp((now - lastFrameNanos) / 1_000_000_000.0f, 0.001f, 0.08f);
-        lastFrameNanos = now;
-
+    protected void renderThrottled(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
         if (closing) {
             openAnim = Math.max(0.0f, openAnim - dt * 8.2f);
             if (openAnim <= 0.01f) {

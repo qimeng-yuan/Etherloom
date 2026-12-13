@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.client;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -9,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -53,5 +55,11 @@ public final class LanternClientSetup {
         while (OPEN_LANTERN_GUI_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new OpenLanternGuiPayload());
         }
+    }
+
+    @SubscribeEvent
+    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        SkyFlightHudOverlay.dispose();
+        SmoothTextRenderer.clearCache();
     }
 }
