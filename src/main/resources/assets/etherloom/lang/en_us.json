@@ -43,7 +43,7 @@
 
   "lantern_fuel.etherloom.amethyst.short": "Amethyst",
   "lantern_fuel.etherloom.amethyst.name": "Amethyst Resonance (Amethyst Shard)",
-  "lantern_fuel.etherloom.amethyst.effect": "Resonance Domain: Lv.0-3 draws continuous crosshair-to-ore tracer lines (no outlines); max Lv.4 switches to through-blocks 3D ore outlines only",
+  "lantern_fuel.etherloom.amethyst.effect": "Resonance Domain: Lv.0-3 emits continuous colored particle beams to ores (no outlines); max Lv.4 switches to through-blocks 3D ore outlines only",
 
   "lantern_fuel.etherloom.blaze.short": "Blaze",
   "lantern_fuel.etherloom.blaze.name": "Blaze Warmth (Blaze Powder)",
@@ -134,7 +134,7 @@
   "gui.etherloom.lantern.upgrade.soul_cap": "Max: %s blocks · Slow %s (Bound)",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "Scan Radius (blocks)",
-  "gui.etherloom.lantern.ctrl.beam_note": "Lv.0-3 shows continuous crosshair lines (no outlines); Lv.4 shows through-blocks 3D ore outlines only (excludes Etherloom upgrade ores)",
+  "gui.etherloom.lantern.ctrl.beam_note": "Lv.0-3 emits continuous particle lines to ores (no outlines); Lv.4 shows through-blocks 3D ore outlines only (excludes Etherloom upgrade ores)",
   "gui.etherloom.lantern.ctrl.particle_color": "Custom Beam Color",
   "gui.etherloom.lantern.color.global_title": "Beam Color · Global",
   "gui.etherloom.lantern.color.ore_title": "Ore Color · %s",
