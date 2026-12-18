@@ -197,6 +197,7 @@ public final class LanternDomainTicker {
             LanternFuelType fuelType = fuelTypeOpt.get();
             boolean contributedAnyEffect = false;
 
+            int activeOmniDomains = 0;
             if (fuelType.isOmniOnly()) {
                 LanternUpgradeComponent upgrades = DomainLanternItem.getUpgradeData(lanternStack);
                 for (String effectId : fuelData.activeEffects()) {
@@ -207,18 +208,21 @@ public final class LanternDomainTicker {
                     if (delegateOpt.isPresent()) {
                         delegateOpt.get().tickDomain(level, player, lanternStack, serverTick);
                         contributedAnyEffect = true;
+                        activeOmniDomains++;
                     }
                 }
                 // Fused Potion module shares Omni Lantern's Ether Amalgam fuel tank
                 if (upgrades.potionInstalled()) {
                     if (PotionDomainFuel.tickPotionDomain(level, player, lanternStack, serverTick, executedEffects, LAST_POTION_ENEMY_PULSE)) {
                         contributedAnyEffect = true;
+                        activeOmniDomains++;
                     }
                 }
                 // Fused Verdant module shares Omni Lantern's Ether Amalgam fuel tank
                 if (DomainLanternItem.getVerdantData(lanternStack).installed() && upgrades.isEffectEnabled("verdant")) {
                     if (VerdantDomainFuel.tickVerdantDomain(level, player.blockPosition(), player, lanternStack, serverTick, executedEffects, false)) {
                         contributedAnyEffect = true;
+                        activeOmniDomains++;
                     }
                 }
                 if (contributedAnyEffect && !spawnedOmniShimmer && serverTick % 10 == 0 && fuelData.ambientParticles()) {
@@ -249,9 +253,15 @@ public final class LanternDomainTicker {
                 continue;
             }
 
+            // Omni Lantern draws +20%..+40% upkeep when running 3+ simultaneous fused domains
+            int drainTicks = TICK_INTERVAL;
+            if (fuelType.isOmniOnly() && activeOmniDomains >= 3) {
+                drainTicks = activeOmniDomains >= 5 ? 7 : 6;
+            }
+
             boolean keepEnabledForSky = fuelType.isOmniOnly()
                     && DomainLanternItem.getUpgradeData(lanternStack).skyInstalled();
-            LanternFuelComponent nextData = fuelData.consumeTicks(TICK_INTERVAL, keepEnabledForSky);
+            LanternFuelComponent nextData = fuelData.consumeTicks(drainTicks, keepEnabledForSky);
             if (fuelData.autoRefuel() && nextData.fuelTicks() <= AUTO_REFUEL_THRESHOLD_TICKS) {
                 LanternFuelComponent refueled = tryAutoRefuel(level, player, fuelData, nextData, fuelType);
                 if (refueled != null) {

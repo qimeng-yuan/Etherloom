@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class SoulDomainFuel implements LanternFuelType {
 
-    public static final double BASE_DOMAIN_RADIUS = 9.0;
+    public static final double BASE_DOMAIN_RADIUS = 8.0;
     public static final double PEDESTAL_RADIUS_MULTIPLIER = 1.35;
 
     public static boolean hasActiveAntiSlowness(LivingEntity entity) {

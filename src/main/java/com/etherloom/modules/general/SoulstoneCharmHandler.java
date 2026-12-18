@@ -340,40 +340,40 @@ public final class SoulstoneCharmHandler {
 
         switch (tierIdx) {
             case 0 -> { // 50 -> 20%
+                regenTicks = 240; regenAmp = 1; // Regen II 12s
+                absTicks = 160; absAmp = 1;     // Absorption II 8s
+                resTicks = 80; resAmp = 0;      // Resistance I 4s
+                fireTicks = 400;                // Fire Res 20s
+            }
+            case 1 -> { // 75 -> 30%
                 regenTicks = 300; regenAmp = 1; // Regen II 15s
                 absTicks = 200; absAmp = 1;     // Absorption II 10s
                 resTicks = 100; resAmp = 0;     // Resistance I 5s
                 fireTicks = 600;                // Fire Res 30s
             }
-            case 1 -> { // 75 -> 30%
-                regenTicks = 400; regenAmp = 1; // Regen II 20s
-                absTicks = 240; absAmp = 2;     // Absorption III 12s
-                resTicks = 120; resAmp = 0;     // Resistance I 6s
-                fireTicks = 800;                // Fire Res 40s
-            }
             case 2 -> { // 100 -> 40%
-                regenTicks = 500; regenAmp = 2; // Regen III 25s
-                absTicks = 300; absAmp = 2;     // Absorption III 15s
+                regenTicks = 360; regenAmp = 1; // Regen II 18s
+                absTicks = 220; absAmp = 2;     // Absorption III 11s
+                resTicks = 120; resAmp = 0;     // Resistance I 6s
+                fireTicks = 700;                // Fire Res 35s
+            }
+            case 3 -> { // 150 -> 50%
+                regenTicks = 440; regenAmp = 2; // Regen III 22s
+                absTicks = 240; absAmp = 2;     // Absorption III 12s
+                resTicks = 120; resAmp = 1;     // Resistance II 6s
+                fireTicks = 900;                // Fire Res 45s
+            }
+            case 4 -> { // 200 -> 60%
+                regenTicks = 520; regenAmp = 2; // Regen III 26s
+                absTicks = 280; absAmp = 3;     // Absorption IV 14s
                 resTicks = 140; resAmp = 1;     // Resistance II 7s
                 fireTicks = 900;                // Fire Res 45s
             }
-            case 3 -> { // 150 -> 50%
+            default -> { // 400 -> 70%
                 regenTicks = 600; regenAmp = 2; // Regen III 30s
                 absTicks = 300; absAmp = 3;     // Absorption IV 15s
-                resTicks = 160; resAmp = 1;     // Resistance II 8s
+                resTicks = 180; resAmp = 1;     // Resistance II 9s
                 fireTicks = 1200;               // Fire Res 60s
-            }
-            case 4 -> { // 200 -> 60%
-                regenTicks = 700; regenAmp = 2; // Regen III 35s
-                absTicks = 360; absAmp = 3;     // Absorption IV 18s
-                resTicks = 200; resAmp = 1;     // Resistance II 10s
-                fireTicks = 1200;               // Fire Res 60s
-            }
-            default -> { // 400 -> 70%
-                regenTicks = 800; regenAmp = 3; // Regen IV 40s
-                absTicks = 400; absAmp = 4;     // Absorption V 20s
-                resTicks = 240; resAmp = 2;     // Resistance III 12s
-                fireTicks = 1800;               // Fire Res 90s
             }
         }
 
@@ -415,7 +415,8 @@ public final class SoulstoneCharmHandler {
                 continue;
             }
             int prevTier = SoulstoneCharmItem.resolveTierIndex(cur);
-            int next = cur + 1;
+            int gain = computeKillChargeGain(victim);
+            int next = Math.min(SoulstoneCharmItem.MAX_CHARGE, cur + gain);
             int nextTier = SoulstoneCharmItem.resolveTierIndex(next);
 
             SoulstoneCharmItem.setCharge(stack, next);
@@ -463,6 +464,17 @@ public final class SoulstoneCharmHandler {
         }
         LivingEntity credit = victim.getKillCredit();
         return credit instanceof ServerPlayer sp ? sp : null;
+    }
+
+    private static int computeKillChargeGain(LivingEntity victim) {
+        float maxHp = victim.getMaxHealth();
+        if (maxHp >= 150.0f) {
+            return 12; // Boss-class foes (Wither, Ender Dragon, Warden, modded bosses)
+        }
+        if (maxHp >= 50.0f) {
+            return 3; // Tough elites / mini-bosses (Ravager, Piglin Brute, Elder Guardian)
+        }
+        return 1;
     }
 
     private static boolean isHostileEntity(ServerPlayer player, LivingEntity entity) {

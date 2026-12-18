@@ -2,16 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    " G ",
-    "APH",
-    " S "
+    "AGA",
+    "EPH",
+    "DSD"
   ],
   "key": {
+    "A": {
+      "item": "etherloom:astral_ingot"
+    },
     "G": {
       "item": "minecraft:gold_ingot"
     },
-    "A": {
-      "item": "etherloom:astral_ingot"
+    "E": {
+      "item": "etherloom:ember_ingot"
     },
     "P": {
       "item": "etherloom:prism_core"
@@ -19,8 +22,11 @@
     "H": {
       "item": "minecraft:shears"
     },
+    "D": {
+      "item": "minecraft:diamond"
+    },
     "S": {
-      "item": "minecraft:string"
+      "item": "etherloom:soulstone_ingot"
     }
   },
   "result": {

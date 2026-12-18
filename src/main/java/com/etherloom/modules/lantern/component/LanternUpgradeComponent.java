@@ -44,7 +44,7 @@ public record LanternUpgradeComponent(
     public static final LanternUpgradeComponent DEFAULT = new LanternUpgradeComponent(
             0, 7, List.of(), AUTO_PARTICLE_COLOR, Map.of(),
             0, 4, false,
-            0, 9, 2,
+            0, 8, 2,
             List.of(),
             0,
             false,
@@ -89,36 +89,42 @@ public record LanternUpgradeComponent(
 
     public static int maxAmethystRadius(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
-            case 1 -> 11;
-            case 2 -> 15;
-            case 3 -> 20;
-            case 4 -> 26;
+            case 1 -> 10;
+            case 2 -> 13;
+            case 3 -> 16;
+            case 4 -> 20;
             default -> 7;
         };
     }
 
     public static int maxBlazeRadius(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
-            case 1 -> 6;
-            case 2 -> 8;
-            case 3 -> 10;
-            case 4 -> 14;
+            case 1 -> 5;
+            case 2 -> 7;
+            case 3 -> 9;
+            case 4 -> 11;
             default -> 4;
         };
     }
 
     public static int maxSoulRadius(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
-            case 1 -> 13;
-            case 2 -> 17;
-            case 3 -> 22;
-            case 4 -> 28;
-            default -> 9;
+            case 1 -> 11;
+            case 2 -> 14;
+            case 3 -> 18;
+            case 4 -> 21;
+            default -> 8;
         };
     }
 
     public static int maxSoulStrength(int level) {
-        return 2 + Mth.clamp(level, 0, MAX_LEVEL); // Slowness II, III, IV, V, VI
+        return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
+            case 1 -> 3;
+            case 2 -> 3;
+            case 3 -> 4;
+            case 4 -> 5;
+            default -> 2; // Slowness II..V
+        };
     }
 
     /**
@@ -142,14 +148,14 @@ public record LanternUpgradeComponent(
     }
 
     /**
-     * Enemy potion aura radius (blocks) per tier: Lv.0=disabled (0), Lv.1=4, Lv.2=8, Lv.3=16, Lv.4=24.
+     * Enemy potion aura radius (blocks) per tier: Lv.0=disabled (0), Lv.1=4, Lv.2=7, Lv.3=12, Lv.4=18.
      */
     public static int potionEnemyRadius(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
             case 1 -> 4;
-            case 2 -> 8;
-            case 3 -> 16;
-            case 4 -> 24;
+            case 2 -> 7;
+            case 3 -> 12;
+            case 4 -> 18;
             default -> 0;
         };
     }

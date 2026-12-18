@@ -645,6 +645,7 @@ public class LawShuttleScreen extends ThrottledScreen {
                 tip.add(trait.displayName());
                 tip.add(trait.description());
                 tip.add(Component.translatable("gui.etherloom.weaving.tip.sources", trait.sourceHint()));
+                tip.add(Component.translatable("gui.etherloom.weaving.tip.extract_cost", trait.extractBlankCost()));
                 tip.add(Component.translatable("gui.etherloom.weaving.tip.card_actions"));
                 queueTooltip(tip);
             }

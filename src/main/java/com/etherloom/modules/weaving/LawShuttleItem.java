@@ -112,13 +112,19 @@ public class LawShuttleItem extends Item {
         }
 
         Item blankItem = WeavingItems.BLANK_LAW_THREAD.get();
-        if (!player.isCreative() && !consumeOneThread(player, blankItem, cfg.backpackLinked())) {
-            player.displayClientMessage(
-                    Component.translatable("message.etherloom.weaving.need_blank_thread")
-                            .withStyle(ChatFormatting.GOLD),
-                    true
-            );
-            return InteractionResult.FAIL;
+        int blankCost = extracted.extractBlankCost();
+        if (!player.isCreative()) {
+            if (countAvailableThreads(player, blankItem, cfg.backpackLinked()) < blankCost) {
+                player.displayClientMessage(
+                        Component.translatable("message.etherloom.weaving.need_blank_thread_count", blankCost)
+                                .withStyle(ChatFormatting.GOLD),
+                        true
+                );
+                return InteractionResult.FAIL;
+            }
+            for (int c = 0; c < blankCost; c++) {
+                consumeOneThread(player, blankItem, cfg.backpackLinked());
+            }
         }
 
         giveThreadBack(player, new ItemStack(extracted.threadItem()), cfg.backpackLinked());

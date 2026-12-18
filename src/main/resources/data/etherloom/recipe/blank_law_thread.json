@@ -2,20 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " S ",
-    "SGS",
-    " S "
+    "GSG",
+    "SAS",
+    "GSG"
   ],
   "key": {
+    "G": {
+      "item": "minecraft:gold_nugget"
+    },
     "S": {
       "item": "minecraft:string"
     },
-    "G": {
+    "A": {
       "item": "minecraft:amethyst_shard"
     }
   },
   "result": {
     "id": "etherloom:blank_law_thread",
-    "count": 8
+    "count": 6
   }
 }

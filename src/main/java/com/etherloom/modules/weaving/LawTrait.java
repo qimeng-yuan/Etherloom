@@ -20,37 +20,39 @@ import java.util.Locale;
  */
 public enum LawTrait {
 
-    BOUNCY("bouncy", 0x4ADE80, List.of(Blocks.SLIME_BLOCK)),
-    SLIPPERY("slippery", 0x38BDF8, List.of(Blocks.BLUE_ICE, Blocks.PACKED_ICE, Blocks.ICE)),
-    BLASTPROOF("blastproof", 0x8B5CF6, List.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, Blocks.NETHERITE_BLOCK)),
-    GLOWING("glowing", 0xFACC15, List.of(
+    BOUNCY("bouncy", 0x4ADE80, 1, List.of(Blocks.SLIME_BLOCK)),
+    SLIPPERY("slippery", 0x38BDF8, 1, List.of(Blocks.BLUE_ICE, Blocks.PACKED_ICE, Blocks.ICE)),
+    BLASTPROOF("blastproof", 0x8B5CF6, 2, List.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, Blocks.NETHERITE_BLOCK)),
+    GLOWING("glowing", 0xFACC15, 1, List.of(
             Blocks.GLOWSTONE, Blocks.SEA_LANTERN, Blocks.SHROOMLIGHT,
             Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT,
             Blocks.LANTERN, Blocks.SOUL_LANTERN
     )),
-    THORNS("thorns", 0xF97316, List.of(Blocks.CACTUS, Blocks.MAGMA_BLOCK, Blocks.SWEET_BERRY_BUSH)),
-    PHANTOM("phantom", 0x2DD4BF, List.of(Blocks.COBWEB, Blocks.SCAFFOLDING, Blocks.POWDER_SNOW, Blocks.CHORUS_FLOWER, Blocks.CHORUS_PLANT)),
-    CLIMBABLE("climbable", 0xA3E635, List.of(
+    THORNS("thorns", 0xF97316, 1, List.of(Blocks.CACTUS, Blocks.MAGMA_BLOCK, Blocks.SWEET_BERRY_BUSH)),
+    PHANTOM("phantom", 0x2DD4BF, 2, List.of(Blocks.COBWEB, Blocks.SCAFFOLDING, Blocks.POWDER_SNOW, Blocks.CHORUS_FLOWER, Blocks.CHORUS_PLANT)),
+    CLIMBABLE("climbable", 0xA3E635, 1, List.of(
             Blocks.LADDER, Blocks.VINE, Blocks.TWISTING_VINES, Blocks.TWISTING_VINES_PLANT,
             Blocks.WEEPING_VINES, Blocks.WEEPING_VINES_PLANT, Blocks.GLOW_LICHEN
     )),
-    SPEEDY("speedy", 0xEC4899, List.of(Blocks.POWERED_RAIL, Blocks.REDSTONE_BLOCK)),
-    STICKY("sticky", 0xF59E0B, List.of(Blocks.HONEY_BLOCK, Blocks.SOUL_SAND, Blocks.MUD)),
-    CUSHION("cushion", 0xF472B6, List.of(Blocks.HAY_BLOCK, Blocks.WHITE_WOOL, Blocks.WHITE_BED, Blocks.MOSS_BLOCK)),
-    FIREPROOF("fireproof", 0xEF4444, List.of(
+    SPEEDY("speedy", 0xEC4899, 2, List.of(Blocks.POWERED_RAIL, Blocks.REDSTONE_BLOCK)),
+    STICKY("sticky", 0xF59E0B, 1, List.of(Blocks.HONEY_BLOCK, Blocks.SOUL_SAND, Blocks.MUD)),
+    CUSHION("cushion", 0xF472B6, 1, List.of(Blocks.HAY_BLOCK, Blocks.WHITE_WOOL, Blocks.WHITE_BED, Blocks.MOSS_BLOCK)),
+    FIREPROOF("fireproof", 0xEF4444, 1, List.of(
             Blocks.NETHER_BRICKS, Blocks.RED_NETHER_BRICKS, Blocks.BASALT, Blocks.POLISHED_BASALT, Blocks.BLACKSTONE
     )),
-    UPDRAFT("updraft", 0x60A5FA, List.of(Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.END_ROD));
+    UPDRAFT("updraft", 0x60A5FA, 2, List.of(Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.END_ROD));
 
     public static final int MAX_TRAITS_PER_BLOCK = 3;
 
     private final String id;
     private final int colorRgb;
+    private final int extractBlankCost;
     private final List<Block> sourceBlocks;
 
-    LawTrait(String id, int colorRgb, List<Block> sourceBlocks) {
+    LawTrait(String id, int colorRgb, int extractBlankCost, List<Block> sourceBlocks) {
         this.id = id;
         this.colorRgb = colorRgb;
+        this.extractBlankCost = extractBlankCost;
         this.sourceBlocks = sourceBlocks;
     }
 
@@ -60,6 +62,10 @@ public enum LawTrait {
 
     public int colorRgb() {
         return colorRgb;
+    }
+
+    public int extractBlankCost() {
+        return extractBlankCost;
     }
 
     public List<Block> sourceBlocks() {

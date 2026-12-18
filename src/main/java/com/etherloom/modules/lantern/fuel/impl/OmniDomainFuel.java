@@ -17,8 +17,8 @@ import java.util.List;
  */
 public final class OmniDomainFuel implements LanternFuelType {
 
-    public static final int MAX_FUEL_TICKS = 108_000; // 90 minutes (3x old 30 minutes)
-    public static final int DEFAULT_AMALGAM_TICKS = 21_600; // 18 minutes fallback
+    public static final int MAX_FUEL_TICKS = 84_000;        // 70 minutes
+    public static final int DEFAULT_AMALGAM_TICKS = 16_200; // 13.5 minutes fallback
 
     @Override
     public String id() {

@@ -73,8 +73,8 @@ import java.util.Set;
  */
 public final class VerdantDomainFuel implements LanternFuelType {
 
-    public static final int TICKS_PER_BONE_MEAL = 9_600; // 8 minutes
-    public static final int MAX_FUEL_TICKS = 96_000;     // 80 minutes (10 units)
+    public static final int TICKS_PER_BONE_MEAL = 6_000; // 5 minutes
+    public static final int MAX_FUEL_TICKS = 60_000;     // 50 minutes (10 units)
 
     private static final Direction[] PEDESTAL_DEPOSIT_ORDER = {
             Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST
@@ -180,7 +180,7 @@ public final class VerdantDomainFuel implements LanternFuelType {
 
         // 2. Gentle Hunger & Saturation Restoration (active both worn & on pedestal)
         if (verdant.satiationEnabled()) {
-            int interval = Math.max(40, 120 - lvl * 20); // Lv.0=6s, Lv.1=5s, Lv.2=4s, Lv.3=3s, Lv.4=2s
+            int interval = Math.max(60, 140 - lvl * 20); // Lv.0=7s, Lv.1=6s, Lv.2=5s, Lv.3=4s, Lv.4=3s
             if (serverTick % interval == 0) {
                 if (wearer != null) {
                     feedPlayerGently(wearer, lvl);
@@ -214,8 +214,8 @@ public final class VerdantDomainFuel implements LanternFuelType {
 
     private static void tickGrowthBoost(ServerLevel level, BlockPos origin, int radius, int tier) {
         RandomSource rand = level.random;
-        int samples = 10 + tier * 10; // 10..50 random checks per 5-tick step
-        int maxTriggers = 1 + tier;   // 1..5 actual growth triggers per 5-tick step
+        int samples = 8 + tier * 7;          // 8..36 random checks per 5-tick step (~25% calmer)
+        int maxTriggers = 1 + (tier * 3) / 4; // 1, 1, 2, 3, 4 actual growth triggers per 5-tick step
         int triggered = 0;
 
         int span = radius * 2 + 1;

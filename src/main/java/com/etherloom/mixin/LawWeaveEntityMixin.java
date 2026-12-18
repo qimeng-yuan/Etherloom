@@ -166,7 +166,7 @@ public abstract class LawWeaveEntityMixin {
             return;
         }
         if ((mask & LawTrait.SPEEDY.bitMask()) != 0) {
-            cir.setReturnValue(Math.max(cir.getReturnValueF(), 1.5F));
+            cir.setReturnValue(Math.max(cir.getReturnValueF(), 1.38F));
         } else if ((mask & LawTrait.STICKY.bitMask()) != 0) {
             cir.setReturnValue(Math.min(cir.getReturnValueF(), 0.45F));
         }
@@ -200,11 +200,11 @@ public abstract class LawWeaveEntityMixin {
             }
         }
 
-        // 2. UPDRAFT invisible wind elevator (up to 5 blocks above a woven floor block)
+        // 2. UPDRAFT invisible wind elevator (up to 4 blocks above a woven floor block)
         if (!this.isShiftKeyDown() && !(living instanceof Player p && (p.isSpectator() || p.getAbilities().flying))) {
             if (etherloom$isInUpdraftColumn(lvl)) {
                 Vec3 vel = this.getDeltaMovement();
-                double targetVy = Math.min(0.42, Math.max(vel.y + 0.09, 0.24));
+                double targetVy = Math.min(0.32, Math.max(vel.y + 0.075, 0.20));
                 this.setDeltaMovement(vel.x, targetVy, vel.z);
                 this.resetFallDistance();
                 if (lvl.isClientSide() && (this.tickCount % 4) == 0) {
@@ -243,7 +243,7 @@ public abstract class LawWeaveEntityMixin {
                 for (int z = minZ; z <= maxZ; z++) {
                     cursor.set(x, y, z);
                     if (LawWeaveManager.hasTrait(lvl, cursor, LawTrait.THORNS)) {
-                        living.hurt(lvl.damageSources().cactus(), 2.0F);
+                        living.hurt(lvl.damageSources().cactus(), 1.5F);
                         return;
                     }
                 }
@@ -279,7 +279,7 @@ public abstract class LawWeaveEntityMixin {
     private boolean etherloom$isInUpdraftColumn(Level lvl) {
         BlockPos feet = this.blockPosition();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dy = 1; dy <= 5; dy++) {
+        for (int dy = 1; dy <= 4; dy++) {
             cursor.set(feet.getX(), feet.getY() - dy, feet.getZ());
             if (LawWeaveManager.hasTrait(lvl, cursor, LawTrait.UPDRAFT)) {
                 return true;

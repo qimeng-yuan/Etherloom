@@ -397,7 +397,7 @@ public final class EtherloomRecipeShowcase {
             out.add(new LawExtractionEntry(
                     ModConstants.id("law_extraction/" + trait.id()),
                     trait.sourceItemStacks(),
-                    new ItemStack(WeavingItems.BLANK_LAW_THREAD.get()),
+                    new ItemStack(WeavingItems.BLANK_LAW_THREAD.get(), trait.extractBlankCost()),
                     new ItemStack(WeavingItems.LAW_SHUTTLE.get()),
                     new ItemStack(trait.threadItem()),
                     trait.displayName(),

@@ -3,15 +3,25 @@
   "category": "misc",
   "pattern": [
     "SDS",
-    "IPI",
+    "UPU",
     "SGS"
   ],
   "key": {
-    "S": { "item": "minecraft:soul_sand" },
-    "D": { "item": "minecraft:diamond" },
-    "I": { "item": "etherloom:soulstone_ingot" },
-    "P": { "item": "etherloom:prism_core" },
-    "G": { "item": "minecraft:gold_block" }
+    "S": {
+      "item": "minecraft:soul_sand"
+    },
+    "D": {
+      "item": "minecraft:diamond_block"
+    },
+    "U": {
+      "item": "etherloom:soulstone_upgrade_core"
+    },
+    "P": {
+      "item": "etherloom:prism_core"
+    },
+    "G": {
+      "item": "minecraft:gold_block"
+    }
   },
   "result": {
     "id": "etherloom:soul_pedestal_core",

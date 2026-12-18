@@ -42,8 +42,8 @@ import java.util.UUID;
  */
 public final class PotionDomainFuel implements LanternFuelType {
 
-    public static final int TICKS_PER_ALCHEMY_FUEL = 1_800; // 1.5 minutes
-    public static final int MAX_FUEL_TICKS = 18_000;        // 15 minutes (10 units)
+    public static final int TICKS_PER_ALCHEMY_FUEL = 4_800; // 4 minutes
+    public static final int MAX_FUEL_TICKS = 48_000;        // 40 minutes (10 units)
     public static final long ENEMY_PULSE_INTERVAL_TICKS = 400L; // Fixed 20 seconds
     public static final double PEDESTAL_PLAYER_BUFF_RADIUS = 40.0;
 

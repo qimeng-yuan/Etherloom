@@ -65,14 +65,14 @@ public record LanternVerdantComponent(
 
     /**
      * Maximum effective Verdant domain radius per upgrade tier:
-     * Lv.0 = 4, Lv.1 = 6, Lv.2 = 8 (auto-harvest unlocks), Lv.3 = 12, Lv.4 = 16.
+     * Lv.0 = 4, Lv.1 = 6, Lv.2 = 8 (auto-harvest unlocks), Lv.3 = 10, Lv.4 = 12.
      */
     public static int maxRadius(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
             case 1 -> 6;
             case 2 -> 8;
-            case 3 -> 12;
-            case 4 -> 16;
+            case 3 -> 10;
+            case 4 -> 12;
             default -> 4;
         };
     }
