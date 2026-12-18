@@ -2,6 +2,7 @@ package com.etherloom.mixin;
 
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -162,6 +163,9 @@ public abstract class LawWeaveEntityMixin {
     private void etherloom$applySpeedyAndStickyFactor(CallbackInfoReturnable<Float> cir) {
         BlockPos pos = this.getBlockPosBelowThatAffectsMyMovement();
         int mask = LawWeaveManager.getMask(this.level(), pos);
+        if (CreateWeavingCompat.isLoaded()) {
+            mask |= CreateWeavingCompat.getUnderfootTraitMask((Entity) (Object) this);
+        }
         if (mask == 0) {
             return;
         }
@@ -176,7 +180,8 @@ public abstract class LawWeaveEntityMixin {
     private void etherloom$phantomNoSuffocation(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Player player) {
             BlockPos eyePos = BlockPos.containing(player.getEyePosition());
-            if (LawWeaveManager.hasTrait(player.level(), eyePos, LawTrait.PHANTOM)) {
+            if (LawWeaveManager.hasTrait(player.level(), eyePos, LawTrait.PHANTOM)
+                    || (CreateWeavingCompat.isLoaded() && CreateWeavingCompat.isEyeInPhantomContraption(player))) {
                 cir.setReturnValue(false);
             }
         }
@@ -249,6 +254,10 @@ public abstract class LawWeaveEntityMixin {
                 }
             }
         }
+        if (CreateWeavingCompat.isLoaded()
+                && CreateWeavingCompat.isTouchingContraptionTrait(living, LawTrait.THORNS, 0.12, 0.05)) {
+            living.hurt(lvl.damageSources().cactus(), 1.5F);
+        }
     }
 
     @Unique
@@ -272,7 +281,8 @@ public abstract class LawWeaveEntityMixin {
                 }
             }
         }
-        return false;
+        return CreateWeavingCompat.isLoaded()
+                && CreateWeavingCompat.isTouchingContraptionTrait((Entity) (Object) this, trait, 0.14, -0.05);
     }
 
     @Unique
@@ -286,9 +296,10 @@ public abstract class LawWeaveEntityMixin {
             }
             BlockState state = lvl.getBlockState(cursor);
             if (!state.getCollisionShape(lvl, cursor).isEmpty()) {
-                return false; // Blocked by another solid block
+                break; // Blocked for world column; still allow elevated contraption updrafts above solid ground
             }
         }
-        return false;
+        return CreateWeavingCompat.isLoaded()
+                && CreateWeavingCompat.isInContraptionUpdraftColumn((Entity) (Object) this);
     }
 }

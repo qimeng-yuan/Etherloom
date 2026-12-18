@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "com.etherloom.mixin",
+  "plugin": "com.etherloom.mixin.EtherloomMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "EntityVelocityMixin",
@@ -8,7 +9,18 @@
     "LawWeaveBlockStateMixin",
     "LawWeaveBlockBehaviourMixin",
     "LawWeaveEntityMixin",
-    "LawWeaveLivingMixin"
+    "LawWeaveLivingMixin",
+    "LawWeavePistonBaseMixin",
+    "LawWeavePistonMovingBlockEntityMixin",
+    "LawWeaveFallingBlockEntityMixin",
+    "LawWeaveLevelChunkMixin",
+    "compat.create.CreateContraptionMixin",
+    "compat.create.CreateContraptionWorldMixin",
+    "compat.create.CreateContraptionColliderMixin"
+  ],
+  "client": [
+    "compat.create.CreateVirtualRenderWorldMixin",
+    "compat.create.CreateClientContraptionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

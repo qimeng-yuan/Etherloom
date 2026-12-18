@@ -1,6 +1,7 @@
 package com.etherloom.modules.weaving;
 
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -83,6 +85,12 @@ public final class LawWeaveManager {
     public static int getMask(@Nullable BlockGetter getter, @Nullable BlockPos pos) {
         if (getter == null || pos == null) {
             return 0;
+        }
+        if (CreateWeavingCompat.isLoaded()) {
+            int contraptionMask = CreateWeavingCompat.tryGetContraptionWorldMask(getter, pos);
+            if (contraptionMask >= 0) {
+                return contraptionMask;
+            }
         }
         long packed = pos.asLong();
         if (getter instanceof Level level) {
@@ -182,6 +190,89 @@ public final class LawWeaveManager {
         }
         applyServerMask(level, chunk, pos, oldMask, 0);
         return LawTrait.fromMask(oldMask);
+    }
+
+    /**
+     * Lock-free O(1) server cache query for hot block-change hooks.
+     */
+    public static int getServerMaskFast(ServerLevel level, BlockPos pos) {
+        Map<Long, Integer> dimMap = SERVER_CACHE.get(level.dimension());
+        return dimMap == null ? 0 : dimMap.getOrDefault(pos.asLong(), 0);
+    }
+
+    /**
+     * Atomically detaches and clears the woven trait bitmask from {@code pos} (e.g., when a block
+     * is picked up by a piston, falling block, or Create contraption). Returns the detached mask.
+     */
+    public static int detachMask(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return 0;
+        }
+        LevelChunk chunk = level.getChunkAt(pos);
+        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
+            return 0;
+        }
+        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        long packed = pos.asLong();
+        int oldMask = data.getMask(packed);
+        if (oldMask == 0) {
+            return 0;
+        }
+        applyServerMask(level, chunk, pos, oldMask, 0);
+        return oldMask;
+    }
+
+    /**
+     * Attaches a carried woven trait bitmask onto the block now occupying {@code pos}.
+     *
+     * @return {@code true} if the mask was attached to a valid non-air block, {@code false} otherwise.
+     */
+    public static boolean attachMask(ServerLevel level, BlockPos pos, int mask) {
+        if (mask == 0 || !level.isLoaded(pos) || level.getBlockState(pos).isAir()) {
+            return false;
+        }
+        LevelChunk chunk = level.getChunkAt(pos);
+        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        int oldMask = data.getMask(pos.asLong());
+        applyServerMask(level, chunk, pos, oldMask, mask);
+        return true;
+    }
+
+    /**
+     * Drops all Law Threads corresponding to {@code mask} into the world at {@code pos}.
+     */
+    public static void popTraitThreads(ServerLevel level, BlockPos pos, int mask) {
+        if (mask == 0) {
+            return;
+        }
+        for (LawTrait trait : LawTrait.fromMask(mask)) {
+            Block.popResource(level, pos, new ItemStack(trait.threadItem()));
+        }
+    }
+
+    /**
+     * Called whenever a block state changes in a {@link LevelChunk} on the server.
+     * Preserves traits when only block properties change on the same block type, and cleans up
+     * (refunding threads when broken into air/fluid) if an external source breaks or replaces the block.
+     */
+    public static void onBlockStateReplaced(
+            ServerLevel level,
+            BlockPos pos,
+            BlockState oldState,
+            BlockState newState,
+            boolean isMoving
+    ) {
+        int mask = getServerMaskFast(level, pos);
+        if (mask == 0) {
+            return;
+        }
+        if (oldState.is(newState.getBlock())) {
+            return;
+        }
+        int removed = detachMask(level, pos);
+        if (removed != 0 && !isMoving && (newState.isAir() || !newState.getFluidState().isEmpty())) {
+            popTraitThreads(level, pos, removed);
+        }
     }
 
     private static void applyServerMask(ServerLevel level, LevelChunk chunk, BlockPos pos, int oldMask, int newMask) {

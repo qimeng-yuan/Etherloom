@@ -7,6 +7,8 @@ import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.WeaveGogglesItem;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingClientCompat;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -131,20 +133,27 @@ public final class LawWeaveOverlayRenderer {
             }
         }
 
-        if (wovenVisuals.isEmpty() && previewTargets.isEmpty()) {
+        boolean hasContraptionVisuals = showNearbyWoven
+                && CreateWeavingCompat.isLoaded()
+                && CreateWeavingClientCompat.hasVisibleContraptionOverlays(level, camPos, MAX_OVERLAY_DIST_SQ);
+
+        if (wovenVisuals.isEmpty() && previewTargets.isEmpty() && !hasContraptionVisuals) {
             return;
         }
 
-        renderBatched(event, camPos, wovenVisuals, previewTargets, previewRgb);
+        renderBatched(event, level, camPos, wovenVisuals, previewTargets, previewRgb, hasContraptionVisuals);
     }
 
     private static void renderBatched(
             RenderLevelStageEvent event,
+            ClientLevel level,
             Vec3 camPos,
             List<WovenVisual> wovenVisuals,
             List<BlockPos> previewTargets,
-            int previewRgb
+            int previewRgb,
+            boolean hasContraptionVisuals
     ) {
+        float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         Matrix4fStack mvStack = RenderSystem.getModelViewStack();
         float prevFogStart = RenderSystem.getShaderFogStart();
         float prevFogEnd = RenderSystem.getShaderFogEnd();
@@ -178,6 +187,11 @@ public final class LawWeaveOverlayRenderer {
                 emitAabbFaces(faceBuf, new AABB(target).inflate(0.008), camPos, previewRgb, 36);
                 hasFaces = true;
             }
+            if (hasContraptionVisuals) {
+                hasFaces |= CreateWeavingClientCompat.emitContraptionOverlayFaces(
+                        level, faceBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ
+                );
+            }
 
             if (hasFaces) {
                 MeshData faceMesh = faceBuf.build();
@@ -199,6 +213,11 @@ public final class LawWeaveOverlayRenderer {
             }
             for (BlockPos target : previewTargets) {
                 emitAabbEdges(lineBuf, new AABB(target).inflate(0.012), camPos, previewRgb, 245);
+            }
+            if (hasContraptionVisuals) {
+                CreateWeavingClientCompat.emitContraptionOverlayLines(
+                        level, lineBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ
+                );
             }
 
             MeshData lineMesh = lineBuf.build();

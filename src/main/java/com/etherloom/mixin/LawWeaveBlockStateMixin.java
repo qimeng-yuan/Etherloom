@@ -2,6 +2,7 @@ package com.etherloom.mixin;
 
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -36,8 +37,14 @@ public abstract class LawWeaveBlockStateMixin implements IBlockStateExtension {
     public float getFriction(LevelReader level, BlockPos pos, @Nullable Entity entity) {
         BlockState self = (BlockState) (Object) this;
         float base = self.getBlock().getFriction(self, level, pos, entity);
-        if (base < 0.989F && LawWeaveManager.hasTrait(level, pos, LawTrait.SLIPPERY)) {
-            return 0.989F;
+        if (base < 0.989F) {
+            if (LawWeaveManager.hasTrait(level, pos, LawTrait.SLIPPERY)) {
+                return 0.989F;
+            }
+            if (entity != null && self.isAir() && CreateWeavingCompat.isLoaded()
+                    && (CreateWeavingCompat.getUnderfootTraitMask(entity) & LawTrait.SLIPPERY.bitMask()) != 0) {
+                return 0.989F;
+            }
         }
         return base;
     }

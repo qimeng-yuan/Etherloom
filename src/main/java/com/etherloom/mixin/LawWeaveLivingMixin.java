@@ -2,6 +2,7 @@ package com.etherloom.mixin;
 
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
+import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -54,6 +55,11 @@ public abstract class LawWeaveLivingMixin {
                     }
                 }
             }
+        }
+        if (CreateWeavingCompat.isLoaded()
+                && CreateWeavingCompat.isTouchingContraptionTrait(self, LawTrait.CLIMBABLE, 0.16, -0.05)) {
+            this.lastClimbablePos = Optional.of(self.blockPosition());
+            cir.setReturnValue(true);
         }
     }
 }
