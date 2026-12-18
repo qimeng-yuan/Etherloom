@@ -203,6 +203,7 @@
   "gui.etherloom.lantern.stat.drop_on": "掉落线",
   "gui.etherloom.lantern.stat.drop_off": "不掉落线",
   "gui.etherloom.lantern.stat.slow_tier": "缓慢 %s",
+  "gui.etherloom.lantern.stat.weak_tier": "虚弱 %s",
 
   "gui.etherloom.lantern.btn.on": "● 已点亮",
   "gui.etherloom.lantern.btn.off": "○ 已熄灭",
@@ -220,7 +221,7 @@
   "gui.etherloom.lantern.upgrade.blaze_title": "炽焰暖域核心",
   "gui.etherloom.lantern.upgrade.blaze_cap": "清除上限 %s 格",
   "gui.etherloom.lantern.upgrade.soul_title": "魂火庇护核心",
-  "gui.etherloom.lantern.upgrade.soul_cap": "上限 %s 格 · 缓慢 %s",
+  "gui.etherloom.lantern.upgrade.soul_cap": "上限 %s 格 · %s",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "探测范围",
   "gui.etherloom.lantern.ctrl.beam_note": "Lv.0–3 生成粒子连线；满级显示埋藏矿石的 3D 轮廓，显露后隐去",
@@ -245,7 +246,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "压制范围",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "持续压制范围内的敌对亡灵生物",
   "gui.etherloom.lantern.ctrl.soul_strength": "压制强度",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "缓慢 I–VI，达到 IV 级起附加虚弱",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "缓慢 I–II，达到 Lv.3 起附加虚弱 I–II",
 
   "gui.etherloom.lantern.tip.toggle": "开关当前提灯",
   "gui.etherloom.lantern.tip.effect_switch": "单独开关此项光域",
@@ -476,7 +477,7 @@
   "rv.etherloom.upgrade.title.verdant": "丰饶生核升级",
   "rv.etherloom.upgrade.desc.amethyst": "在万象提灯控制面板中升级，提升探测半径并在 Lv.4 解锁埋藏矿石 3D 透视轮廓",
   "rv.etherloom.upgrade.desc.blaze": "在万象提灯控制面板中升级，扩大蜘蛛网与细雪清除半径至 11 格",
-  "rv.etherloom.upgrade.desc.soul": "在万象提灯控制面板中升级，扩大亡灵压制范围至 21 格并强化至缓慢 V 与虚弱",
+  "rv.etherloom.upgrade.desc.soul": "在万象提灯控制面板中升级，扩大亡灵压制范围至 21 格并强化至缓慢 II 与虚弱 II",
   "rv.etherloom.upgrade.desc.sky": "在苍穹或融合后的万象面板升级，提升飞行上限至 60s / 240s / 永久飞行",
   "rv.etherloom.upgrade.desc.elixir_vessel": "在灵药或融合后的万象面板升级，扩展玩家药水槽位至 2 / 4 / 6 / 8 / 10 槽",
   "rv.etherloom.upgrade.desc.elixir_miasma": "在灵药或融合后的万象面板升级，解锁并扩展对敌光环半径 4–18 格与 1–5 槽位",

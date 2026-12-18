@@ -203,6 +203,7 @@
   "gui.etherloom.lantern.stat.drop_on": "Drops String",
   "gui.etherloom.lantern.stat.drop_off": "No Drops",
   "gui.etherloom.lantern.stat.slow_tier": "Slow %s",
+  "gui.etherloom.lantern.stat.weak_tier": "Weak %s",
 
   "gui.etherloom.lantern.btn.on": "● On",
   "gui.etherloom.lantern.btn.off": "○ Off",
@@ -220,7 +221,7 @@
   "gui.etherloom.lantern.upgrade.blaze_title": "Blaze Warmth Core",
   "gui.etherloom.lantern.upgrade.blaze_cap": "Max Radius %s",
   "gui.etherloom.lantern.upgrade.soul_title": "Soul Ward Core",
-  "gui.etherloom.lantern.upgrade.soul_cap": "Max %s · Slow %s",
+  "gui.etherloom.lantern.upgrade.soul_cap": "Max %s · %s",
 
   "gui.etherloom.lantern.ctrl.amethyst_radius": "Scan Radius",
   "gui.etherloom.lantern.ctrl.beam_note": "Lv.0-3 draws particle beams; max level outlines buried ores until exposed",
@@ -245,7 +246,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "Ward Radius",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "Suppresses hostile undead in range",
   "gui.etherloom.lantern.ctrl.soul_strength": "Ward Strength",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Slowness I-VI; adds Weakness at IV+",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Slowness I-II; adds Weakness I-II at Lv.3+",
 
   "gui.etherloom.lantern.tip.toggle": "Toggle lantern power",
   "gui.etherloom.lantern.tip.effect_switch": "Toggle this domain",
@@ -476,7 +477,7 @@
   "rv.etherloom.upgrade.title.verdant": "Verdant Bloom Upgrade",
   "rv.etherloom.upgrade.desc.amethyst": "Upgrade inside Omni Panel to expand ore scan radius and unlock Lv.4 buried ore 3D outlines",
   "rv.etherloom.upgrade.desc.blaze": "Upgrade inside Omni Panel to expand cobweb & powder snow clear radius up to 11 blocks",
-  "rv.etherloom.upgrade.desc.soul": "Upgrade inside Omni Panel to expand undead ward up to 21 blocks and Slowness V + Weakness",
+  "rv.etherloom.upgrade.desc.soul": "Upgrade inside Omni Panel to expand undead ward up to 21 blocks and Slowness II + Weakness II",
   "rv.etherloom.upgrade.desc.sky": "Upgrade inside Sky or fused Omni Panel to raise flight cap to 60s / 240s / Permanent",
   "rv.etherloom.upgrade.desc.elixir_vessel": "Upgrade inside Elixir or fused Omni Panel to expand player potion slots from 2 to 10",
   "rv.etherloom.upgrade.desc.elixir_miasma": "Upgrade inside Elixir or fused Omni Panel to unlock enemy aura radius 4-18 blocks & 1-5 slots",

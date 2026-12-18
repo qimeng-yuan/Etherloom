@@ -44,7 +44,7 @@ public record LanternUpgradeComponent(
     public static final LanternUpgradeComponent DEFAULT = new LanternUpgradeComponent(
             0, 7, List.of(), AUTO_PARTICLE_COLOR, Map.of(),
             0, 4, false,
-            0, 8, 2,
+            0, 8, 1,
             List.of(),
             0,
             false,
@@ -117,14 +117,37 @@ public record LanternUpgradeComponent(
         };
     }
 
+    /**
+     * Soul Ward suppression tiers:
+     * 1 = Slowness I
+     * 2 = Slowness II
+     * 3 = Slowness II + Weakness I
+     * 4 = Slowness II + Weakness II
+     */
     public static int maxSoulStrength(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
-            case 1 -> 3;
-            case 2 -> 3;
-            case 3 -> 4;
-            case 4 -> 5;
-            default -> 2; // Slowness II..V
+            case 1 -> 2;
+            case 2 -> 2;
+            case 3 -> 3;
+            case 4 -> 4;
+            default -> 1;
         };
+    }
+
+    /** Slowness MobEffect amplifier (0 = Slowness I, 1 = Slowness II). */
+    public static int soulSlownessAmplifier(int strength) {
+        return strength >= 2 ? 1 : 0;
+    }
+
+    /** Weakness MobEffect amplifier (-1 = none, 0 = Weakness I, 1 = Weakness II). */
+    public static int soulWeaknessAmplifier(int strength) {
+        if (strength >= 4) {
+            return 1;
+        }
+        if (strength >= 3) {
+            return 0;
+        }
+        return -1;
     }
 
     /**
@@ -217,8 +240,8 @@ public record LanternUpgradeComponent(
             Codec.INT.optionalFieldOf("blaze_radius", 4).forGetter(CoreUpgrades::blazeRadius),
             Codec.BOOL.optionalFieldOf("blaze_drop_string", false).forGetter(CoreUpgrades::blazeDropString),
             Codec.INT.optionalFieldOf("soul_level", 0).forGetter(CoreUpgrades::soulLevel),
-            Codec.INT.optionalFieldOf("soul_radius", 9).forGetter(CoreUpgrades::soulRadius),
-            Codec.INT.optionalFieldOf("soul_strength", 2).forGetter(CoreUpgrades::soulStrength),
+            Codec.INT.optionalFieldOf("soul_radius", 8).forGetter(CoreUpgrades::soulRadius),
+            Codec.INT.optionalFieldOf("soul_strength", 1).forGetter(CoreUpgrades::soulStrength),
             Codec.STRING.listOf().optionalFieldOf("disabled_effects", List.of()).forGetter(CoreUpgrades::disabledEffects),
             Codec.INT.optionalFieldOf("sky_level", 0).forGetter(CoreUpgrades::skyLevel),
             Codec.BOOL.optionalFieldOf("sky_installed", false).forGetter(CoreUpgrades::skyInstalled)

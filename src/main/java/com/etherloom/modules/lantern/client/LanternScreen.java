@@ -1669,7 +1669,7 @@ public class LanternScreen extends ThrottledScreen {
                 upgrades.soulLevel(),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_title"),
                 Component.translatable("gui.etherloom.lantern.upgrade.soul_cap",
-                        maxSoulR, ROMAN[Mth.clamp(maxSoulS, 1, 6)])
+                        maxSoulR, formatSoulStrength(maxSoulS))
         );
         y += 7.0f;
 
@@ -1691,10 +1691,7 @@ public class LanternScreen extends ThrottledScreen {
         );
         y += 7.0f;
 
-        String tierLabel = Component.translatable(
-                "gui.etherloom.lantern.stat.slow_tier",
-                ROMAN[Mth.clamp(upgrades.soulStrength(), 1, 6)]
-        ).getString();
+        String tierLabel = formatSoulStrength(upgrades.soulStrength());
         y = renderSliderSettingRow(
                 graphics, mouseX, mouseY, clipTop, clipBottom, x, y, w,
                 4,
@@ -3075,9 +3072,8 @@ public class LanternScreen extends ThrottledScreen {
                 int r = (int) Math.round(pedestalPos.isPresent()
                         ? baseR * SoulDomainFuel.PEDESTAL_RADIUS_MULTIPLIER
                         : baseR);
-                int str = isOmni ? upgrades.soulStrength() : 2;
-                String tier = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(str, 1, 6)]).getString();
-                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + tier;
+                int str = isOmni ? upgrades.soulStrength() : 1;
+                yield Component.translatable("gui.etherloom.lantern.radius", r).getString() + " · " + formatSoulStrength(str);
             }
             case "sky" -> upgrades.isSkyPermanent()
                     ? Component.translatable("tooltip.etherloom.sky.permanent").getString()
@@ -3099,6 +3095,17 @@ public class LanternScreen extends ThrottledScreen {
             }
             default -> Component.translatable("gui.etherloom.lantern.radius", (int) Math.round(domain.domainRadius())).getString();
         };
+    }
+
+    private static String formatSoulStrength(int strength) {
+        int slowLevel = LanternUpgradeComponent.soulSlownessAmplifier(strength) + 1;
+        int weakAmp = LanternUpgradeComponent.soulWeaknessAmplifier(strength);
+        String slowText = Component.translatable("gui.etherloom.lantern.stat.slow_tier", ROMAN[Mth.clamp(slowLevel, 1, 2)]).getString();
+        if (weakAmp >= 0) {
+            String weakText = Component.translatable("gui.etherloom.lantern.stat.weak_tier", ROMAN[Mth.clamp(weakAmp + 1, 1, 2)]).getString();
+            return slowText + " · " + weakText;
+        }
+        return slowText;
     }
 
     private List<InvFuelEntry> collectInventoryFuels(

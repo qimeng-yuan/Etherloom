@@ -117,8 +117,9 @@ public final class SoulDomainFuel implements LanternFuelType {
                 : LanternUpgradeComponent.DEFAULT;
 
         double radius = isOmni ? upgrades.soulRadius() : domainRadius();
-        int strength = isOmni ? upgrades.soulStrength() : 2;
-        int slowAmplifier = Math.max(0, strength - 1);
+        int strength = isOmni ? upgrades.soulStrength() : 1;
+        int slowAmplifier = LanternUpgradeComponent.soulSlownessAmplifier(strength);
+        int weakAmplifier = LanternUpgradeComponent.soulWeaknessAmplifier(strength);
 
         AABB auraBox = player.getBoundingBox().inflate(radius);
         List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
@@ -129,8 +130,7 @@ public final class SoulDomainFuel implements LanternFuelType {
 
         for (LivingEntity undead : undeadEntities) {
             EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true), player);
-            if (strength >= 4) {
-                int weakAmplifier = strength >= 6 ? 2 : (strength >= 5 ? 1 : 0);
+            if (weakAmplifier >= 0) {
                 EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false), player);
             }
             level.sendParticles(
@@ -162,8 +162,9 @@ public final class SoulDomainFuel implements LanternFuelType {
                 : LanternUpgradeComponent.DEFAULT;
         double baseRadius = isOmni ? upgrades.soulRadius() : BASE_DOMAIN_RADIUS;
         double radius = baseRadius * PEDESTAL_RADIUS_MULTIPLIER;
-        int strength = isOmni ? upgrades.soulStrength() : 2;
-        int slowAmplifier = Math.max(0, strength - 1);
+        int strength = isOmni ? upgrades.soulStrength() : 1;
+        int slowAmplifier = LanternUpgradeComponent.soulSlownessAmplifier(strength);
+        int weakAmplifier = LanternUpgradeComponent.soulWeaknessAmplifier(strength);
 
         AABB auraBox = new AABB(origin).inflate(radius);
         for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, auraBox, p -> p.isAlive() && !p.isSpectator())) {
@@ -178,8 +179,7 @@ public final class SoulDomainFuel implements LanternFuelType {
         );
         for (LivingEntity undead : undeadEntities) {
             EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true), null);
-            if (strength >= 4) {
-                int weakAmplifier = strength >= 6 ? 2 : (strength >= 5 ? 1 : 0);
+            if (weakAmplifier >= 0) {
                 EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.WEAKNESS, 50, weakAmplifier, true, false), null);
             }
             level.sendParticles(
