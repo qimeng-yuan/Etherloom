@@ -246,7 +246,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "压制范围",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "持续压制范围内的敌对亡灵生物",
   "gui.etherloom.lantern.ctrl.soul_strength": "压制强度",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "缓慢 I–II，达到 Lv.3 起附加虚弱 I–II",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Lv.0–2 为缓慢 I，Lv.3 起提升至缓慢 II 并附加虚弱 I–II",
 
   "gui.etherloom.lantern.tip.toggle": "开关当前提灯",
   "gui.etherloom.lantern.tip.effect_switch": "单独开关此项光域",

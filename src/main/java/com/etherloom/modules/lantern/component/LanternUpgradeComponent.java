@@ -118,7 +118,7 @@ public record LanternUpgradeComponent(
     }
 
     /**
-     * Soul Ward suppression tiers:
+     * Soul Ward suppression tiers (progression across Lv.0..4: Slow I / I / I / II+Weak I / II+Weak II):
      * 1 = Slowness I
      * 2 = Slowness II
      * 3 = Slowness II + Weakness I
@@ -126,8 +126,6 @@ public record LanternUpgradeComponent(
      */
     public static int maxSoulStrength(int level) {
         return switch (Mth.clamp(level, 0, MAX_LEVEL)) {
-            case 1 -> 2;
-            case 2 -> 2;
             case 3 -> 3;
             case 4 -> 4;
             default -> 1;

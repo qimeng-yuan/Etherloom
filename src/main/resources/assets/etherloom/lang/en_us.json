@@ -246,7 +246,7 @@
   "gui.etherloom.lantern.ctrl.soul_radius": "Ward Radius",
   "gui.etherloom.lantern.ctrl.soul_radius_desc": "Suppresses hostile undead in range",
   "gui.etherloom.lantern.ctrl.soul_strength": "Ward Strength",
-  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Slowness I-II; adds Weakness I-II at Lv.3+",
+  "gui.etherloom.lantern.ctrl.soul_strength_desc": "Slowness I at Lv.0-2; Slowness II with Weakness I-II at Lv.3+",
 
   "gui.etherloom.lantern.tip.toggle": "Toggle lantern power",
   "gui.etherloom.lantern.tip.effect_switch": "Toggle this domain",
