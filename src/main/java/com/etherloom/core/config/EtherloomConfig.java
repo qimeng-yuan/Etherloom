@@ -31,8 +31,14 @@ public final class EtherloomConfig {
     private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_Y;
     private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_SCALE;
 
+    private static final ModConfigSpec.ConfigValue<String> GUI_THEME_MODE;
+
     public static final String PRIORITY_COMPRESSED_FIRST = "compressed_first";
     public static final String PRIORITY_FEATHER_FIRST = "feather_first";
+
+    public static final String GUI_THEME_AUTO = "auto";
+    public static final String GUI_THEME_DAY = "day";
+    public static final String GUI_THEME_NIGHT = "night";
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -70,6 +76,10 @@ public final class EtherloomConfig {
         WEAVE_HUD_SCALE = builder.define("scale", 100, EtherloomConfig::isValidScale);
         builder.pop();
 
+        builder.push("gui_theme");
+        GUI_THEME_MODE = builder.define("mode", GUI_THEME_AUTO, EtherloomConfig::isValidGuiThemeMode);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -91,6 +101,11 @@ public final class EtherloomConfig {
     private static boolean isValidLastQuarterPriority(Object value) {
         return value instanceof String s
                 && (PRIORITY_COMPRESSED_FIRST.equals(s) || PRIORITY_FEATHER_FIRST.equals(s));
+    }
+
+    private static boolean isValidGuiThemeMode(Object value) {
+        return value instanceof String s
+                && (GUI_THEME_AUTO.equals(s) || GUI_THEME_DAY.equals(s) || GUI_THEME_NIGHT.equals(s));
     }
 
     public static int getUpgradeCost(int currentLevel) {
@@ -256,5 +271,38 @@ public final class EtherloomConfig {
             WEAVE_HUD_SCALE.set(cs);
             SPEC.save();
         }
+    }
+
+    public static String getGuiThemeMode() {
+        if (!SPEC.isLoaded()) {
+            return GUI_THEME_AUTO;
+        }
+        String val = GUI_THEME_MODE.get();
+        if (GUI_THEME_DAY.equals(val) || GUI_THEME_NIGHT.equals(val)) {
+            return val;
+        }
+        return GUI_THEME_AUTO;
+    }
+
+    public static void setGuiThemeMode(String mode) {
+        String normalized = switch (mode == null ? "" : mode) {
+            case GUI_THEME_DAY -> GUI_THEME_DAY;
+            case GUI_THEME_NIGHT -> GUI_THEME_NIGHT;
+            default -> GUI_THEME_AUTO;
+        };
+        if (SPEC.isLoaded() && !normalized.equals(GUI_THEME_MODE.get())) {
+            GUI_THEME_MODE.set(normalized);
+            SPEC.save();
+        }
+    }
+
+    public static String cycleGuiThemeMode() {
+        String next = switch (getGuiThemeMode()) {
+            case GUI_THEME_AUTO -> GUI_THEME_DAY;
+            case GUI_THEME_DAY -> GUI_THEME_NIGHT;
+            default -> GUI_THEME_AUTO;
+        };
+        setGuiThemeMode(next);
+        return next;
     }
 }

@@ -1,13 +1,16 @@
 package com.etherloom.modules.lantern.client;
 
+import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
 import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +39,11 @@ public class SkyHudPositionScreen extends ThrottledScreen {
     }
 
     @Override
+    protected boolean useFrostedBackdrop() {
+        return false; // Keep live game HUD crisp and unblurred while placing
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
@@ -47,8 +55,10 @@ public class SkyHudPositionScreen extends ThrottledScreen {
 
     @Override
     protected void renderThrottled(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
+        EtherloomTheme.tick(dt);
+
         // Light airy veil so player sees the actual game HUD context underneath
-        SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, 0x380F172A);
+        SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, EtherloomTheme.scrimColor(0.55f));
 
         int posX = EtherloomConfig.getFlightHudX();
         int posY = EtherloomConfig.getFlightHudY();
@@ -61,27 +71,51 @@ public class SkyHudPositionScreen extends ThrottledScreen {
 
         // Subtle alignment guides when close to horizontal/vertical center
         float hair = Math.max(0.55f, SmoothVectorGui.pixelUnit());
+        int guideCol = EtherloomTheme.withAlpha(EtherloomTheme.accentPrimary(), 145);
         if (Math.abs(posX - 50) <= 2) {
-            SmoothVectorGui.fillRect(graphics, this.width * 0.5f, 0, hair, this.height, 0x883478F6);
+            SmoothVectorGui.fillRect(graphics, this.width * 0.5f, 0, hair, this.height, guideCol);
         }
         if (Math.abs(posY - 50) <= 2) {
-            SmoothVectorGui.fillRect(graphics, 0, this.height * 0.5f, this.width, hair, 0x883478F6);
+            SmoothVectorGui.fillRect(graphics, 0, this.height * 0.5f, this.width, hair, guideCol);
         }
 
-        // Top (or bottom) floating control bar
+        // Top (or bottom) floating frosted control bar
         buttons.clear();
-        float barW = 356.0f;
+        List<Component> hoveredTip = null;
+        float barW = 360.0f;
         float barH = 54.0f;
         float barX = (this.width - barW) * 0.5f;
         float barY = posY < 26 ? (this.height - barH - 14.0f) : 14.0f;
 
-        SmoothVectorGui.drawSoftShadow(graphics, barX, barY, barW, barH, 10.0f, 6.0f, 2.0f, 0x0F172A, 32);
-        SmoothVectorGui.drawRoundedCard(graphics, barX, barY, barW, barH, 10.0f, 0xF8FFFFFF, 0xFFDCE3EE);
+        SmoothVectorGui.drawFrostedGlassPanel(
+                graphics, barX, barY, barW, barH, 12.0f,
+                EtherloomTheme.glassHeaderTop(), EtherloomTheme.glassHeaderBottom(),
+                EtherloomTheme.glassBorder(), EtherloomTheme.shadowRgb(),
+                EtherloomTheme.windowShadowAlpha(), EtherloomTheme.glassInnerGlowLeft()
+        );
 
         SmoothTextRenderer.drawString(graphics, Component.translatable("gui.etherloom.sky.hud_editor_hint"),
-                barX + 12.0f, barY + 8.5f, 7.8f, true, 0xFF1E293B);
+                barX + 12.0f, barY + 8.5f, 7.8f, true, EtherloomTheme.textPrimary());
+
+        // Theme toggle button on top-right of control bar
+        float themeD = 14.5f;
+        float themeX = barX + barW - 10.0f - themeD;
+        float themeY = barY + 6.5f;
+        boolean themeHover = isHover(mouseX, mouseY, themeX, themeY, themeD, themeD);
+        EtherloomTheme.drawThemeToggleButton(graphics, themeX, themeY, themeD, themeHover);
+        if (themeHover) {
+            hoveredTip = EtherloomTheme.themeToggleTooltip();
+        }
+        buttons.add(new ButtonHit(themeX, themeY, themeD, themeD, () -> {
+            EtherloomConfig.cycleGuiThemeMode();
+            Minecraft.getInstance().getSoundManager().play(
+                    SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), 1.14f, 0.42f));
+            invalidateGuiCache();
+        }));
+
         String coords = "X: " + posX + "%  Y: " + posY + "%  " + scalePct + "%";
-        SmoothTextRenderer.drawRightAlignedString(graphics, coords, barX + barW - 12.0f, barY + 8.8f, 7.4f, true, 0xFF2563EB);
+        SmoothTextRenderer.drawRightAlignedString(graphics, coords, themeX - 7.0f, barY + 8.8f, 7.4f, true,
+                EtherloomTheme.accentText());
 
         // Quick preset buttons + Scale stepper + Done
         float py = barY + 26.5f;
@@ -120,8 +154,12 @@ public class SkyHudPositionScreen extends ThrottledScreen {
             SmoothVectorGui.drawRoundedStroke(
                     graphics, hudX - 1.5f, hudY - 1.5f,
                     hudW + 3.0f, hudH + 3.0f,
-                    9.0f * scale + 1.5f, dragging ? 1.4f : 1.0f, 0xFF3478F6
+                    9.5f * scale + 1.5f, dragging ? 1.4f : 1.0f, EtherloomTheme.accentPrimary()
             );
+        }
+
+        if (hoveredTip != null) {
+            SmoothVectorGui.drawSmoothTooltip(graphics, hoveredTip, mouseX, mouseY, this.width, this.height);
         }
     }
 
@@ -131,10 +169,12 @@ public class SkyHudPositionScreen extends ThrottledScreen {
             Component label, boolean primary, Runnable action
     ) {
         boolean hover = isHover(mouseX, mouseY, x, y, w, h);
-        int bg = primary ? (hover ? 0xFF2563EB : 0xFF3478F6) : (hover ? 0xFFEAF2FF : 0xFFF2F5FA);
-        int border = primary ? bg : (hover ? 0xFFB5D1FC : 0xFFE5EAF2);
-        int fg = primary ? 0xFFFFFFFF : (hover ? 0xFF2563EB : 0xFF334155);
-        SmoothVectorGui.drawRoundedCard(graphics, x, y, w, h, 6.0f, bg, border);
+        int bg = primary
+                ? (hover ? EtherloomTheme.accentPrimaryHover() : EtherloomTheme.accentPrimary())
+                : (hover ? EtherloomTheme.accentSoftFill() : EtherloomTheme.softBtnFill());
+        int border = primary ? bg : (hover ? EtherloomTheme.accentSoftBorder() : EtherloomTheme.cardBorder());
+        int fg = primary ? 0xFFFFFFFF : (hover ? EtherloomTheme.accentText() : EtherloomTheme.textSecondary());
+        SmoothVectorGui.drawRoundedCard(graphics, x, y, w, h, 7.0f, bg, border);
         SmoothTextRenderer.drawCenteredString(graphics, label, x + w * 0.5f,
                 y + (h - SmoothTextRenderer.lineHeight(7.2f)) * 0.5f, 7.2f, primary, fg);
         buttons.add(new ButtonHit(x, y, w, h, action));

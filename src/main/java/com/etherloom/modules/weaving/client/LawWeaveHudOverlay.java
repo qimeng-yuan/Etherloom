@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving.client;
 
+import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledGuiLayer;
@@ -42,10 +43,6 @@ public final class LawWeaveHudOverlay {
     private static final float REGION_W = MAX_CARD_W + FBO_PAD * 2.0f;
     private static final float REGION_H = CARD_H_DOUBLE + FBO_PAD * 2.0f + 8.0f;
 
-    private static final int COL_BG_RGB = 0xFFFFFF;
-    private static final int COL_BORDER_RGB = 0xDCE3EE;
-    private static final int COL_TEXT_PRIMARY_RGB = 0x1E293B;
-    private static final int COL_TEXT_SECONDARY_RGB = 0x526075;
     private static final int COL_BLUE_RGB = 0x3478F6;
     private static final int COL_VIOLET_RGB = 0x7C3AED;
     private static final int COL_ROSE_RGB = 0xE11D48;
@@ -122,6 +119,7 @@ public final class LawWeaveHudOverlay {
                     ? 0.016f
                     : Mth.clamp((now - lastPollNanos) / 1_000_000_000.0f, 0.001f, 0.08f);
             lastPollNanos = now;
+            EtherloomTheme.tick(dt);
 
             LocalPlayer player = mc.player;
             boolean enabled = EtherloomConfig.isWeaveHudEnabled() && mc.screen == null;
@@ -233,6 +231,7 @@ public final class LawWeaveHudOverlay {
             String contentFp = snapHoldingShuttle + "|" + snapMode + "|" + snapTraitId + "|" + snapBrush
                     + "|" + snapStock + "|" + snapLookedMask + "|" + snapExtractTraitOrd;
             String renderFp = contentFp + "|" + scalePct
+                    + "|" + EtherloomTheme.darknessBucket()
                     + "|" + Math.round(visAnim * 120.0f)
                     + "|" + Math.round(animW * 4.0f)
                     + "|" + Math.round(animH * 4.0f)
@@ -334,25 +333,23 @@ public final class LawWeaveHudOverlay {
             List<LawTrait> lookedTraits,
             int extractTraitOrd
     ) {
-        int bgA = Math.round(238.0f * alphaFactor);
-        int borderA = Math.round(255.0f * alphaFactor);
-        int shadowA = Math.round(26.0f * alphaFactor);
+        int shadowA = Math.round((EtherloomTheme.isDarkDominant() ? 52.0f : 26.0f) * alphaFactor);
         int fgA = Math.round(255.0f * alphaFactor);
         if (fgA <= 8) {
             return;
         }
 
-        int bgCol = (bgA << 24) | COL_BG_RGB;
-        int borderCol = (borderA << 24) | COL_BORDER_RGB;
-        int primaryTextCol = (fgA << 24) | COL_TEXT_PRIMARY_RGB;
-        int secondaryTextCol = (fgA << 24) | COL_TEXT_SECONDARY_RGB;
+        int bgCol = EtherloomTheme.hudCardFill(alphaFactor);
+        int borderCol = EtherloomTheme.hudCardBorder(alphaFactor);
+        int primaryTextCol = EtherloomTheme.withAlpha(EtherloomTheme.textPrimary(), fgA);
 
-        SmoothVectorGui.drawSoftShadow(graphics, x, y, cardW, cardH, 8.0f, 3.8f, 1.3f, 0x0F172A, shadowA);
-        SmoothVectorGui.drawRoundedCard(graphics, x, y, cardW, cardH, 8.0f, bgCol, borderCol);
+        SmoothVectorGui.drawSoftShadow(graphics, x, y, cardW, cardH, 9.0f, 4.0f, 1.4f,
+                EtherloomTheme.shadowRgb(), shadowA);
+        SmoothVectorGui.drawRoundedCard(graphics, x, y, cardW, cardH, 9.0f, bgCol, borderCol);
 
         if (pulse > 0.02f) {
             int pAlpha = Math.round(180.0f * pulse * alphaFactor);
-            SmoothVectorGui.drawRoundedStroke(graphics, x, y, cardW, cardH, 8.0f, 1.3f, (pAlpha << 24) | pulseColorRgb);
+            SmoothVectorGui.drawRoundedStroke(graphics, x, y, cardW, cardH, 9.0f, 1.3f, (pAlpha << 24) | pulseColorRgb);
         }
 
         boolean hasSecondRow = holdingShuttle && (!lookedTraits.isEmpty() || extractTraitOrd >= 0);
@@ -386,7 +383,8 @@ public final class LawWeaveHudOverlay {
                 int r2A = Math.round(255.0f * row2Alpha);
                 if (r2A > 12) {
                     float hair = Math.max(0.5f, SmoothVectorGui.pixelUnit());
-                    SmoothVectorGui.fillRect(graphics, x + 7.0f, y + 20.5f, cardW - 14.0f, hair, (r2A << 24) | 0xE5EAF2);
+                    SmoothVectorGui.fillRect(graphics, x + 7.0f, y + 20.5f, cardW - 14.0f, hair,
+                            EtherloomTheme.withAlpha(EtherloomTheme.divider(), r2A));
                     renderTraitChipsRow(graphics, x, y + 23.0f, cardW, lookedTraits, extractTraitOrd, r2A);
                 }
             }
@@ -476,7 +474,8 @@ public final class LawWeaveHudOverlay {
                 LawTrait t = traits.get(i);
                 SmoothVectorGui.fillCircle(graphics, cx + 2.6f, y + 5.8f, 2.5f, (alpha << 24) | t.colorRgb());
                 String lbl = t.displayName().getString();
-                SmoothTextRenderer.drawString(graphics, lbl, cx + 7.5f, y + 1.5f, 7.0f, true, (alpha << 24) | COL_TEXT_PRIMARY_RGB);
+                SmoothTextRenderer.drawString(graphics, lbl, cx + 7.5f, y + 1.5f, 7.0f, true,
+                        EtherloomTheme.withAlpha(EtherloomTheme.textPrimary(), alpha));
                 cx += 8.5f + SmoothTextRenderer.measureWidth(lbl, 7.0f, true) + 8.0f;
             }
         } else if (extractTraitOrd >= 0 && extractTraitOrd < LawTrait.values().length) {
@@ -485,7 +484,8 @@ public final class LawWeaveHudOverlay {
             float totalW = 8.5f + SmoothTextRenderer.measureWidth(text, 7.0f, true);
             float cx = cardX + (cardW - totalW) * 0.5f;
             SmoothVectorGui.fillCircle(graphics, cx + 2.6f, y + 5.8f, 2.5f, (alpha << 24) | src.colorRgb());
-            SmoothTextRenderer.drawString(graphics, text, cx + 7.5f, y + 1.5f, 7.0f, true, (alpha << 24) | COL_TEXT_SECONDARY_RGB);
+            SmoothTextRenderer.drawString(graphics, text, cx + 7.5f, y + 1.5f, 7.0f, true,
+                    EtherloomTheme.withAlpha(EtherloomTheme.textSecondary(), alpha));
         }
     }
 

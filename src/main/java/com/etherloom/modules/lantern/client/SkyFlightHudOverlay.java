@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.client;
 
+import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledGuiLayer;
@@ -34,12 +35,6 @@ public final class SkyFlightHudOverlay {
     private static final float REGION_W = HUD_W + FBO_PAD * 2.0f;
     private static final float REGION_H = HUD_H + FBO_PAD * 2.0f;
 
-    private static final int COL_BG = 0xF0FFFFFF;
-    private static final int COL_BORDER = 0xFFDCE3EE;
-    private static final int COL_TEXT_PRIMARY = 0xFF1E293B;
-    private static final int COL_TEXT_SECONDARY = 0xFF475569;
-    private static final int COL_TRACK = 0xFFE5EAF3;
-
     private static final int COL_BAR_CHARGING = 0xFF0EA5E9;
     private static final int COL_BAR_READY = 0xFF3478F6;
     private static final int COL_BAR_LOW = 0xFFEF4444;
@@ -68,6 +63,7 @@ public final class SkyFlightHudOverlay {
     private static String capturedTimeText = "";
     private static ItemStack capturedIcon = ItemStack.EMPTY;
     private static boolean capturedFoil = false;
+    private static int capturedThemeBucket = -1;
 
     private SkyFlightHudOverlay() {
     }
@@ -78,6 +74,7 @@ public final class SkyFlightHudOverlay {
         lastPollNanos = 0L;
         pendingRedraw = true;
         capturedRatioBucket = -1;
+        capturedThemeBucket = -1;
         cachedIcon = ItemStack.EMPTY;
         capturedIcon = ItemStack.EMPTY;
     }
@@ -105,6 +102,7 @@ public final class SkyFlightHudOverlay {
                     ? 0.016f
                     : Mth.clamp((now - lastPollNanos) / 1_000_000_000.0f, 0.001f, 0.08f);
             lastPollNanos = now;
+            EtherloomTheme.tick(dt);
 
             ActiveSkySource source = findActiveSkySource(player);
             if (source == null) {
@@ -160,8 +158,10 @@ public final class SkyFlightHudOverlay {
             cachedIcon = source.stack;
 
             int ratioBucket = Math.round(displayedRatio * 500.0f);
+            int themeBucket = EtherloomTheme.darknessBucket();
             boolean foil = source.stack.hasFoil();
             if (ratioBucket != capturedRatioBucket
+                    || themeBucket != capturedThemeBucket
                     || barColor != capturedBarColor
                     || scalePct != capturedScalePct
                     || !statusKey.equals(capturedStatusKey)
@@ -197,6 +197,7 @@ public final class SkyFlightHudOverlay {
                             cachedIcon
                     );
                     capturedRatioBucket = Math.round(displayedRatio * 500.0f);
+                    capturedThemeBucket = EtherloomTheme.darknessBucket();
                     capturedBarColor = cachedBarColor;
                     capturedScalePct = EtherloomConfig.getFlightHudScale();
                     capturedStatusKey = cachedStatusKey;
@@ -248,11 +249,13 @@ public final class SkyFlightHudOverlay {
         graphics.pose().translate(x, y, 0.0f);
         graphics.pose().scale(clampedScale, clampedScale, 1.0f);
 
-        SmoothVectorGui.drawSoftShadow(graphics, 0.0f, 0.0f, HUD_W, HUD_H, 9.0f, 4.0f, 1.4f, 0x0F172A, 28);
-        SmoothVectorGui.drawRoundedCard(graphics, 0.0f, 0.0f, HUD_W, HUD_H, 9.0f, COL_BG, COL_BORDER);
+        SmoothVectorGui.drawSoftShadow(graphics, 0.0f, 0.0f, HUD_W, HUD_H, 9.5f, 4.5f, 1.5f,
+                EtherloomTheme.shadowRgb(), EtherloomTheme.isDarkDominant() ? 54 : 28);
+        SmoothVectorGui.drawRoundedCard(graphics, 0.0f, 0.0f, HUD_W, HUD_H, 9.5f,
+                EtherloomTheme.hudCardFill(1.0f), EtherloomTheme.hudCardBorder(1.0f));
 
         // Soft icon badge on left
-        SmoothVectorGui.fillCircle(graphics, 15.0f, HUD_H * 0.5f, 9.5f, 0xFFEAF3FF);
+        SmoothVectorGui.fillCircle(graphics, 15.0f, HUD_H * 0.5f, 9.5f, EtherloomTheme.bentoBadgeFill(0x38BDF8, true));
         graphics.pose().pushPose();
         graphics.pose().translate(8.8f, 8.8f, 0.0f);
         graphics.pose().scale(0.78f, 0.78f, 1.0f);
@@ -262,17 +265,24 @@ public final class SkyFlightHudOverlay {
         // Status label + Time text
         float contentX = 29.0f;
         float contentW = HUD_W - 38.0f;
-        SmoothTextRenderer.drawString(graphics, statusLabel, contentX, 6.0f, 7.6f, true, COL_TEXT_PRIMARY);
+        SmoothTextRenderer.drawString(graphics, statusLabel, contentX, 6.0f, 7.6f, true, EtherloomTheme.textPrimary());
         SmoothTextRenderer.drawRightAlignedString(graphics, timeText, contentX + contentW, 6.3f, 7.2f, true,
-                barColor == COL_BAR_LOW ? COL_BAR_LOW : COL_TEXT_SECONDARY);
+                barColor == COL_BAR_LOW ? EtherloomTheme.dangerText() : EtherloomTheme.textSecondary());
 
-        // Smooth rounded progress track & fill
+        // Smooth rounded gradient progress track & fill
         float barY = 18.8f;
         float barH = 5.2f;
-        SmoothVectorGui.fillRoundedRect(graphics, contentX, barY, contentW, barH, barH * 0.5f, COL_TRACK);
+        SmoothVectorGui.fillRoundedRect(graphics, contentX, barY, contentW, barH, barH * 0.5f, EtherloomTheme.trackBg());
         float fillW = contentW * Mth.clamp(ratio, 0.0f, 1.0f);
         if (fillW > 0.8f) {
-            SmoothVectorGui.fillRoundedRect(graphics, contentX, barY, Math.max(barH, fillW), barH, barH * 0.5f, barColor);
+            int barEnd = switch (barColor) {
+                case COL_BAR_LOW -> 0xFFF87171;
+                case COL_BAR_CHARGING -> 0xFF38BDF8;
+                case COL_BAR_PERMANENT -> 0xFF818CF8;
+                default -> 0xFF38BDF8;
+            };
+            SmoothVectorGui.fillGradientRoundedRect(graphics, contentX, barY, Math.max(barH, fillW), barH,
+                    barH * 0.5f, barColor, barEnd, true);
         }
 
         graphics.pose().popPose();

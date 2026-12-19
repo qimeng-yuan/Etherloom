@@ -11,7 +11,12 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Resolution-independent smooth vector 2D renderer built directly on Blaze3D floating-point
@@ -173,7 +178,8 @@ public final class SmoothVectorGui {
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
         BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        appendSoftShadow(buf, mat, x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f, radius, 2.8f, 1.0f, 0x1E293B, 18);
+        appendSoftShadow(buf, mat, x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f, radius, 2.8f, 1.0f,
+                EtherloomTheme.shadowRgb(), EtherloomTheme.cardShadowAlpha());
         appendRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, fillArgb);
         appendRoundedStroke(buf, mat, x, y, w, h, radius, radius, radius, radius, Math.max(0.55f, pixelUnit()), borderArgb);
         endColorMesh(buf);
@@ -306,7 +312,384 @@ public final class SmoothVectorGui {
         endColorMesh(buf);
     }
 
+    // ==================== FROSTED ACRYLIC GLASS & BENTO PRIMITIVES ====================
+
+    /**
+     * Smooth anti-aliased gradient fill inside a rounded rectangle (horizontal or vertical).
+     */
+    public static void fillGradientRoundedRect(
+            GuiGraphics graphics,
+            float x, float y, float w, float h,
+            float radius,
+            int startArgb,
+            int endArgb,
+            boolean horizontal
+    ) {
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
+        if (((startArgb >>> 24) & 0xFF) == 0 && ((endArgb >>> 24) & 0xFF) == 0) {
+            return;
+        }
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        appendGradientRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, startArgb, endArgb, horizontal);
+        endColorMesh(buf);
+    }
+
+    /**
+     * Style-3 translucent frosted acrylic glass shell with ambient elevation shadow, vertical
+     * frosted mist gradient, delicate top-edge glass reflection, and luminous hairline rim.
+     */
+    public static void drawFrostedGlassPanel(
+            GuiGraphics graphics,
+            float x, float y, float w, float h,
+            float radius,
+            int topFillArgb,
+            int bottomFillArgb,
+            int rimArgb,
+            int shadowRgb,
+            int shadowAlpha,
+            int topSheenArgb
+    ) {
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        appendSoftShadow(buf, mat, x, y, w, h, radius, 10.5f, 3.2f, shadowRgb, shadowAlpha);
+        appendGradientRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, topFillArgb, bottomFillArgb, false);
+        // Subtle specular frosted sheen along top strip
+        if (((topSheenArgb >>> 24) & 0xFF) > 0 && h > 16.0f) {
+            float sheenH = Math.min(h * 0.34f, 34.0f);
+            appendGradientRoundedFill(buf, mat, x + 0.8f, y + 0.8f, w - 1.6f, sheenH,
+                    Math.max(0.0f, radius - 0.8f), Math.max(0.0f, radius - 0.8f), 0.0f, 0.0f,
+                    topSheenArgb, topSheenArgb & 0x00FFFFFF, false);
+        }
+        appendRoundedStroke(buf, mat, x, y, w, h, radius, radius, radius, radius, Math.max(0.65f, pixelUnit() * 1.15f), rimArgb);
+        endColorMesh(buf);
+    }
+
+    /**
+     * Theme-aware Bento floating card emitted in a single batched draw call.
+     */
+    public static void drawBentoCard(
+            GuiGraphics graphics,
+            float x, float y, float w, float h,
+            float radius,
+            int fillArgb,
+            int borderArgb
+    ) {
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        appendSoftShadow(buf, mat, x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f, radius, 3.0f, 1.1f,
+                EtherloomTheme.shadowRgb(), EtherloomTheme.cardShadowAlpha());
+        appendRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, fillArgb);
+        appendRoundedStroke(buf, mat, x, y, w, h, radius, radius, radius, radius, Math.max(0.6f, pixelUnit()), borderArgb);
+        endColorMesh(buf);
+    }
+
+    /**
+     * Signature Style-4 radial circular arc gauge sweeping clockwise from 12 o'clock with
+     * smooth dual-tone RGB gradient, anti-aliased edges, and rounded endcaps.
+     */
+    public static void drawRadialArcGauge(
+            GuiGraphics graphics,
+            float cx, float cy,
+            float radius,
+            float thickness,
+            float progress,
+            int trackArgb,
+            int startRgb,
+            int endRgb
+    ) {
+        if (radius <= 0.5f || thickness <= 0.5f) {
+            return;
+        }
+        float clamped = Mth.clamp(progress, 0.0f, 1.0f);
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+        // Background full ring track
+        appendStrokeCircle(buf, mat, cx, cy, radius, thickness, trackArgb);
+
+        // Active gradient arc sweep starting at -90 deg (12 o'clock)
+        if (clamped > 0.004f) {
+            int segs = Math.max(8, Math.round(48.0f * clamped));
+            float px = pixelUnit();
+            float halfT = Math.max(thickness, px * 0.9f) * 0.5f;
+            float feather = px * 0.7f;
+            float r0 = Math.max(0.0f, radius - halfT - feather);
+            float r1 = Math.max(0.0f, radius - halfT);
+            float r2 = radius + halfT;
+            float r3 = radius + halfT + feather;
+
+            double startAng = -Math.PI * 0.5;
+            double sweep = Math.PI * 2.0 * clamped;
+
+            int sr = (startRgb >>> 16) & 0xFF, sg = (startRgb >>> 8) & 0xFF, sb = startRgb & 0xFF;
+            int er = (endRgb >>> 16) & 0xFF, eg = (endRgb >>> 8) & 0xFF, eb = endRgb & 0xFF;
+
+            for (int i = 0; i < segs; i++) {
+                float t0 = i / (float) segs;
+                float t1 = (i + 1) / (float) segs;
+                double a0 = startAng + sweep * t0;
+                double a1 = startAng + sweep * t1;
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+                float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+
+                int cr0 = Math.round(Mth.lerp(t0, sr, er));
+                int cg0 = Math.round(Mth.lerp(t0, sg, eg));
+                int cb0 = Math.round(Mth.lerp(t0, sb, eb));
+                int cr1 = Math.round(Mth.lerp(t1, sr, er));
+                int cg1 = Math.round(Mth.lerp(t1, sg, eg));
+                int cb1 = Math.round(Mth.lerp(t1, sb, eb));
+
+                emitQuad(buf, mat,
+                        cx + c0 * r0, cy + s0 * r0, cr0, cg0, cb0, 0,
+                        cx + c1 * r0, cy + s1 * r0, cr1, cg1, cb1, 0,
+                        cx + c1 * r1, cy + s1 * r1, cr1, cg1, cb1, 255,
+                        cx + c0 * r1, cy + s0 * r1, cr0, cg0, cb0, 255);
+                emitQuad(buf, mat,
+                        cx + c0 * r1, cy + s0 * r1, cr0, cg0, cb0, 255,
+                        cx + c1 * r1, cy + s1 * r1, cr1, cg1, cb1, 255,
+                        cx + c1 * r2, cy + s1 * r2, cr1, cg1, cb1, 255,
+                        cx + c0 * r2, cy + s0 * r2, cr0, cg0, cb0, 255);
+                emitQuad(buf, mat,
+                        cx + c0 * r2, cy + s0 * r2, cr0, cg0, cb0, 255,
+                        cx + c1 * r2, cy + s1 * r2, cr1, cg1, cb1, 255,
+                        cx + c1 * r3, cy + s1 * r3, cr1, cg1, cb1, 0,
+                        cx + c0 * r3, cy + s0 * r3, cr0, cg0, cb0, 0);
+            }
+
+            // Rounded endcaps when arc is partial
+            if (clamped < 0.992f) {
+                float sx = cx + (float) Math.cos(startAng) * radius;
+                float sy = cy + (float) Math.sin(startAng) * radius;
+                float ex = cx + (float) Math.cos(startAng + sweep) * radius;
+                float ey = cy + (float) Math.sin(startAng + sweep) * radius;
+                appendFillCircle(buf, mat, sx, sy, halfT, 0xFF000000 | (startRgb & 0xFFFFFF));
+                appendFillCircle(buf, mat, ex, ey, halfT, 0xFF000000 | (endRgb & 0xFFFFFF));
+            }
+        }
+
+        endColorMesh(buf);
+    }
+
+    /**
+     * Crisp vector Sun icon for Day theme mode.
+     */
+    public static void drawSunIcon(GuiGraphics graphics, float cx, float cy, float radius, int argb) {
+        if (((argb >>> 24) & 0xFF) == 0) {
+            return;
+        }
+        float rayT = Math.max(0.75f, pixelUnit() * 1.35f);
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        appendFillCircle(buf, mat, cx, cy, radius * 0.56f, argb);
+        float inner = radius * 0.85f;
+        float outer = radius * 1.28f;
+        for (int i = 0; i < 8; i++) {
+            double ang = (Math.PI * 0.25) * i;
+            float cos = (float) Math.cos(ang);
+            float sin = (float) Math.sin(ang);
+            appendLine(buf, mat, cx + cos * inner, cy + sin * inner, cx + cos * outer, cy + sin * outer, rayT, argb);
+        }
+        endColorMesh(buf);
+    }
+
+    /**
+     * Crisp vector Crescent Moon icon for Night theme mode.
+     */
+    public static void drawMoonIcon(GuiGraphics graphics, float cx, float cy, float radius, int argb) {
+        if (((argb >>> 24) & 0xFF) == 0) {
+            return;
+        }
+        float t = Math.max(0.95f, radius * 0.36f);
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        int segs = 16;
+        double start = Math.PI * 0.28;
+        double end = Math.PI * 1.72;
+        float prevX = 0.0f, prevY = 0.0f;
+        for (int i = 0; i <= segs; i++) {
+            double ang = start + (end - start) * (i / (double) segs);
+            float px = cx + (float) Math.cos(ang) * radius * 0.92f;
+            float py = cy + (float) Math.sin(ang) * radius * 0.92f;
+            if (i > 0) {
+                float taper = (float) Math.sin(Math.PI * (i / (double) segs));
+                appendLine(buf, mat, prevX, prevY, px, py, Math.max(0.65f, t * (0.45f + 0.55f * taper)), argb);
+            }
+            prevX = px;
+            prevY = py;
+        }
+        // Tiny companion star dot
+        appendFillCircle(buf, mat, cx + radius * 0.45f, cy - radius * 0.45f, Math.max(0.75f, radius * 0.18f), argb);
+        endColorMesh(buf);
+    }
+
+    /**
+     * Crisp vector Auto Day/Night contrast ring icon (left half filled, right half outlined).
+     */
+    public static void drawAutoThemeIcon(GuiGraphics graphics, float cx, float cy, float radius, int argb) {
+        if (((argb >>> 24) & 0xFF) == 0) {
+            return;
+        }
+        float stroke = Math.max(0.8f, pixelUnit() * 1.45f);
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        appendStrokeCircle(buf, mat, cx, cy, radius, stroke, argb);
+
+        // Filled left semicircle
+        int r = (argb >>> 16) & 0xFF, g = (argb >>> 8) & 0xFF, b = argb & 0xFF, a = (argb >>> 24) & 0xFF;
+        float innerR = Math.max(0.5f, radius - stroke * 0.3f);
+        int halfSegs = 12;
+        for (int i = 0; i < halfSegs; i++) {
+            double a0 = Math.PI * 0.5 + Math.PI * (i / (double) halfSegs);
+            double a1 = Math.PI * 0.5 + Math.PI * ((i + 1) / (double) halfSegs);
+            buf.addVertex(mat, cx, cy, 0.0f).setColor(r, g, b, a);
+            buf.addVertex(mat, cx + (float) Math.cos(a0) * innerR, cy + (float) Math.sin(a0) * innerR, 0.0f).setColor(r, g, b, a);
+            buf.addVertex(mat, cx + (float) Math.cos(a1) * innerR, cy + (float) Math.sin(a1) * innerR, 0.0f).setColor(r, g, b, a);
+        }
+        endColorMesh(buf);
+    }
+
+    /**
+     * Shared theme-aware smooth frosted floating tooltip for all Etherloom screens.
+     */
+    public static void drawSmoothTooltip(
+            GuiGraphics graphics,
+            List<Component> rawLines,
+            int mouseX,
+            int mouseY,
+            int screenW,
+            int screenH
+    ) {
+        float fontSize = 7.3f;
+        List<String> wrapped = new ArrayList<>();
+        List<Boolean> primaryFlags = new ArrayList<>();
+        float maxW = 0.0f;
+        for (int i = 0; i < rawLines.size(); i++) {
+            boolean isFirst = (i == 0);
+            List<String> sub = SmoothTextRenderer.wrapLines(rawLines.get(i).getString(), 190.0f, fontSize, isFirst);
+            for (String s : sub) {
+                wrapped.add(s);
+                primaryFlags.add(isFirst);
+                maxW = Math.max(maxW, SmoothTextRenderer.measureWidth(s, fontSize, isFirst));
+            }
+        }
+        if (wrapped.isEmpty()) {
+            return;
+        }
+        float lh = SmoothTextRenderer.lineHeight(fontSize);
+        float padX = 9.0f;
+        float padY = 6.5f;
+        float tipW = maxW + padX * 2.0f;
+        float tipH = wrapped.size() * lh + padY * 2.0f - 1.5f;
+
+        float tx = mouseX + 10.0f;
+        float ty = mouseY - tipH * 0.5f;
+        if (tx + tipW > screenW - 6.0f) {
+            tx = mouseX - tipW - 10.0f;
+        }
+        tx = Mth.clamp(tx, 6.0f, Math.max(6.0f, screenW - tipW - 6.0f));
+        ty = Mth.clamp(ty, 6.0f, Math.max(6.0f, screenH - tipH - 6.0f));
+
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0f, 0.0f, 400.0f);
+        RenderSystem.disableDepthTest();
+        drawSoftShadow(graphics, tx, ty, tipW, tipH, 7.5f, 4.8f, 1.8f,
+                EtherloomTheme.shadowRgb(), EtherloomTheme.windowShadowAlpha() / 2);
+        drawRoundedCard(graphics, tx, ty, tipW, tipH, 7.5f,
+                EtherloomTheme.tooltipFill(), EtherloomTheme.tooltipBorder());
+
+        float ly = ty + padY;
+        int colPrimary = EtherloomTheme.textPrimary();
+        int colSecondary = EtherloomTheme.textSecondary();
+        for (int i = 0; i < wrapped.size(); i++) {
+            boolean primary = primaryFlags.get(i);
+            SmoothTextRenderer.drawString(graphics, wrapped.get(i), tx + padX, ly, fontSize,
+                    primary && wrapped.size() > 1, primary ? colPrimary : colSecondary);
+            ly += lh;
+        }
+        RenderSystem.enableDepthTest();
+        graphics.pose().popPose();
+    }
+
     // ==================== BATCHABLE GEOMETRY APPENDERS ====================
+
+    private static void appendGradientRoundedFill(
+            BufferBuilder buf, Matrix4f mat,
+            float x, float y, float w, float h,
+            float rTL, float rTR, float rBR, float rBL,
+            int startArgb, int endArgb,
+            boolean horizontal
+    ) {
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
+        float maxR = Math.min(w, h) * 0.5f;
+        rTL = Math.min(Math.max(0.0f, rTL), maxR);
+        rTR = Math.min(Math.max(0.0f, rTR), maxR);
+        rBR = Math.min(Math.max(0.0f, rBR), maxR);
+        rBL = Math.min(Math.max(0.0f, rBL), maxR);
+
+        int n = fillRoundedPerimeter(x, y, w, h, rTL, rTR, rBR, rBL);
+        float px = pixelUnit();
+        float aaIn = px * 0.45f;
+        float aaOut = px * 0.65f;
+
+        int sa = (startArgb >>> 24) & 0xFF, sr = (startArgb >>> 16) & 0xFF, sg = (startArgb >>> 8) & 0xFF, sb = startArgb & 0xFF;
+        int ea = (endArgb >>> 24) & 0xFF, er = (endArgb >>> 16) & 0xFF, eg = (endArgb >>> 8) & 0xFF, eb = endArgb & 0xFF;
+
+        float cx = x + w * 0.5f;
+        float cy = y + h * 0.5f;
+        int ca = Math.round((sa + ea) * 0.5f);
+        int cr = Math.round((sr + er) * 0.5f);
+        int cg = Math.round((sg + eg) * 0.5f);
+        int cb = Math.round((sb + eb) * 0.5f);
+
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            float ix0 = SCRATCH_PX[i] - SCRATCH_NX[i] * aaIn;
+            float iy0 = SCRATCH_PY[i] - SCRATCH_NY[i] * aaIn;
+            float ix1 = SCRATCH_PX[j] - SCRATCH_NX[j] * aaIn;
+            float iy1 = SCRATCH_PY[j] - SCRATCH_NY[j] * aaIn;
+
+            float t0 = Mth.clamp(horizontal ? ((ix0 - x) / w) : ((iy0 - y) / h), 0.0f, 1.0f);
+            float t1 = Mth.clamp(horizontal ? ((ix1 - x) / w) : ((iy1 - y) / h), 0.0f, 1.0f);
+
+            int r0 = Math.round(Mth.lerp(t0, sr, er)), g0 = Math.round(Mth.lerp(t0, sg, eg)),
+                    b0 = Math.round(Mth.lerp(t0, sb, eb)), a0 = Math.round(Mth.lerp(t0, sa, ea));
+            int r1 = Math.round(Mth.lerp(t1, sr, er)), g1 = Math.round(Mth.lerp(t1, sg, eg)),
+                    b1 = Math.round(Mth.lerp(t1, sb, eb)), a1 = Math.round(Mth.lerp(t1, sa, ea));
+
+            buf.addVertex(mat, cx, cy, 0.0f).setColor(cr, cg, cb, ca);
+            buf.addVertex(mat, ix0, iy0, 0.0f).setColor(r0, g0, b0, a0);
+            buf.addVertex(mat, ix1, iy1, 0.0f).setColor(r1, g1, b1, a1);
+
+            float ox0 = SCRATCH_PX[i] + SCRATCH_NX[i] * aaOut;
+            float oy0 = SCRATCH_PY[i] + SCRATCH_NY[i] * aaOut;
+            float ox1 = SCRATCH_PX[j] + SCRATCH_NX[j] * aaOut;
+            float oy1 = SCRATCH_PY[j] + SCRATCH_NY[j] * aaOut;
+
+            emitQuad(buf, mat,
+                    ix0, iy0, r0, g0, b0, a0,
+                    ix1, iy1, r1, g1, b1, a1,
+                    ox1, oy1, r1, g1, b1, 0,
+                    ox0, oy0, r0, g0, b0, 0);
+        }
+    }
 
     private static void appendRoundedFill(
             BufferBuilder buf, Matrix4f mat,

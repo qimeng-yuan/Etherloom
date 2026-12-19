@@ -7,9 +7,10 @@ import net.minecraft.network.chat.Component;
 /**
  * Base {@link Screen} for all current and future Etherloom GUIs.
  * <p>
- * Automatically caps GUI redraws to {@value ThrottledGuiLayer#TARGET_FPS} FPS via an offscreen
- * {@link ThrottledGuiLayer} FBO while letting the underlying Minecraft world run at uncapped FPS,
- * and guarantees clean GPU buffer disposal when the screen closes.
+ * Renders an optional native Minecraft live frosted backdrop blur behind a strictly
+ * {@value ThrottledGuiLayer#TARGET_FPS} FPS offscreen {@link ThrottledGuiLayer} FBO so
+ * translucent acrylic glass panels stay silky-smooth without penalizing world frame rates,
+ * and guarantees clean GPU buffer disposal on close.
  */
 public abstract class ThrottledScreen extends Screen {
 
@@ -17,6 +18,14 @@ public abstract class ThrottledScreen extends Screen {
 
     protected ThrottledScreen(Component title) {
         super(title);
+    }
+
+    /**
+     * Enables the native frosted backdrop blur behind translucent acrylic glass windows.
+     * Override to return {@code false} for transparent HUD drag-position editors.
+     */
+    protected boolean useFrostedBackdrop() {
+        return true;
     }
 
     @Override
@@ -27,6 +36,12 @@ public abstract class ThrottledScreen extends Screen {
 
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (useFrostedBackdrop() && this.minecraft != null && this.minecraft.level != null) {
+            try {
+                this.renderBlurredBackground(partialTick);
+            } catch (Throwable ignored) {
+            }
+        }
         throttledLayer.renderFullScreen(
                 graphics,
                 this.width,
