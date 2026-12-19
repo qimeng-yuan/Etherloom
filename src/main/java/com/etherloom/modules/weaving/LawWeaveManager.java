@@ -8,6 +8,7 @@ import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.EnderMan;
@@ -112,6 +113,23 @@ public final class LawWeaveManager {
                 || (off.getItem() instanceof LawShuttleItem && LawShuttleItem.getConfig(off).backpackLinked());
         if (linkedHeld) {
             LawShuttleBackpackSyncPayload.sendTo(player);
+        }
+    }
+
+    /**
+     * Immediately resynchronizes veiled blocks and the {@code affects_ops} flag to every online player
+     * after a server-side config command toggles Weave Veil OP visibility.
+     */
+    public static void resyncAllVeils(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        boolean affectsOps = EtherloomConfig.isWeaveVeilAffectsOps();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            boolean canOpBypass = !affectsOps && player.hasPermissions(2);
+            int stateCode = (canOpBypass ? 1 : 0) | (affectsOps ? 2 : 0);
+            LAST_PLAYER_VISIBILITY_STATE.put(player.getUUID(), stateCode);
+            resyncVeilsForPlayer(player, affectsOps);
         }
     }
 

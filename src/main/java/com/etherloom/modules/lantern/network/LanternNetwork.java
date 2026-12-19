@@ -1,5 +1,7 @@
 package com.etherloom.modules.lantern.network;
 
+import com.etherloom.core.network.ClientPreferenceCommandPayload;
+import com.etherloom.core.network.ServerConfigSyncPayload;
 import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawShuttleControlPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
@@ -18,7 +20,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("8");
+            PayloadRegistrar registrar = event.registrar("9");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
@@ -84,6 +86,18 @@ public final class LanternNetwork {
                     LawShuttleBackpackSyncPayload.TYPE,
                     LawShuttleBackpackSyncPayload.STREAM_CODEC,
                     LawShuttleBackpackSyncPayload::handleOnClient
+            );
+
+            registrar.playToClient(
+                    ServerConfigSyncPayload.TYPE,
+                    ServerConfigSyncPayload.STREAM_CODEC,
+                    ServerConfigSyncPayload::handleOnClient
+            );
+
+            registrar.playToClient(
+                    ClientPreferenceCommandPayload.TYPE,
+                    ClientPreferenceCommandPayload.STREAM_CODEC,
+                    ClientPreferenceCommandPayload::handleOnClient
             );
         });
     }

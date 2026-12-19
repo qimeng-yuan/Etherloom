@@ -42,6 +42,19 @@ public final class EtherloomConfig {
     public static final String GUI_THEME_DAY = "day";
     public static final String GUI_THEME_NIGHT = "night";
 
+    private static volatile RemoteServerSnapshot remoteServerSnapshot = null;
+
+    private record RemoteServerSnapshot(
+            int lv1,
+            int lv2,
+            int lv3,
+            int lv4,
+            boolean amethystDetectUpgradeOres,
+            boolean skyOverflowCompressedFallback,
+            String skyLastQuarterPriority
+    ) {
+    }
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -119,7 +132,43 @@ public final class EtherloomConfig {
                 && (GUI_THEME_AUTO.equals(s) || GUI_THEME_DAY.equals(s) || GUI_THEME_NIGHT.equals(s));
     }
 
+    public static void applyRemoteServerSync(
+            int lv1,
+            int lv2,
+            int lv3,
+            int lv4,
+            boolean amethystDetectUpgradeOres,
+            boolean skyOverflowCompressedFallback,
+            String skyLastQuarterPriority
+    ) {
+        String normalizedPriority = PRIORITY_FEATHER_FIRST.equals(skyLastQuarterPriority)
+                ? PRIORITY_FEATHER_FIRST
+                : PRIORITY_COMPRESSED_FIRST;
+        remoteServerSnapshot = new RemoteServerSnapshot(
+                Mth.clamp(lv1, 1, 6400),
+                Mth.clamp(lv2, 1, 6400),
+                Mth.clamp(lv3, 1, 6400),
+                Mth.clamp(lv4, 1, 6400),
+                amethystDetectUpgradeOres,
+                skyOverflowCompressedFallback,
+                normalizedPriority
+        );
+    }
+
+    public static void clearRemoteServerSync() {
+        remoteServerSnapshot = null;
+    }
+
     public static int getUpgradeCost(int currentLevel) {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return switch (currentLevel) {
+                case 0 -> remote.lv1();
+                case 1 -> remote.lv2();
+                case 2 -> remote.lv3();
+                default -> remote.lv4();
+            };
+        }
         if (!SPEC.isLoaded()) {
             return defaultUpgradeCost(currentLevel);
         }
@@ -133,6 +182,48 @@ public final class EtherloomConfig {
         return Math.max(1, val);
     }
 
+    public static void setUpgradeCost(int currentLevel, int cost) {
+        int clamped = Mth.clamp(cost, 1, 6400);
+        if (!SPEC.isLoaded()) {
+            return;
+        }
+        ModConfigSpec.ConfigValue<Integer> target = switch (currentLevel) {
+            case 0 -> UPGRADE_COST_LV1;
+            case 1 -> UPGRADE_COST_LV2;
+            case 2 -> UPGRADE_COST_LV3;
+            default -> UPGRADE_COST_LV4;
+        };
+        if (target.get() != clamped) {
+            target.set(clamped);
+            SPEC.save();
+        }
+    }
+
+    public static void setAllUpgradeCosts(int lv1, int lv2, int lv3, int lv4) {
+        int c1 = Mth.clamp(lv1, 1, 6400);
+        int c2 = Mth.clamp(lv2, 1, 6400);
+        int c3 = Mth.clamp(lv3, 1, 6400);
+        int c4 = Mth.clamp(lv4, 1, 6400);
+        if (!SPEC.isLoaded()) {
+            return;
+        }
+        boolean changed = UPGRADE_COST_LV1.get() != c1
+                || UPGRADE_COST_LV2.get() != c2
+                || UPGRADE_COST_LV3.get() != c3
+                || UPGRADE_COST_LV4.get() != c4;
+        if (changed) {
+            UPGRADE_COST_LV1.set(c1);
+            UPGRADE_COST_LV2.set(c2);
+            UPGRADE_COST_LV3.set(c3);
+            UPGRADE_COST_LV4.set(c4);
+            SPEC.save();
+        }
+    }
+
+    public static void resetUpgradeCosts() {
+        setAllUpgradeCosts(1, 4, 16, 32);
+    }
+
     private static int defaultUpgradeCost(int currentLevel) {
         return switch (currentLevel) {
             case 0 -> 1;
@@ -144,7 +235,18 @@ public final class EtherloomConfig {
     }
 
     public static boolean isAmethystDetectUpgradeOres() {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return remote.amethystDetectUpgradeOres();
+        }
         return SPEC.isLoaded() && DEV_AMETHYST_DETECT_UPGRADE_ORES.get();
+    }
+
+    public static void setAmethystDetectUpgradeOres(boolean allow) {
+        if (SPEC.isLoaded() && DEV_AMETHYST_DETECT_UPGRADE_ORES.get() != allow) {
+            DEV_AMETHYST_DETECT_UPGRADE_ORES.set(allow);
+            SPEC.save();
+        }
     }
 
     public static int getFlightHudX() {
@@ -193,6 +295,10 @@ public final class EtherloomConfig {
     }
 
     public static boolean isSkyOverflowCompressedFallback() {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return remote.skyOverflowCompressedFallback();
+        }
         return SPEC.isLoaded() && SKY_OVERFLOW_COMPRESSED_FALLBACK.get();
     }
 
@@ -204,6 +310,10 @@ public final class EtherloomConfig {
     }
 
     public static String getSkyLastQuarterPriority() {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return remote.skyLastQuarterPriority();
+        }
         if (!SPEC.isLoaded()) {
             return PRIORITY_COMPRESSED_FIRST;
         }
@@ -250,6 +360,13 @@ public final class EtherloomConfig {
 
     public static boolean isWeaveVeilAffectsOps() {
         return SPEC.isLoaded() && WEAVE_VEIL_AFFECTS_OPS.get();
+    }
+
+    public static void setWeaveVeilAffectsOps(boolean affectsOps) {
+        if (SPEC.isLoaded() && WEAVE_VEIL_AFFECTS_OPS.get() != affectsOps) {
+            WEAVE_VEIL_AFFECTS_OPS.set(affectsOps);
+            SPEC.save();
+        }
     }
 
     public static boolean isWeaveHudEnabled() {
@@ -331,5 +448,37 @@ public final class EtherloomConfig {
         };
         setGuiThemeMode(next);
         return next;
+    }
+
+    public static void resetServerGameplayConfigs() {
+        if (!SPEC.isLoaded()) {
+            return;
+        }
+        UPGRADE_COST_LV1.set(1);
+        UPGRADE_COST_LV2.set(4);
+        UPGRADE_COST_LV3.set(16);
+        UPGRADE_COST_LV4.set(32);
+        DEV_AMETHYST_DETECT_UPGRADE_ORES.set(false);
+        WEAVE_VEIL_AFFECTS_OPS.set(false);
+        SKY_OVERFLOW_COMPRESSED_FALLBACK.set(false);
+        SKY_LAST_QUARTER_PRIORITY.set(PRIORITY_COMPRESSED_FIRST);
+        SPEC.save();
+    }
+
+    public static void resetClientUiConfigs() {
+        if (!SPEC.isLoaded()) {
+            return;
+        }
+        FLIGHT_HUD_POS_X.set(50);
+        FLIGHT_HUD_POS_Y.set(82);
+        FLIGHT_HUD_SCALE.set(100);
+        WEAVE_HUD_ENABLED.set(true);
+        WEAVE_HUD_POS_X.set(50);
+        WEAVE_HUD_POS_Y.set(56);
+        WEAVE_HUD_SCALE.set(100);
+        WEAVE_VISION_ENABLED.set(true);
+        WEAVE_VISION_MASK.set(4095);
+        GUI_THEME_MODE.set(GUI_THEME_AUTO);
+        SPEC.save();
     }
 }

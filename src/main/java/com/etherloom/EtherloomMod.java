@@ -1,6 +1,7 @@
 package com.etherloom;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.command.EtherloomCommands;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
@@ -43,6 +44,7 @@ public final class EtherloomMod {
         AccessoryCompat.initialize();
         SophisticatedBackpackCompat.initialize();
         PlayerTickBus.initialize(gameEventBus);
+        EtherloomCommands.initialize(gameEventBus);
 
         // 2. Register feature modules (order determines Creative Mode tab order)
         ModuleManager.register(new GeneralModule());

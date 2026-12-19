@@ -141,6 +141,7 @@ public final class LanternClientSetup {
 
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        EtherloomConfig.clearRemoteServerSync();
         SkyFlightHudOverlay.dispose();
         LawWeaveHudOverlay.dispose();
         LawWeaveManager.clearClientCache();
