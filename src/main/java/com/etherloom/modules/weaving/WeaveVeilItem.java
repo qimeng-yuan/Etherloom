@@ -131,6 +131,5 @@ public class WeaveVeilItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.etherloom.weave_veil.desc").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.etherloom.weave_veil.owner_hint").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.etherloom.weave_veil.op_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
