@@ -49,9 +49,7 @@ public final class EtherloomConfig {
             int lv2,
             int lv3,
             int lv4,
-            boolean amethystDetectUpgradeOres,
-            boolean skyOverflowCompressedFallback,
-            String skyLastQuarterPriority
+            boolean amethystDetectUpgradeOres
     ) {
     }
 
@@ -137,21 +135,14 @@ public final class EtherloomConfig {
             int lv2,
             int lv3,
             int lv4,
-            boolean amethystDetectUpgradeOres,
-            boolean skyOverflowCompressedFallback,
-            String skyLastQuarterPriority
+            boolean amethystDetectUpgradeOres
     ) {
-        String normalizedPriority = PRIORITY_FEATHER_FIRST.equals(skyLastQuarterPriority)
-                ? PRIORITY_FEATHER_FIRST
-                : PRIORITY_COMPRESSED_FIRST;
         remoteServerSnapshot = new RemoteServerSnapshot(
                 Mth.clamp(lv1, 1, 6400),
                 Mth.clamp(lv2, 1, 6400),
                 Mth.clamp(lv3, 1, 6400),
                 Mth.clamp(lv4, 1, 6400),
-                amethystDetectUpgradeOres,
-                skyOverflowCompressedFallback,
-                normalizedPriority
+                amethystDetectUpgradeOres
         );
     }
 
@@ -295,10 +286,6 @@ public final class EtherloomConfig {
     }
 
     public static boolean isSkyOverflowCompressedFallback() {
-        RemoteServerSnapshot remote = remoteServerSnapshot;
-        if (remote != null) {
-            return remote.skyOverflowCompressedFallback();
-        }
         return SPEC.isLoaded() && SKY_OVERFLOW_COMPRESSED_FALLBACK.get();
     }
 
@@ -310,10 +297,6 @@ public final class EtherloomConfig {
     }
 
     public static String getSkyLastQuarterPriority() {
-        RemoteServerSnapshot remote = remoteServerSnapshot;
-        if (remote != null) {
-            return remote.skyLastQuarterPriority();
-        }
         if (!SPEC.isLoaded()) {
             return PRIORITY_COMPRESSED_FIRST;
         }
@@ -460,25 +443,6 @@ public final class EtherloomConfig {
         UPGRADE_COST_LV4.set(32);
         DEV_AMETHYST_DETECT_UPGRADE_ORES.set(false);
         WEAVE_VEIL_AFFECTS_OPS.set(false);
-        SKY_OVERFLOW_COMPRESSED_FALLBACK.set(false);
-        SKY_LAST_QUARTER_PRIORITY.set(PRIORITY_COMPRESSED_FIRST);
-        SPEC.save();
-    }
-
-    public static void resetClientUiConfigs() {
-        if (!SPEC.isLoaded()) {
-            return;
-        }
-        FLIGHT_HUD_POS_X.set(50);
-        FLIGHT_HUD_POS_Y.set(82);
-        FLIGHT_HUD_SCALE.set(100);
-        WEAVE_HUD_ENABLED.set(true);
-        WEAVE_HUD_POS_X.set(50);
-        WEAVE_HUD_POS_Y.set(56);
-        WEAVE_HUD_SCALE.set(100);
-        WEAVE_VISION_ENABLED.set(true);
-        WEAVE_VISION_MASK.set(4095);
-        GUI_THEME_MODE.set(GUI_THEME_AUTO);
         SPEC.save();
     }
 }

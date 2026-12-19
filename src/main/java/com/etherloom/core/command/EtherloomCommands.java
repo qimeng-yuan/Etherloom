@@ -1,9 +1,7 @@
 package com.etherloom.core.command;
 
 import com.etherloom.core.config.EtherloomConfig;
-import com.etherloom.core.network.ClientPreferenceCommandPayload;
 import com.etherloom.core.network.ServerConfigSyncPayload;
-import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -17,13 +15,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Registers the {@code /etherloom} command suite:
+ * Registers the {@code /etherloom config} admin command (OP level 2) for server-side gameplay rules
+ * that are intentionally not exposed in player GUIs:
  * <ul>
- *   <li>{@code /etherloom config ...} (OP level 2): live server gameplay config query/edit/reset with automatic sync.</li>
- *   <li>{@code /etherloom ui ...} (all players): personal client theme, HUD, and weave vision shortcuts.</li>
+ *   <li>{@code upgradeCost}: Lv.1–Lv.4 upgrade core costs</li>
+ *   <li>{@code weaveVeilAffectsOps}: whether Weave Veil conceals blocks from OPs</li>
+ *   <li>{@code amethystUpgradeOres}: whether Amethyst lantern detects Etherloom upgrade ores</li>
  * </ul>
  */
 public final class EtherloomCommands {
@@ -89,123 +88,9 @@ public final class EtherloomCommands {
                                         .executes(ctx -> setAmethystUpgradeOres(
                                                 ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "enabled")
-                                        ))))
-                        .then(Commands.literal("skyCharging")
-                                .then(Commands.literal("priority")
-                                        .executes(ctx -> querySkyPriority(ctx.getSource()))
-                                        .then(Commands.literal(EtherloomConfig.PRIORITY_COMPRESSED_FIRST)
-                                                .executes(ctx -> setSkyPriority(ctx.getSource(), EtherloomConfig.PRIORITY_COMPRESSED_FIRST)))
-                                        .then(Commands.literal(EtherloomConfig.PRIORITY_FEATHER_FIRST)
-                                                .executes(ctx -> setSkyPriority(ctx.getSource(), EtherloomConfig.PRIORITY_FEATHER_FIRST))))
-                                .then(Commands.literal("overflowFallback")
-                                        .executes(ctx -> querySkyOverflow(ctx.getSource()))
-                                        .then(Commands.argument("enabled", BoolArgumentType.bool())
-                                                .executes(ctx -> setSkyOverflow(
-                                                        ctx.getSource(),
-                                                        BoolArgumentType.getBool(ctx, "enabled")
-                                                ))))))
-                .then(Commands.literal("ui")
-                        .then(Commands.literal("theme")
-                                .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_QUERY_THEME, 0, 0, false, ""))
-                                .then(Commands.literal(EtherloomConfig.GUI_THEME_AUTO)
-                                        .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_SET_THEME, 0, 0, false, EtherloomConfig.GUI_THEME_AUTO)))
-                                .then(Commands.literal(EtherloomConfig.GUI_THEME_DAY)
-                                        .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_SET_THEME, 0, 0, false, EtherloomConfig.GUI_THEME_DAY)))
-                                .then(Commands.literal(EtherloomConfig.GUI_THEME_NIGHT)
-                                        .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_SET_THEME, 0, 0, false, EtherloomConfig.GUI_THEME_NIGHT))))
-                        .then(Commands.literal("flightHud")
-                                .then(Commands.literal("pos")
-                                        .then(Commands.argument("x", IntegerArgumentType.integer(0, 100))
-                                                .then(Commands.argument("y", IntegerArgumentType.integer(0, 100))
-                                                        .executes(ctx -> sendUiPref(
-                                                                ctx.getSource(),
-                                                                ClientPreferenceCommandPayload.ACTION_FLIGHT_HUD_POS,
-                                                                IntegerArgumentType.getInteger(ctx, "x"),
-                                                                IntegerArgumentType.getInteger(ctx, "y"),
-                                                                false,
-                                                                ""
-                                                        )))))
-                                .then(Commands.literal("scale")
-                                        .then(Commands.argument("scale", IntegerArgumentType.integer(50, 200))
-                                                .executes(ctx -> sendUiPref(
-                                                        ctx.getSource(),
-                                                        ClientPreferenceCommandPayload.ACTION_FLIGHT_HUD_SCALE,
-                                                        IntegerArgumentType.getInteger(ctx, "scale"),
-                                                        0,
-                                                        false,
-                                                        ""
-                                                ))))
-                                .then(Commands.literal("reset")
-                                        .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_FLIGHT_HUD_RESET, 0, 0, false, ""))))
-                        .then(Commands.literal("weaveHud")
-                                .then(Commands.literal("enabled")
-                                        .then(Commands.argument("value", BoolArgumentType.bool())
-                                                .executes(ctx -> sendUiPref(
-                                                        ctx.getSource(),
-                                                        ClientPreferenceCommandPayload.ACTION_WEAVE_HUD_ENABLED,
-                                                        0,
-                                                        0,
-                                                        BoolArgumentType.getBool(ctx, "value"),
-                                                        ""
-                                                ))))
-                                .then(Commands.literal("pos")
-                                        .then(Commands.argument("x", IntegerArgumentType.integer(0, 100))
-                                                .then(Commands.argument("y", IntegerArgumentType.integer(0, 100))
-                                                        .executes(ctx -> sendUiPref(
-                                                                ctx.getSource(),
-                                                                ClientPreferenceCommandPayload.ACTION_WEAVE_HUD_POS,
-                                                                IntegerArgumentType.getInteger(ctx, "x"),
-                                                                IntegerArgumentType.getInteger(ctx, "y"),
-                                                                false,
-                                                                ""
-                                                        )))))
-                                .then(Commands.literal("scale")
-                                        .then(Commands.argument("scale", IntegerArgumentType.integer(50, 200))
-                                                .executes(ctx -> sendUiPref(
-                                                        ctx.getSource(),
-                                                        ClientPreferenceCommandPayload.ACTION_WEAVE_HUD_SCALE,
-                                                        IntegerArgumentType.getInteger(ctx, "scale"),
-                                                        0,
-                                                        false,
-                                                        ""
-                                                ))))
-                                .then(Commands.literal("reset")
-                                        .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_WEAVE_HUD_RESET, 0, 0, false, ""))))
-                        .then(Commands.literal("weaveVision")
-                                .then(Commands.literal("enabled")
-                                        .then(Commands.argument("value", BoolArgumentType.bool())
-                                                .executes(ctx -> sendUiPref(
-                                                        ctx.getSource(),
-                                                        ClientPreferenceCommandPayload.ACTION_WEAVE_VISION_ENABLED,
-                                                        0,
-                                                        0,
-                                                        BoolArgumentType.getBool(ctx, "value"),
-                                                        ""
-                                                ))))
-                                .then(Commands.literal("all")
-                                        .executes(ctx -> sendUiPref(
-                                                ctx.getSource(),
-                                                ClientPreferenceCommandPayload.ACTION_WEAVE_VISION_MASK,
-                                                LawTrait.allTraitsBitMask(),
-                                                0,
-                                                false,
-                                                ""
-                                        )))
-                                .then(Commands.literal("none")
-                                        .executes(ctx -> sendUiPref(
-                                                ctx.getSource(),
-                                                ClientPreferenceCommandPayload.ACTION_WEAVE_VISION_MASK,
-                                                0,
-                                                0,
-                                                false,
-                                                ""
-                                        ))))
-                        .then(Commands.literal("resetAll")
-                                .executes(ctx -> sendUiPref(ctx.getSource(), ClientPreferenceCommandPayload.ACTION_RESET_ALL, 0, 0, false, ""))))
+                                        )))))
         );
     }
-
-    // ==================== /etherloom config ====================
 
     private static int listConfigs(CommandSourceStack source) {
         source.sendSuccess(() -> Component.translatable("command.etherloom.config.list.header")
@@ -224,14 +109,6 @@ public final class EtherloomCommands {
         source.sendSuccess(() -> Component.translatable(
                 "command.etherloom.config.list.amethyst_ores",
                 boolLabel(EtherloomConfig.isAmethystDetectUpgradeOres())
-        ).withStyle(ChatFormatting.AQUA), false);
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.list.sky_priority",
-                priorityLabel(EtherloomConfig.getSkyLastQuarterPriority())
-        ).withStyle(ChatFormatting.AQUA), false);
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.list.sky_overflow",
-                boolLabel(EtherloomConfig.isSkyOverflowCompressedFallback())
         ).withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
@@ -332,71 +209,12 @@ public final class EtherloomCommands {
         return 1;
     }
 
-    private static int querySkyPriority(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.sky_priority.current",
-                priorityLabel(EtherloomConfig.getSkyLastQuarterPriority())
-        ).withStyle(ChatFormatting.AQUA), false);
-        return 1;
-    }
-
-    private static int setSkyPriority(CommandSourceStack source, String priority) {
-        EtherloomConfig.setSkyLastQuarterPriority(priority);
-        syncServerConfig(source.getServer());
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.sky_priority.set",
-                priorityLabel(EtherloomConfig.getSkyLastQuarterPriority())
-        ).withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
-    private static int querySkyOverflow(CommandSourceStack source) {
-        boolean val = EtherloomConfig.isSkyOverflowCompressedFallback();
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.sky_overflow.current",
-                boolLabel(val)
-        ).withStyle(ChatFormatting.AQUA), false);
-        return val ? 1 : 0;
-    }
-
-    private static int setSkyOverflow(CommandSourceStack source, boolean enabled) {
-        EtherloomConfig.setSkyOverflowCompressedFallback(enabled);
-        syncServerConfig(source.getServer());
-        source.sendSuccess(() -> Component.translatable(
-                "command.etherloom.config.sky_overflow.set",
-                boolLabel(enabled)
-        ).withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
     private static int resetAllServerConfigs(CommandSourceStack source) {
         EtherloomConfig.resetServerGameplayConfigs();
         syncServerConfig(source.getServer());
         LawWeaveManager.resyncAllVeils(source.getServer());
         source.sendSuccess(() -> Component.translatable("command.etherloom.config.reset_all")
                 .withStyle(ChatFormatting.GREEN), true);
-        return 1;
-    }
-
-    // ==================== /etherloom ui ====================
-
-    private static int sendUiPref(
-            CommandSourceStack source,
-            byte action,
-            int arg1,
-            int arg2,
-            boolean flag,
-            String text
-    ) {
-        ServerPlayer player = source.getPlayer();
-        if (player == null) {
-            source.sendFailure(Component.translatable("command.etherloom.ui.player_only"));
-            return 0;
-        }
-        PacketDistributor.sendToPlayer(
-                player,
-                new ClientPreferenceCommandPayload(action, arg1, arg2, flag, text)
-        );
         return 1;
     }
 
@@ -408,13 +226,5 @@ public final class EtherloomCommands {
 
     private static Component boolLabel(boolean value) {
         return Component.translatable(value ? "command.etherloom.value.on" : "command.etherloom.value.off");
-    }
-
-    private static Component priorityLabel(String priority) {
-        return Component.translatable(
-                EtherloomConfig.PRIORITY_FEATHER_FIRST.equals(priority)
-                        ? "gui.etherloom.sky.priority_feather"
-                        : "gui.etherloom.sky.priority_compressed"
-        );
     }
 }

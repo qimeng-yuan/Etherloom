@@ -66,7 +66,41 @@ public final class LanternDomainTicker {
     private static final ResourceLocation LANTERN_FLIGHT_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_sky_flight");
     private static final Map<UUID, Long> LAST_SKY_CHARGE_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, SkyChargePrefs> PLAYER_SKY_CHARGE_PREFS = new ConcurrentHashMap<>();
     private static final Map<UUID, Map<UUID, Long>> LAST_POTION_ENEMY_PULSE = new ConcurrentHashMap<>();
+
+    public record SkyChargePrefs(boolean allowCompressedOverflowFallback, boolean featherFirst) {
+    }
+
+    public static void setPlayerSkyChargePrefs(UUID playerId, boolean allowOverflow, String priority) {
+        boolean featherFirst = EtherloomConfig.PRIORITY_FEATHER_FIRST.equals(priority);
+        PLAYER_SKY_CHARGE_PREFS.put(playerId, new SkyChargePrefs(allowOverflow, featherFirst));
+    }
+
+    public static void setPlayerSkyOverflowFallback(UUID playerId, boolean allowOverflow) {
+        PLAYER_SKY_CHARGE_PREFS.compute(playerId, (id, existing) ->
+                new SkyChargePrefs(allowOverflow, existing != null && existing.featherFirst()));
+    }
+
+    public static void setPlayerSkyLastQuarterPriority(UUID playerId, String priority) {
+        boolean featherFirst = EtherloomConfig.PRIORITY_FEATHER_FIRST.equals(priority);
+        PLAYER_SKY_CHARGE_PREFS.compute(playerId, (id, existing) ->
+                new SkyChargePrefs(existing != null && existing.allowCompressedOverflowFallback(), featherFirst));
+    }
+
+    private static SkyChargePrefs getPlayerSkyChargePrefs(ServerPlayer player) {
+        SkyChargePrefs prefs = PLAYER_SKY_CHARGE_PREFS.get(player.getUUID());
+        if (prefs != null) {
+            return prefs;
+        }
+        if (player.server.isSingleplayer()) {
+            return new SkyChargePrefs(
+                    EtherloomConfig.isSkyOverflowCompressedFallback(),
+                    EtherloomConfig.isSkyLastQuarterFeatherFirst()
+            );
+        }
+        return new SkyChargePrefs(false, false);
+    }
 
     private LanternDomainTicker() {
     }
@@ -78,11 +112,15 @@ public final class LanternDomainTicker {
         gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             UUID id = event.getEntity().getUUID();
             LAST_SKY_CHARGE_TICK.remove(id);
+            PLAYER_SKY_CHARGE_PREFS.remove(id);
             LAST_POTION_ENEMY_PULSE.remove(id);
         });
 
         gameEventBus.addListener(EventPriority.HIGH, BlockEvent.FarmlandTrampleEvent.class, LanternDomainTicker::onFarmlandTrample);
-        gameEventBus.addListener(ServerStoppingEvent.class, event -> LanternPedestalBlockEntity.clearServerTracking());
+        gameEventBus.addListener(ServerStoppingEvent.class, event -> {
+            PLAYER_SKY_CHARGE_PREFS.clear();
+            LanternPedestalBlockEntity.clearServerTracking();
+        });
     }
 
     private static void onFarmlandTrample(BlockEvent.FarmlandTrampleEvent event) {
@@ -466,8 +504,9 @@ public final class LanternDomainTicker {
 
         // Last 25% (>= 75%)
         boolean wouldOverflow = curTicks + SkyDomainFuel.TICKS_PER_COMPRESSED_FEATHER > maxTicks;
-        boolean allowOverflowFallback = EtherloomConfig.isSkyOverflowCompressedFallback();
-        boolean featherFirst = EtherloomConfig.isSkyLastQuarterFeatherFirst();
+        SkyChargePrefs prefs = getPlayerSkyChargePrefs(player);
+        boolean allowOverflowFallback = prefs.allowCompressedOverflowFallback();
+        boolean featherFirst = prefs.featherFirst();
 
         if (featherFirst) {
             if (hasFeather) {

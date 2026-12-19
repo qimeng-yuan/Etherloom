@@ -9,6 +9,7 @@ import com.etherloom.modules.general.SoulstoneCharmItem;
 import com.etherloom.modules.lantern.block.LanternBlocks;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.network.OpenLanternGuiPayload;
+import com.etherloom.modules.lantern.network.SkyChargePrefsSyncPayload;
 import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.ShuttleBackpackStockCache;
@@ -63,6 +64,10 @@ public final class LanternClientSetup {
             "key.categories.etherloom"
     );
 
+    private static boolean skyPrefsSynced = false;
+    private static boolean lastSentSkyOverflow = false;
+    private static String lastSentSkyPriority = EtherloomConfig.PRIORITY_COMPRESSED_FIRST;
+
     private LanternClientSetup() {
     }
 
@@ -102,7 +107,21 @@ public final class LanternClientSetup {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null) {
+        if (minecraft.player == null) {
+            return;
+        }
+        // Sync this player's personal Sky charging preferences on join and whenever changed in config
+        if (!skyPrefsSynced || (minecraft.player.tickCount % 20) == 0) {
+            boolean curOverflow = EtherloomConfig.isSkyOverflowCompressedFallback();
+            String curPriority = EtherloomConfig.getSkyLastQuarterPriority();
+            if (!skyPrefsSynced || curOverflow != lastSentSkyOverflow || !curPriority.equals(lastSentSkyPriority)) {
+                skyPrefsSynced = true;
+                lastSentSkyOverflow = curOverflow;
+                lastSentSkyPriority = curPriority;
+                PacketDistributor.sendToServer(new SkyChargePrefsSyncPayload(curOverflow, curPriority));
+            }
+        }
+        if (minecraft.screen != null) {
             return;
         }
         while (OPEN_LANTERN_GUI_KEY.consumeClick()) {
@@ -141,6 +160,7 @@ public final class LanternClientSetup {
 
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        skyPrefsSynced = false;
         EtherloomConfig.clearRemoteServerSync();
         SkyFlightHudOverlay.dispose();
         LawWeaveHudOverlay.dispose();

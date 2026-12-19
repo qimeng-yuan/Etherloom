@@ -3,7 +3,6 @@ package com.etherloom.modules.lantern.domain;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
-import com.etherloom.core.network.ServerConfigSyncPayload;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.component.EtherAmalgamComponent;
@@ -1020,19 +1019,13 @@ public final class LanternGuiController {
     }
 
     private static String handleSetSkyOverflowFallback(ServerPlayer player, boolean allow) {
-        if (player.server.isSingleplayer() || player.hasPermissions(2)) {
-            EtherloomConfig.setSkyOverflowCompressedFallback(allow);
-            ServerConfigSyncPayload.broadcastAll();
-        }
+        LanternDomainTicker.setPlayerSkyOverflowFallback(player.getUUID(), allow);
         playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, allow ? 1.12f : 0.92f);
         return "";
     }
 
     private static String handleSetSkyLastQuarterPriority(ServerPlayer player, String priority) {
-        if (player.server.isSingleplayer() || player.hasPermissions(2)) {
-            EtherloomConfig.setSkyLastQuarterPriority(priority);
-            ServerConfigSyncPayload.broadcastAll();
-        }
+        LanternDomainTicker.setPlayerSkyLastQuarterPriority(player.getUUID(), priority);
         playSound(player, EtherloomSounds.UI_CLICK.get(), 0.55f, 1.06f);
         return "";
     }
