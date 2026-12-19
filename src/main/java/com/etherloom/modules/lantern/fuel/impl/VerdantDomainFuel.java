@@ -173,9 +173,12 @@ public final class VerdantDomainFuel implements LanternFuelType {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, px, py, pz, 1, 0.45, 0.25, 0.45, 0.01);
         }
 
-        // 1. Crop & Sapling Growth Acceleration (strictly pedestal-only)
+        // 1. Crop & Sapling Growth Acceleration (strictly pedestal-only; 3-of-5 cadence = exact 60% overall rate)
         if (isPedestal && verdant.growthEnabled()) {
-            tickGrowthBoost(level, origin, radius, lvl);
+            long growthStep = Math.floorDiv(serverTick, 5L);
+            if (Math.floorMod(growthStep, 5L) < 3L) {
+                tickGrowthBoost(level, origin, radius, lvl);
+            }
         }
 
         // 2. Gentle Hunger & Saturation Restoration (active both worn & on pedestal)
