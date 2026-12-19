@@ -7,6 +7,7 @@ import com.etherloom.modules.weaving.WeavingItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -29,9 +30,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,23 +72,24 @@ public final class EtherloomJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         // 1. Dynamic crafting recipes (Ether Amalgam, Auto-Refuel, Omni Fusions, Backpack Module, Crafting Fueling)
-        List<RecipeHolder<CraftingRecipe>> craftingShowcases = new ArrayList<>();
+        List<CraftingRecipe> craftingShowcases = new ArrayList<>();
         for (EtherloomRecipeShowcase.DynamicCraftingEntry entry : EtherloomRecipeShowcase.buildDynamicCraftingRecipes()) {
             NonNullList<Ingredient> ingredients = NonNullList.create();
             for (List<ItemStack> variants : entry.inputs()) {
-                if (variants.size() == 1 && !variants.getFirst().getComponentsPatch().isEmpty()) {
-                    ingredients.add(DataComponentIngredient.of(false, variants.getFirst()));
+                if (variants.size() == 1 && variants.get(0).hasTag()) {
+                    ingredients.add(StrictNBTIngredient.of(variants.get(0)));
                 } else {
                     ingredients.add(Ingredient.of(variants.toArray(ItemStack[]::new)));
                 }
             }
             ShapelessRecipe recipe = new ShapelessRecipe(
+                    entry.id(),
                     "etherloom_showcase",
                     CraftingBookCategory.MISC,
                     entry.output().copy(),
                     ingredients
             );
-            craftingShowcases.add(new RecipeHolder<>(entry.id(), recipe));
+            craftingShowcases.add(recipe);
         }
         registration.addRecipes(RecipeTypes.CRAFTING, craftingShowcases);
 
@@ -117,11 +118,13 @@ public final class EtherloomJeiPlugin implements IModPlugin {
 
         private static final int WIDTH = 166;
         private static final int HEIGHT = 56;
+        private final IDrawable background;
         private final IDrawable icon;
         private final IDrawable slotDrawable;
 
         PedestalCategory(IGuiHelper guiHelper) {
-            this.icon = guiHelper.createDrawableItemLike(LanternItems.LANTERN_PEDESTAL.get());
+            this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
+            this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(LanternItems.LANTERN_PEDESTAL.get()));
             this.slotDrawable = guiHelper.getSlotDrawable();
         }
 
@@ -136,13 +139,8 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         }
 
         @Override
-        public int getWidth() {
-            return WIDTH;
-        }
-
-        @Override
-        public int getHeight() {
-            return HEIGHT;
+        public IDrawable getBackground() {
+            return background;
         }
 
         @Override
@@ -186,11 +184,13 @@ public final class EtherloomJeiPlugin implements IModPlugin {
 
         private static final int WIDTH = 166;
         private static final int HEIGHT = 60;
+        private final IDrawable background;
         private final IDrawable icon;
         private final IDrawable slotDrawable;
 
         UpgradeCategory(IGuiHelper guiHelper) {
-            this.icon = guiHelper.createDrawableItemLike(LanternItems.ASTRAL_UPGRADE_CORE.get());
+            this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
+            this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(LanternItems.ASTRAL_UPGRADE_CORE.get()));
             this.slotDrawable = guiHelper.getSlotDrawable();
         }
 
@@ -205,13 +205,8 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         }
 
         @Override
-        public int getWidth() {
-            return WIDTH;
-        }
-
-        @Override
-        public int getHeight() {
-            return HEIGHT;
+        public IDrawable getBackground() {
+            return background;
         }
 
         @Override
@@ -252,11 +247,13 @@ public final class EtherloomJeiPlugin implements IModPlugin {
 
         private static final int WIDTH = 166;
         private static final int HEIGHT = 56;
+        private final IDrawable background;
         private final IDrawable icon;
         private final IDrawable slotDrawable;
 
         LawExtractionCategory(IGuiHelper guiHelper) {
-            this.icon = guiHelper.createDrawableItemLike(WeavingItems.LAW_SHUTTLE.get());
+            this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
+            this.icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, new ItemStack(WeavingItems.LAW_SHUTTLE.get()));
             this.slotDrawable = guiHelper.getSlotDrawable();
         }
 
@@ -271,13 +268,8 @@ public final class EtherloomJeiPlugin implements IModPlugin {
         }
 
         @Override
-        public int getWidth() {
-            return WIDTH;
-        }
-
-        @Override
-        public int getHeight() {
-            return HEIGHT;
+        public IDrawable getBackground() {
+            return background;
         }
 
         @Override

@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CSC",
+    "ITI",
+    "DND"
+  ],
+  "key": {
+    "C": {
+      "item": "etherloom:soulstone_upgrade_core"
+    },
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "I": {
+      "item": "etherloom:soulstone_ingot"
+    },
+    "T": {
+      "item": "minecraft:totem_of_undying"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    }
+  },
+  "result": {
+    "item": "etherloom:soulstone_charm",
+    "count": 1
+  }
+}

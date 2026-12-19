@@ -7,10 +7,11 @@ import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -27,24 +28,24 @@ import java.util.Optional;
  */
 public class LanternFuelingRecipe extends CustomRecipe {
 
-    public LanternFuelingRecipe(CraftingBookCategory category) {
-        super(category);
+    public LanternFuelingRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer input, Level level) {
         return analyze(input) != null;
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
         FuelingMatch match = analyze(input);
         if (match == null) {
             return ItemStack.EMPTY;
         }
 
         ItemStack result = match.targetLanternItem() != null
-                ? match.lanternStack().transmuteCopy(match.targetLanternItem(), 1)
+                ? copyAsItem(match.lanternStack(), match.targetLanternItem())
                 : match.lanternStack().copyWithCount(1);
         LanternFuelComponent current = DomainLanternItem.getFuelData(result);
         LanternFuelType fuel = match.fuelType();
@@ -73,7 +74,7 @@ public class LanternFuelingRecipe extends CustomRecipe {
         return LanternRecipes.LANTERN_FUELING.get();
     }
 
-    private static FuelingMatch analyze(CraftingInput input) {
+    private static FuelingMatch analyze(CraftingContainer input) {
         ItemStack lanternStack = ItemStack.EMPTY;
         DomainLanternItem lanternItem = null;
         LanternFuelType detectedFuel = null;
@@ -81,7 +82,7 @@ public class LanternFuelingRecipe extends CustomRecipe {
         long totalAddedTicks = 0L;
         int fuelCount = 0;
 
-        for (int i = 0; i < input.size(); i++) {
+        for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;
@@ -178,6 +179,12 @@ public class LanternFuelingRecipe extends CustomRecipe {
             return null;
         }
         return new FuelingMatch(lanternStack, targetItemOpt.get(), detectedFuel, cappedAddedTicks, null);
+    }
+
+    private static ItemStack copyAsItem(ItemStack src, DomainLanternItem target) {
+        ItemStack out = new ItemStack(target, 1);
+        if (src.hasTag()) { out.setTag(src.getTag().copy()); }
+        return out;
     }
 
     private record FuelingMatch(

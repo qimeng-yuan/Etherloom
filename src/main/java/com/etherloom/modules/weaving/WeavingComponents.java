@@ -1,56 +1,53 @@
 package com.etherloom.modules.weaving;
 
-import com.etherloom.core.ModConstants;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
- * Registers NeoForge chunk {@link AttachmentType}s and item {@link DataComponentType}s
- * for the Law Weaving module.
+ * Forge 1.20.1 NBT persistence helpers and config record for {@link LawShuttleItem}.
  */
 public final class WeavingComponents {
 
-    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ModConstants.MOD_ID);
-
-    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
-            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ModConstants.MOD_ID);
-
-    public static final Supplier<AttachmentType<ChunkLawWeaveData>> CHUNK_LAW_WEAVE =
-            ATTACHMENTS.register("chunk_law_weave", () -> AttachmentType.builder(ChunkLawWeaveData::new)
-                    .serialize(ChunkLawWeaveData.CODEC)
-                    .build());
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShuttleConfig>> SHUTTLE_CONFIG =
-            DATA_COMPONENTS.registerComponentType("law_shuttle_config", builder -> builder
-                    .persistent(ShuttleConfig.CODEC)
-                    .networkSynchronized(ShuttleConfig.STREAM_CODEC)
-            );
+    private static final String KEY_SHUTTLE_CONFIG = "EtherloomShuttle";
 
     private WeavingComponents() {
     }
 
     public static void register(IEventBus modEventBus) {
-        ATTACHMENTS.register(modEventBus);
-        DATA_COMPONENTS.register(modEventBus);
+        // 1.20.1 stores shuttle config in ItemStack NBT and world law data in DimensionLawWeaveSavedData.
     }
 
-    /**
-     * Mode, quick-select wheel, backpack-link &amp; tuning settings persisted directly on each {@link LawShuttleItem}.
-     */
+    public static ShuttleConfig getShuttleConfig(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return ShuttleConfig.DEFAULT;
+        }
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(KEY_SHUTTLE_CONFIG)) {
+            return ShuttleConfig.DEFAULT;
+        }
+        Tag raw = tag.get(KEY_SHUTTLE_CONFIG);
+        if (raw == null) {
+            return ShuttleConfig.DEFAULT;
+        }
+        return ShuttleConfig.CODEC.parse(NbtOps.INSTANCE, raw).result().orElse(ShuttleConfig.DEFAULT);
+    }
+
+    public static void setShuttleConfig(ItemStack stack, ShuttleConfig config) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        ShuttleConfig effective = config == null ? ShuttleConfig.DEFAULT : config;
+        ShuttleConfig.CODEC.encodeStart(NbtOps.INSTANCE, effective).result().ifPresent(encoded ->
+                stack.getOrCreateTag().put(KEY_SHUTTLE_CONFIG, encoded));
+    }
+
     public record ShuttleConfig(
             int mode,
             String selectedTraitId,
@@ -80,31 +77,6 @@ public final class WeavingComponents {
                 Codec.BOOL.optionalFieldOf("backpack_linked", false).forGetter(ShuttleConfig::backpackLinked),
                 Codec.INT.optionalFieldOf("quick_select_mask", LawTrait.allTraitsBitMask()).forGetter(ShuttleConfig::quickSelectMask)
         ).apply(instance, ShuttleConfig::new));
-
-        public static final StreamCodec<ByteBuf, ShuttleConfig> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public ShuttleConfig decode(ByteBuf buf) {
-                FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-                int m = fbuf.readVarInt();
-                String trait = fbuf.readUtf(32);
-                boolean brush = fbuf.readBoolean();
-                boolean overlay = fbuf.readBoolean();
-                boolean backpack = fbuf.readBoolean();
-                int qsMask = fbuf.readVarInt();
-                return new ShuttleConfig(m, trait, brush, overlay, backpack, qsMask);
-            }
-
-            @Override
-            public void encode(ByteBuf buf, ShuttleConfig val) {
-                FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-                fbuf.writeVarInt(val.mode());
-                fbuf.writeUtf(val.selectedTraitId(), 32);
-                fbuf.writeBoolean(val.areaBrush3x3());
-                fbuf.writeBoolean(val.showOverlay());
-                fbuf.writeBoolean(val.backpackLinked());
-                fbuf.writeVarInt(val.quickSelectMask());
-            }
-        };
 
         public ShuttleConfig {
             mode = (mode >= 0 && mode <= 2) ? mode : MODE_WEAVE;
@@ -155,7 +127,7 @@ public final class WeavingComponents {
             int bit = trait.bitMask();
             int next = (quickSelectMask & bit) != 0 ? (quickSelectMask & ~bit) : (quickSelectMask | bit);
             if (next == 0) {
-                return this; // Always keep at least 1 law in the quick-select wheel
+                return this;
             }
             return withQuickSelectMask(next);
         }

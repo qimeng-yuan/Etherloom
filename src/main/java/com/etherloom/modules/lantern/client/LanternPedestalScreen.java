@@ -14,6 +14,7 @@ import com.etherloom.modules.lantern.domain.PedestalGuiController;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.item.PedestalPowerCoreItem;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.network.PedestalControlPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -23,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -125,7 +125,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
     }
 
     private void sendAction(PedestalGuiController.Action action, int arg1) {
-        PacketDistributor.sendToServer(new PedestalControlPayload(this.pedestalPos, action.id(), arg1));
+        LanternNetwork.sendToServer(new PedestalControlPayload(this.pedestalPos, action.id(), arg1));
     }
 
     private void sendAction(PedestalGuiController.Action action) {
@@ -275,7 +275,7 @@ public class LanternPedestalScreen extends ThrottledScreen {
         graphics.pose().popPose();
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.get(deferredTooltips.size() - 1).lines(), mouseX, mouseY, this.width, this.height, dt);
         } else {
             SmoothVectorGui.decayTooltipAnim(dt);
         }

@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "AGA",
+    "EPH",
+    "DSD"
+  ],
+  "key": {
+    "A": {
+      "item": "etherloom:astral_ingot"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "E": {
+      "item": "etherloom:ember_ingot"
+    },
+    "P": {
+      "item": "etherloom:prism_core"
+    },
+    "H": {
+      "item": "minecraft:shears"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "S": {
+      "item": "etherloom:soulstone_ingot"
+    }
+  },
+  "result": {
+    "item": "etherloom:law_shuttle",
+    "count": 1
+  }
+}

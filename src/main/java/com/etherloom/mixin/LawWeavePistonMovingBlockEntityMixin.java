@@ -3,7 +3,6 @@ package com.etherloom.mixin;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.carrier.PistonLawCarrier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -114,7 +113,7 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
     }
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    private void etherloom$saveLawMask(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    private void etherloom$saveLawMask(CompoundTag tag, CallbackInfo ci) {
         if (this.etherloom$lawMask != 0) {
             tag.putInt(ETHERLOOM$NBT_KEY, this.etherloom$lawMask);
             if (this.etherloom$veilOwner != null) {
@@ -123,8 +122,8 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
         }
     }
 
-    @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void etherloom$loadLawMask(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    @Inject(method = "load", at = @At("TAIL"))
+    private void etherloom$loadLawMask(CompoundTag tag, CallbackInfo ci) {
         this.etherloom$lawMask = tag.contains(ETHERLOOM$NBT_KEY) ? tag.getInt(ETHERLOOM$NBT_KEY) : 0;
         this.etherloom$veilOwner = tag.hasUUID(ETHERLOOM$NBT_VEIL_KEY) ? tag.getUUID(ETHERLOOM$NBT_VEIL_KEY) : null;
     }

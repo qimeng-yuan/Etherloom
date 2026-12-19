@@ -1,23 +1,18 @@
 package com.etherloom.modules.lantern.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
-/**
- * S2C payload opening or live-updating the standalone modern {@code LanternScreen}
- * with either the player's equipped lanterns or a pedestal-mounted lantern, plus server-resolved
- * Sophisticated Backpack fuel data.
- */
 public record LanternGuiSyncPayload(
         boolean openIfClosed,
         int selectedIndex,
@@ -25,44 +20,51 @@ public record LanternGuiSyncPayload(
         String feedbackKey,
         BackpackSyncData backpackSync,
         Optional<BlockPos> pedestalPos
-) implements CustomPacketPayload {
+) {
 
-    public static final Type<LanternGuiSyncPayload> TYPE = new Type<>(ModConstants.id("lantern_gui_sync"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, LanternGuiSyncPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, LanternGuiSyncPayload::openIfClosed,
-            ByteBufCodecs.VAR_INT, LanternGuiSyncPayload::selectedIndex,
-            ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()), LanternGuiSyncPayload::equippedLanterns,
-            ByteBufCodecs.STRING_UTF8, LanternGuiSyncPayload::feedbackKey,
-            BackpackSyncData.STREAM_CODEC, LanternGuiSyncPayload::backpackSync,
-            ByteBufCodecs.optional(BlockPos.STREAM_CODEC), LanternGuiSyncPayload::pedestalPos,
-            LanternGuiSyncPayload::new
-    );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static void encode(LanternGuiSyncPayload msg, FriendlyByteBuf buf) {
+        buf.writeBoolean(msg.openIfClosed());
+        buf.writeVarInt(msg.selectedIndex());
+        buf.writeVarInt(msg.equippedLanterns().size());
+        for (ItemStack s : msg.equippedLanterns()) {
+            buf.writeItem(s == null ? ItemStack.EMPTY : s);
+        }
+        buf.writeUtf(msg.feedbackKey() == null ? "" : msg.feedbackKey(), 256);
+        BackpackSyncData.encode(msg.backpackSync(), buf);
+        buf.writeOptional(msg.pedestalPos(), FriendlyByteBuf::writeBlockPos);
     }
 
-    public static void handleOnClient(LanternGuiSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> LanternClientHandlers.handleGuiSync(payload));
+    public static LanternGuiSyncPayload decode(FriendlyByteBuf buf) {
+        boolean open = buf.readBoolean();
+        int sel = buf.readVarInt();
+        int cnt = Math.min(Math.max(buf.readVarInt(), 0), 64);
+        List<ItemStack> stacks = new ArrayList<>(cnt);
+        for (int i = 0; i < cnt; i++) {
+            stacks.add(buf.readItem());
+        }
+        String feedback = buf.readUtf(256);
+        BackpackSyncData bp = BackpackSyncData.decode(buf);
+        Optional<BlockPos> ped = buf.readOptional(FriendlyByteBuf::readBlockPos);
+        return new LanternGuiSyncPayload(open, sel, stacks, feedback, bp, ped);
     }
 
-    /**
-     * Normalized count-1 fuel sample paired with its exact server-side total count across Sophisticated Backpacks
-     * (handles Stack Upgrade counts above 99 without exceeding {@link ItemStack#STREAM_CODEC} limits).
-     */
+    public static void handle(LanternGuiSyncPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LanternClientHandlers.handleGuiSync(payload)));
+        ctx.setPacketHandled(true);
+    }
+
     public record BackpackFuelEntry(ItemStack sample, int totalCount) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, BackpackFuelEntry> STREAM_CODEC = StreamCodec.composite(
-                ItemStack.OPTIONAL_STREAM_CODEC, BackpackFuelEntry::sample,
-                ByteBufCodecs.VAR_INT, BackpackFuelEntry::totalCount,
-                BackpackFuelEntry::new
-        );
+        public static void encode(BackpackFuelEntry e, FriendlyByteBuf buf) {
+            buf.writeItem(e.sample() == null ? ItemStack.EMPTY : e.sample());
+            buf.writeVarInt(e.totalCount());
+        }
+
+        public static BackpackFuelEntry decode(FriendlyByteBuf buf) {
+            return new BackpackFuelEntry(buf.readItem(), buf.readVarInt());
+        }
     }
 
-    /**
-     * Server-authoritative Sophisticated Backpacks fuel snapshot for the currently selected lantern.
-     */
     public record BackpackSyncData(
             List<BackpackFuelEntry> fuels,
             int feathers,
@@ -70,11 +72,22 @@ public record LanternGuiSyncPayload(
     ) {
         public static final BackpackSyncData EMPTY = new BackpackSyncData(List.of(), 0, 0);
 
-        public static final StreamCodec<RegistryFriendlyByteBuf, BackpackSyncData> STREAM_CODEC = StreamCodec.composite(
-                BackpackFuelEntry.STREAM_CODEC.apply(ByteBufCodecs.list()), BackpackSyncData::fuels,
-                ByteBufCodecs.VAR_INT, BackpackSyncData::feathers,
-                ByteBufCodecs.VAR_INT, BackpackSyncData::compressedFeathers,
-                BackpackSyncData::new
-        );
+        public static void encode(BackpackSyncData d, FriendlyByteBuf buf) {
+            buf.writeVarInt(d.fuels().size());
+            for (BackpackFuelEntry e : d.fuels()) {
+                BackpackFuelEntry.encode(e, buf);
+            }
+            buf.writeVarInt(d.feathers());
+            buf.writeVarInt(d.compressedFeathers());
+        }
+
+        public static BackpackSyncData decode(FriendlyByteBuf buf) {
+            int cnt = Math.min(Math.max(buf.readVarInt(), 0), 256);
+            List<BackpackFuelEntry> fuels = new ArrayList<>(cnt);
+            for (int i = 0; i < cnt; i++) {
+                fuels.add(BackpackFuelEntry.decode(buf));
+            }
+            return new BackpackSyncData(fuels, buf.readVarInt(), buf.readVarInt());
+        }
     }
 }

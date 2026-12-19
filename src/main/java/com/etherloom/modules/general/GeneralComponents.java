@@ -1,32 +1,39 @@
 package com.etherloom.modules.general;
 
-import com.etherloom.core.ModConstants;
-import com.mojang.serialization.Codec;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
- * Data Components owned by the General / Core module.
+ * Forge 1.20.1 ItemStack NBT helper for the General / Core module.
  */
 public final class GeneralComponents {
 
-    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
-            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ModConstants.MOD_ID);
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SOULSTONE_CHARM_CHARGE =
-            DATA_COMPONENTS.registerComponentType("soulstone_charm_charge", builder -> builder
-                    .persistent(Codec.INT)
-                    .networkSynchronized(ByteBufCodecs.VAR_INT)
-            );
+    private static final String KEY_SOULSTONE_CHARGE = "EtherloomSoulCharge";
 
     private GeneralComponents() {
     }
 
     public static void register(IEventBus modEventBus) {
-        DATA_COMPONENTS.register(modEventBus);
+        // 1.20.1 uses ItemStack NBT directly.
+    }
+
+    public static int getSoulstoneCharge(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        return tag != null ? tag.getInt(KEY_SOULSTONE_CHARGE) : 0;
+    }
+
+    public static void setSoulstoneCharge(ItemStack stack, int charge) {
+        if (charge <= 0) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove(KEY_SOULSTONE_CHARGE);
+                if (tag.isEmpty()) {
+                    stack.setTag(null);
+                }
+            }
+        } else {
+            stack.getOrCreateTag().putInt(KEY_SOULSTONE_CHARGE, charge);
+        }
     }
 }

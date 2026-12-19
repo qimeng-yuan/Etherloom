@@ -7,7 +7,6 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -137,7 +136,8 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
             method = "removeBlocksFromWorld",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;removeBlockEntity(Lnet/minecraft/core/BlockPos;)V"
+                    target = "Lnet/minecraft/world/level/Level;removeBlockEntity(Lnet/minecraft/core/BlockPos;)V",
+                    remap = true
             ),
             remap = false
     )
@@ -189,7 +189,6 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
 
     @Inject(method = "writeNBT", at = @At("RETURN"), remap = false)
     private void etherloom$writeLawsToNBT(
-            HolderLookup.Provider registries,
             boolean spawnPacket,
             CallbackInfoReturnable<CompoundTag> cir
     ) {

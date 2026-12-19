@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
@@ -96,7 +95,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendRoundedFill(buf, mat, x, y, w, h, rTL, rTR, rBR, rBL, argb);
         endColorMesh(buf);
     }
@@ -124,7 +123,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendRoundedStroke(buf, mat, x, y, w, h, rTL, rTR, rBR, rBL, thickness, argb);
         endColorMesh(buf);
     }
@@ -143,7 +142,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendSoftShadow(buf, mat, x, y, w, h, radius, spread, offsetY, shadowRgb, maxAlpha);
         endColorMesh(buf);
     }
@@ -163,7 +162,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, fillArgb);
         appendRoundedStroke(buf, mat, x, y, w, h, radius, radius, radius, radius, Math.max(0.55f, pixelUnit()), borderArgb);
         endColorMesh(buf);
@@ -176,7 +175,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendFillCircle(buf, mat, cx, cy, radius, argb);
         endColorMesh(buf);
     }
@@ -188,7 +187,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendStrokeCircle(buf, mat, cx, cy, radius, thickness, argb);
         endColorMesh(buf);
     }
@@ -200,7 +199,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendLine(buf, mat, x1, y1, x2, y2, thickness, argb);
         endColorMesh(buf);
     }
@@ -216,7 +215,7 @@ public final class SmoothVectorGui {
 
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         emitQuad(buf, mat,
                 x, y, r, g, b, a,
                 x + w, y, r, g, b, a,
@@ -233,7 +232,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendLine(buf, mat, cx - halfSize, cy - halfSize, cx + halfSize, cy + halfSize, thickness, argb);
         appendLine(buf, mat, cx + halfSize, cy - halfSize, cx - halfSize, cy + halfSize, thickness, argb);
         endColorMesh(buf);
@@ -247,7 +246,7 @@ public final class SmoothVectorGui {
         float d = radius * 0.72f;
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendStrokeCircle(buf, mat, cx - 0.6f, cy - 0.6f, radius, t, argb);
         appendLine(buf, mat, cx - 0.6f + d, cy - 0.6f + d, cx + radius + 1.6f, cy + radius + 1.6f, t * 1.1f, argb);
         endColorMesh(buf);
@@ -260,7 +259,7 @@ public final class SmoothVectorGui {
         float t = Math.max(0.85f, pixelUnit() * 1.6f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendLine(buf, mat, cx - halfSize, cy, cx + halfSize, cy, t, argb);
         appendLine(buf, mat, cx, cy - halfSize, cx, cy + halfSize, t, argb);
         endColorMesh(buf);
@@ -274,7 +273,7 @@ public final class SmoothVectorGui {
     public static void drawInfoIcon(GuiGraphics graphics, float cx, float cy, float radius, int bgArgb, int fgArgb) {
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendFillCircle(buf, mat, cx, cy, radius, bgArgb);
         appendFillCircle(buf, mat, cx, cy - radius * 0.42f, Math.max(0.65f, radius * 0.16f), fgArgb);
         float stemW = Math.max(0.9f, radius * 0.24f);
@@ -290,7 +289,7 @@ public final class SmoothVectorGui {
         float t = Math.max(0.85f, pixelUnit() * 1.7f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendLine(buf, mat, cx - size * 0.52f, cy + size * 0.05f, cx - size * 0.12f, cy + size * 0.45f, t, argb);
         appendLine(buf, mat, cx - size * 0.14f, cy + size * 0.44f, cx + size * 0.56f, cy - size * 0.42f, t, argb);
         endColorMesh(buf);
@@ -307,7 +306,7 @@ public final class SmoothVectorGui {
         float halfH = halfWidth * 0.56f;
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
 
         // Smooth almond eye contour (8 segments top + 8 segments bottom)
         int segs = 8;
@@ -359,7 +358,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendGradientRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, startArgb, endArgb, horizontal);
         endColorMesh(buf);
     }
@@ -384,7 +383,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendSoftShadow(buf, mat, x, y, w, h, radius, 10.5f, 3.2f, shadowRgb, shadowAlpha);
         appendGradientRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, topFillArgb, bottomFillArgb, false);
         // Subtle specular frosted sheen along top strip
@@ -413,7 +412,7 @@ public final class SmoothVectorGui {
         }
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendSoftShadow(buf, mat, x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f, radius, 3.0f, 1.1f,
                 EtherloomTheme.shadowRgb(), EtherloomTheme.cardShadowAlpha());
         appendRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, fillArgb);
@@ -441,7 +440,7 @@ public final class SmoothVectorGui {
         float clamped = Mth.clamp(progress, 0.0f, 1.0f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
 
         // Background full ring track
         appendStrokeCircle(buf, mat, cx, cy, radius, thickness, trackArgb);
@@ -519,7 +518,7 @@ public final class SmoothVectorGui {
         float rayT = Math.max(0.75f, pixelUnit() * 1.35f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendFillCircle(buf, mat, cx, cy, radius * 0.56f, argb);
         float inner = radius * 0.85f;
         float outer = radius * 1.28f;
@@ -542,7 +541,7 @@ public final class SmoothVectorGui {
         float t = Math.max(0.95f, radius * 0.36f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         int segs = 16;
         double start = Math.PI * 0.28;
         double end = Math.PI * 1.72;
@@ -573,7 +572,7 @@ public final class SmoothVectorGui {
         float stroke = Math.max(0.8f, pixelUnit() * 1.45f);
         beginColorMesh(graphics);
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = beginTriangles();
         appendStrokeCircle(buf, mat, cx, cy, radius, stroke, argb);
 
         // Filled left semicircle
@@ -583,9 +582,9 @@ public final class SmoothVectorGui {
         for (int i = 0; i < halfSegs; i++) {
             double a0 = Math.PI * 0.5 + Math.PI * (i / (double) halfSegs);
             double a1 = Math.PI * 0.5 + Math.PI * ((i + 1) / (double) halfSegs);
-            buf.addVertex(mat, cx, cy, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, cx + (float) Math.cos(a0) * innerR, cy + (float) Math.sin(a0) * innerR, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, cx + (float) Math.cos(a1) * innerR, cy + (float) Math.sin(a1) * innerR, 0.0f).setColor(r, g, b, a);
+            buf.vertex(mat, cx, cy, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, cx + (float) Math.cos(a0) * innerR, cy + (float) Math.sin(a0) * innerR, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, cx + (float) Math.cos(a1) * innerR, cy + (float) Math.sin(a1) * innerR, 0.0f).color(r, g, b, a).endVertex();
         }
         endColorMesh(buf);
     }
@@ -759,9 +758,9 @@ public final class SmoothVectorGui {
             int r1 = Math.round(Mth.lerp(t1, sr, er)), g1 = Math.round(Mth.lerp(t1, sg, eg)),
                     b1 = Math.round(Mth.lerp(t1, sb, eb)), a1 = Math.round(Mth.lerp(t1, sa, ea));
 
-            buf.addVertex(mat, cx, cy, 0.0f).setColor(cr, cg, cb, ca);
-            buf.addVertex(mat, ix0, iy0, 0.0f).setColor(r0, g0, b0, a0);
-            buf.addVertex(mat, ix1, iy1, 0.0f).setColor(r1, g1, b1, a1);
+            buf.vertex(mat, cx, cy, 0.0f).color(cr, cg, cb, ca).endVertex();
+            buf.vertex(mat, ix0, iy0, 0.0f).color(r0, g0, b0, a0).endVertex();
+            buf.vertex(mat, ix1, iy1, 0.0f).color(r1, g1, b1, a1).endVertex();
 
             float ox0 = SCRATCH_PX[i] + SCRATCH_NX[i] * aaOut;
             float oy0 = SCRATCH_PY[i] + SCRATCH_NY[i] * aaOut;
@@ -810,9 +809,9 @@ public final class SmoothVectorGui {
             float ix1 = SCRATCH_PX[j] - SCRATCH_NX[j] * aaIn;
             float iy1 = SCRATCH_PY[j] - SCRATCH_NY[j] * aaIn;
 
-            buf.addVertex(mat, cx, cy, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, ix0, iy0, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, ix1, iy1, 0.0f).setColor(r, g, b, a);
+            buf.vertex(mat, cx, cy, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, ix0, iy0, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, ix1, iy1, 0.0f).color(r, g, b, a).endVertex();
 
             float ox0 = SCRATCH_PX[i] + SCRATCH_NX[i] * aaOut;
             float oy0 = SCRATCH_PY[i] + SCRATCH_NY[i] * aaOut;
@@ -945,9 +944,9 @@ public final class SmoothVectorGui {
             float ox0 = cx + c0 * rOut, oy0 = cy + s0 * rOut;
             float ox1 = cx + c1 * rOut, oy1 = cy + s1 * rOut;
 
-            buf.addVertex(mat, cx, cy, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, ix0, iy0, 0.0f).setColor(r, g, b, a);
-            buf.addVertex(mat, ix1, iy1, 0.0f).setColor(r, g, b, a);
+            buf.vertex(mat, cx, cy, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, ix0, iy0, 0.0f).color(r, g, b, a).endVertex();
+            buf.vertex(mat, ix1, iy1, 0.0f).color(r, g, b, a).endVertex();
 
             emitQuad(buf, mat,
                     ix0, iy0, r, g, b, a,
@@ -1051,8 +1050,14 @@ public final class SmoothVectorGui {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
     }
 
+    private static BufferBuilder beginTriangles() {
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        return buf;
+    }
+
     private static void endColorMesh(BufferBuilder buf) {
-        MeshData mesh = buf.build();
+        BufferBuilder.RenderedBuffer mesh = buf.endOrDiscardIfEmpty();
         if (mesh != null) {
             BufferUploader.drawWithShader(mesh);
         }
@@ -1067,13 +1072,13 @@ public final class SmoothVectorGui {
             float x2, float y2, int r2, int g2, int b2, int a2,
             float x3, float y3, int r3, int g3, int b3, int a3
     ) {
-        buf.addVertex(mat, x0, y0, 0.0f).setColor(r0, g0, b0, a0);
-        buf.addVertex(mat, x1, y1, 0.0f).setColor(r1, g1, b1, a1);
-        buf.addVertex(mat, x2, y2, 0.0f).setColor(r2, g2, b2, a2);
+        buf.vertex(mat, x0, y0, 0.0f).color(r0, g0, b0, a0).endVertex();
+        buf.vertex(mat, x1, y1, 0.0f).color(r1, g1, b1, a1).endVertex();
+        buf.vertex(mat, x2, y2, 0.0f).color(r2, g2, b2, a2).endVertex();
 
-        buf.addVertex(mat, x0, y0, 0.0f).setColor(r0, g0, b0, a0);
-        buf.addVertex(mat, x2, y2, 0.0f).setColor(r2, g2, b2, a2);
-        buf.addVertex(mat, x3, y3, 0.0f).setColor(r3, g3, b3, a3);
+        buf.vertex(mat, x0, y0, 0.0f).color(r0, g0, b0, a0).endVertex();
+        buf.vertex(mat, x2, y2, 0.0f).color(r2, g2, b2, a2).endVertex();
+        buf.vertex(mat, x3, y3, 0.0f).color(r3, g3, b3, a3).endVertex();
     }
 
     private static int fillRoundedPerimeter(

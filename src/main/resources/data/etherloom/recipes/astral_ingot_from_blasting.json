@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 1.0,
+  "ingredient": [
+    { "item": "etherloom:raw_astral_crystal" },
+    { "item": "etherloom:astral_ore" },
+    { "item": "etherloom:deepslate_astral_ore" }
+  ],
+  "result": "etherloom:astral_ingot"
+}

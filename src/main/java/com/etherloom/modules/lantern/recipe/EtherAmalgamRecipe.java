@@ -6,11 +6,12 @@ import com.etherloom.modules.lantern.fuel.LanternFuelType;
 import com.etherloom.modules.lantern.fuel.impl.OmniDomainFuel;
 import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -34,17 +35,17 @@ import java.util.Set;
  */
 public class EtherAmalgamRecipe extends CustomRecipe {
 
-    public EtherAmalgamRecipe(CraftingBookCategory category) {
-        super(category);
+    public EtherAmalgamRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer input, Level level) {
         return analyze(input) != null;
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
         AmalgamMatch match = analyze(input);
         if (match == null) {
             return ItemStack.EMPTY;
@@ -62,7 +63,7 @@ public class EtherAmalgamRecipe extends CustomRecipe {
         return LanternRecipes.ETHER_AMALGAM_CRAFTING.get();
     }
 
-    private static AmalgamMatch analyze(CraftingInput input) {
+    private static AmalgamMatch analyze(CraftingContainer input) {
         Set<String> effects = new LinkedHashSet<>();
         long totalTicks = 0L;
         int totalItems = 0;
@@ -70,7 +71,7 @@ public class EtherAmalgamRecipe extends CustomRecipe {
         int baseFuelCount = 0;
         boolean allAmethyst = true;
 
-        for (int i = 0; i < input.size(); i++) {
+        for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;
@@ -115,7 +116,7 @@ public class EtherAmalgamRecipe extends CustomRecipe {
         }
 
         // Preserve vanilla 2x2 Amethyst Block crafting recipe
-        if (allAmethyst && totalItems == 4 && input.width() == 2 && input.height() == 2) {
+        if (allAmethyst && totalItems == 4 && input.getWidth() == 2 && input.getHeight() == 2) {
             return null;
         }
 

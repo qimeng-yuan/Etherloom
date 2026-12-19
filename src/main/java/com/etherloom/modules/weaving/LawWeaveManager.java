@@ -2,6 +2,7 @@ package com.etherloom.modules.weaving;
 
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
@@ -20,17 +21,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.event.level.ChunkWatchEvent;
-import net.neoforged.neoforge.event.level.ExplosionEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityMobGriefingEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.ChunkWatchEvent;
+import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -72,27 +73,29 @@ public final class LawWeaveManager {
     }
 
     public static void registerGameEvents(IEventBus gameEventBus) {
-        gameEventBus.addListener(ChunkEvent.Load.class, LawWeaveManager::onChunkLoad);
-        gameEventBus.addListener(ChunkEvent.Unload.class, LawWeaveManager::onChunkUnload);
-        gameEventBus.addListener(ChunkWatchEvent.Sent.class, LawWeaveManager::onChunkWatchSent);
-        gameEventBus.addListener(EventPriority.HIGH, ExplosionEvent.Detonate.class, LawWeaveManager::onExplosionDetonate);
-        gameEventBus.addListener(EventPriority.NORMAL, BlockEvent.BreakEvent.class, LawWeaveManager::onBlockBreak);
-        gameEventBus.addListener(EventPriority.NORMAL, EntityMobGriefingEvent.class, LawWeaveManager::onEndermanGrief);
-        gameEventBus.addListener(PlayerTickEvent.Post.class, LawWeaveManager::onPlayerTick);
-        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, ChunkEvent.Load.class, LawWeaveManager::onChunkLoad);
+        gameEventBus.addListener(EventPriority.NORMAL, false, ChunkEvent.Unload.class, LawWeaveManager::onChunkUnload);
+        gameEventBus.addListener(EventPriority.NORMAL, false, ChunkWatchEvent.Watch.class, LawWeaveManager::onChunkWatchSent);
+        gameEventBus.addListener(EventPriority.HIGH, false, ExplosionEvent.Detonate.class, LawWeaveManager::onExplosionDetonate);
+        gameEventBus.addListener(EventPriority.NORMAL, false, BlockEvent.BreakEvent.class, LawWeaveManager::onBlockBreak);
+        gameEventBus.addListener(EventPriority.NORMAL, false, EntityMobGriefingEvent.class, LawWeaveManager::onEndermanGrief);
+        gameEventBus.addListener(EventPriority.NORMAL, false, TickEvent.PlayerTickEvent.class, LawWeaveManager::onPlayerTick);
+        gameEventBus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             if (event.getEntity() != null) {
                 LAST_PLAYER_VISIBILITY_STATE.remove(event.getEntity().getUUID());
             }
         });
-        gameEventBus.addListener(ServerStoppingEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, ServerStoppingEvent.class, event -> {
             SERVER_CACHE.clear();
             SERVER_VEIL_CACHE.clear();
             LAST_PLAYER_VISIBILITY_STATE.clear();
         });
     }
 
-    private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || (player.tickCount % 20) != 0) {
+    private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END
+                || !(event.player instanceof ServerPlayer player)
+                || (player.tickCount % 20) != 0) {
             return;
         }
         // Live resync whenever OP permissions or weaving_veil.affects_ops config changes
@@ -138,7 +141,7 @@ public final class LawWeaveManager {
             return;
         }
         // Always update the client's server-synced affectsOps flag (used by Create contraption overlays)
-        PacketDistributor.sendToPlayer(
+        LanternNetwork.sendToPlayer(
                 player,
                 new LawWeaveBlockSyncPayload(BlockPos.ZERO, CONFIG_ONLY_MASK_SENTINEL, VEIL_NONE, affectsOps)
         );
@@ -166,7 +169,7 @@ public final class LawWeaveManager {
                 continue;
             }
             byte veilState = computeVeilStateFor(player, entry.getValue());
-            PacketDistributor.sendToPlayer(
+            LanternNetwork.sendToPlayer(
                     player,
                     new LawWeaveBlockSyncPayload(BlockPos.of(packed), mask, veilState, affectsOps)
             );
@@ -283,9 +286,6 @@ public final class LawWeaveManager {
                 Map<Long, Integer> dimMap = SERVER_CACHE.get(lvl.dimension());
                 return dimMap == null ? 0 : dimMap.getOrDefault(packed, 0);
             }
-            if (chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
-                return chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE).getMask(packed);
-            }
             return 0;
         }
         // Never leak client cache into worldgen, empty getters, or server mob pathfinding
@@ -332,7 +332,8 @@ public final class LawWeaveManager {
             return WeaveResult.INVALID_BLOCK;
         }
         LevelChunk chunk = level.getChunkAt(pos);
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        DimensionLawWeaveSavedData saved = DimensionLawWeaveSavedData.get(level);
+        ChunkLawWeaveData data = saved.getOrCreateChunk(chunk.getPos());
         long packed = pos.asLong();
         int curMask = data.getMask(packed);
         if ((curMask & trait.bitMask()) != 0) {
@@ -356,10 +357,10 @@ public final class LawWeaveManager {
             return false;
         }
         LevelChunk chunk = level.getChunkAt(pos);
-        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
+        ChunkLawWeaveData data = DimensionLawWeaveSavedData.get(level).getChunk(chunk.getPos());
+        if (data == null) {
             return false;
         }
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         long packed = pos.asLong();
         int curMask = data.getMask(packed);
         if (curMask == 0) {
@@ -384,10 +385,10 @@ public final class LawWeaveManager {
             return ClearResult.EMPTY;
         }
         LevelChunk chunk = level.getChunkAt(pos);
-        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
+        ChunkLawWeaveData data = DimensionLawWeaveSavedData.get(level).getChunk(chunk.getPos());
+        if (data == null) {
             return ClearResult.EMPTY;
         }
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         long packed = pos.asLong();
         int oldMask = data.getMask(packed);
         if (oldMask == 0) {
@@ -419,10 +420,10 @@ public final class LawWeaveManager {
             return DetachedLaw.EMPTY;
         }
         LevelChunk chunk = level.getChunkAt(pos);
-        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
+        ChunkLawWeaveData data = DimensionLawWeaveSavedData.get(level).getChunk(chunk.getPos());
+        if (data == null) {
             return DetachedLaw.EMPTY;
         }
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         long packed = pos.asLong();
         int oldMask = data.getMask(packed);
         if (oldMask == 0) {
@@ -445,7 +446,7 @@ public final class LawWeaveManager {
             return false;
         }
         LevelChunk chunk = level.getChunkAt(pos);
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        ChunkLawWeaveData data = DimensionLawWeaveSavedData.get(level).getOrCreateChunk(chunk.getPos());
         int oldMask = data.getMask(pos.asLong());
         applyServerState(level, chunk, pos, oldMask, mask, veilOwner);
         return true;
@@ -509,10 +510,11 @@ public final class LawWeaveManager {
     ) {
         long packed = pos.asLong();
         UUID effectiveVeil = newMask == 0 ? null : newVeilOwner;
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        DimensionLawWeaveSavedData saved = DimensionLawWeaveSavedData.get(level);
+        ChunkLawWeaveData data = saved.getOrCreateChunk(chunk.getPos());
         data.setMask(packed, newMask);
         data.setVeilOwner(packed, effectiveVeil);
-        chunk.setUnsaved(true);
+        saved.cleanupIfEmpty(chunk.getPos());
 
         Map<Long, Integer> dimMap = SERVER_CACHE.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
         Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
@@ -546,7 +548,7 @@ public final class LawWeaveManager {
         boolean affectsOps = EtherloomConfig.isWeaveVeilAffectsOps();
         for (ServerPlayer tracker : level.getChunkSource().chunkMap.getPlayers(chunkPos, false)) {
             byte veilState = computeVeilStateFor(tracker, veilOwner);
-            PacketDistributor.sendToPlayer(
+            LanternNetwork.sendToPlayer(
                     tracker,
                     new LawWeaveBlockSyncPayload(pos, mask, veilState, affectsOps)
             );
@@ -634,11 +636,9 @@ public final class LawWeaveManager {
         if (!(event.getChunk() instanceof LevelChunk chunk)) {
             return;
         }
-        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
-            return;
-        }
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
-        if (data.isEmpty()) {
+        DimensionLawWeaveSavedData saved = DimensionLawWeaveSavedData.get(serverLevel);
+        ChunkLawWeaveData data = saved.getChunk(chunk.getPos());
+        if (data == null || data.isEmpty()) {
             return;
         }
         Map<Long, Integer> dimMap = SERVER_CACHE.computeIfAbsent(serverLevel.dimension(), k -> new ConcurrentHashMap<>());
@@ -662,7 +662,7 @@ public final class LawWeaveManager {
             for (long p : stale) {
                 data.remove(p);
             }
-            chunk.setUnsaved(true);
+            saved.cleanupIfEmpty(chunk.getPos());
         }
         for (BlockPos glowPos : glowingToRefresh) {
             serverLevel.getChunkSource().getLightEngine().checkBlock(glowPos);
@@ -693,13 +693,11 @@ public final class LawWeaveManager {
         }
     }
 
-    private static void onChunkWatchSent(ChunkWatchEvent.Sent event) {
+    private static void onChunkWatchSent(ChunkWatchEvent.Watch event) {
         LevelChunk chunk = event.getChunk();
-        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
-            return;
-        }
-        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
-        if (data.isEmpty()) {
+        ServerLevel serverLevel = event.getLevel();
+        ChunkLawWeaveData data = DimensionLawWeaveSavedData.get(serverLevel).getChunk(chunk.getPos());
+        if (data == null || data.isEmpty()) {
             return;
         }
         ServerPlayer player = event.getPlayer();
@@ -710,7 +708,7 @@ public final class LawWeaveManager {
             syncEntries.add(new LawWeaveChunkSyncPayload.SyncEntry(e.packedPos(), e.traitMask(), veilState));
         }
         ChunkPos cp = chunk.getPos();
-        PacketDistributor.sendToPlayer(
+        LanternNetwork.sendToPlayer(
                 player,
                 new LawWeaveChunkSyncPayload(cp.x, cp.z, syncEntries, EtherloomConfig.isWeaveVeilAffectsOps())
         );
@@ -775,7 +773,7 @@ public final class LawWeaveManager {
                 for (int dz = -2; dz <= 2; dz++) {
                     int mask = dimMap.getOrDefault(BlockPos.asLong(center.getX() + dx, center.getY() + dy, center.getZ() + dz), 0);
                     if ((mask & LawTrait.BLASTPROOF.bitMask()) != 0) {
-                        event.setCanGrief(false);
+                        event.setResult(Event.Result.DENY);
                         return;
                     }
                 }

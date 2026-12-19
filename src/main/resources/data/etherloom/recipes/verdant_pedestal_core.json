@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BEB",
+    "UPU",
+    "BGB"
+  ],
+  "key": {
+    "B": { "item": "minecraft:bone_block" },
+    "E": { "item": "minecraft:emerald_block" },
+    "U": { "item": "etherloom:verdant_upgrade_core" },
+    "P": { "item": "etherloom:prism_core" },
+    "G": { "item": "minecraft:gold_block" }
+  },
+  "result": {
+    "item": "etherloom:verdant_pedestal_core",
+    "count": 1
+  }
+}

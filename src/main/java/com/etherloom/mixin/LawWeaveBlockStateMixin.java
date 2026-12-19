@@ -11,7 +11,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.extensions.IBlockStateExtension;
+import net.minecraftforge.common.extensions.IForgeBlockState;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.Mixin;
  * extension layer so every vanilla and modded block inherits grafted physics without replacing itself.
  */
 @Mixin(BlockState.class)
-public abstract class LawWeaveBlockStateMixin implements IBlockStateExtension {
+public abstract class LawWeaveBlockStateMixin implements IForgeBlockState {
 
     @Override
     public int getLightEmission(BlockGetter level, BlockPos pos) {

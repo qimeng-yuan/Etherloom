@@ -4,9 +4,9 @@ import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.domain.EtherloomEffectAuthority;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.network.SoulstoneCharmActivatePayload;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -25,13 +25,12 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -71,19 +70,16 @@ public final class SoulstoneCharmHandler {
     }
 
     public static void registerGameEvents(IEventBus gameEventBus) {
-        // HIGHEST priority death fallback if anything triggers LivingDeathEvent directly
-        gameEventBus.addListener(EventPriority.HIGHEST, LivingDeathEvent.class, SoulstoneCharmHandler::onLivingDeathFallback);
-        // HIGHEST priority post-rescue grace shield (blocks multi-hit / true-damage follow-ups for 2s)
-        gameEventBus.addListener(EventPriority.HIGHEST, LivingIncomingDamageEvent.class, SoulstoneCharmHandler::onIncomingDamageGraceShield);
-        // Normal priority kill charging (only charges when the victim's death was NOT canceled)
-        gameEventBus.addListener(EventPriority.NORMAL, LivingDeathEvent.class, SoulstoneCharmHandler::onHostileKilledCharge);
+        gameEventBus.addListener(EventPriority.HIGHEST, false, LivingDeathEvent.class, SoulstoneCharmHandler::onLivingDeathFallback);
+        gameEventBus.addListener(EventPriority.HIGHEST, false, LivingAttackEvent.class, SoulstoneCharmHandler::onIncomingDamageGraceShield);
+        gameEventBus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class, SoulstoneCharmHandler::onHostileKilledCharge);
 
-        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             UUID id = event.getEntity().getUUID();
             GRACE_UNTIL_TICK.remove(id);
             RESCUE_IN_PROGRESS.remove(id);
         });
-        gameEventBus.addListener(ServerStoppingEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, ServerStoppingEvent.class, event -> {
             GRACE_UNTIL_TICK.clear();
             RESCUE_IN_PROGRESS.clear();
         });
@@ -134,7 +130,7 @@ public final class SoulstoneCharmHandler {
         return tryTriggerRescue(player, null);
     }
 
-    private static void onIncomingDamageGraceShield(LivingIncomingDamageEvent event) {
+    private static void onIncomingDamageGraceShield(LivingAttackEvent event) {
         if (event.isCanceled()) {
             return;
         }
@@ -256,13 +252,13 @@ public final class SoulstoneCharmHandler {
             }
 
             // Cleanse ONLY harmful effects, preserving beneficial buffs
-            List<Holder<MobEffect>> toRemove = new ArrayList<>();
+            List<MobEffect> toRemove = new ArrayList<>();
             for (MobEffectInstance inst : player.getActiveEffects()) {
-                if (!inst.getEffect().value().isBeneficial()) {
+                if (!inst.getEffect().isBeneficial()) {
                     toRemove.add(inst.getEffect());
                 }
             }
-            for (Holder<MobEffect> harmful : toRemove) {
+            for (MobEffect harmful : toRemove) {
                 EtherloomEffectAuthority.removeEffectInternally(player, harmful);
             }
 
@@ -295,12 +291,12 @@ public final class SoulstoneCharmHandler {
             }
 
             // Custom client totem activation pop-up + spectral audio/particle fanfare
-            PacketDistributor.sendToPlayer(player, new SoulstoneCharmActivatePayload(animationDisplay));
+            LanternNetwork.sendToPlayer(player, new SoulstoneCharmActivatePayload(animationDisplay));
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0f, 0.88f);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.15f, 0.95f);
+                    SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.15f, 0.95f);
 
             level.sendParticles(
                     ParticleTypes.TOTEM_OF_UNDYING,
@@ -439,7 +435,7 @@ public final class SoulstoneCharmHandler {
                 level.playSound(null, killer.getX(), killer.getY(), killer.getZ(),
                         EtherloomSounds.LANTERN_UPGRADE.get(), SoundSource.PLAYERS, 0.65f, 1.02f + nextTier * 0.05f);
                 level.playSound(null, killer.getX(), killer.getY(), killer.getZ(),
-                        SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 0.8f, 1.15f);
+                        SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.8f, 1.15f);
                 killer.displayClientMessage(
                         Component.translatable("message.etherloom.soulstone_charm.tier_reached", next, healPct)
                                 .withStyle(next >= SoulstoneCharmItem.MAX_CHARGE ? ChatFormatting.GOLD : ChatFormatting.AQUA),
@@ -448,7 +444,7 @@ public final class SoulstoneCharmHandler {
             } else {
                 float pitch = 0.85f + (next / (float) SoulstoneCharmItem.MAX_CHARGE) * 0.45f;
                 level.playSound(null, killer.getX(), killer.getY(), killer.getZ(),
-                        SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 0.28f, pitch);
+                        SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.28f, pitch);
             }
             return;
         }

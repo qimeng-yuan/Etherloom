@@ -1,32 +1,27 @@
 package com.etherloom.modules.lantern.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
 
-/**
- * S2C payload triggering the iconic Totem-of-Undying screen pop-up animation rendered
- * with the player's own {@code SoulstoneCharmItem} texture.
- */
-public record SoulstoneCharmActivatePayload(ItemStack charmStack) implements CustomPacketPayload {
+import java.util.function.Supplier;
 
-    public static final Type<SoulstoneCharmActivatePayload> TYPE = new Type<>(ModConstants.id("soulstone_charm_activate"));
+public record SoulstoneCharmActivatePayload(ItemStack charmStack) {
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, SoulstoneCharmActivatePayload> STREAM_CODEC = StreamCodec.composite(
-            ItemStack.OPTIONAL_STREAM_CODEC, SoulstoneCharmActivatePayload::charmStack,
-            SoulstoneCharmActivatePayload::new
-    );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static void encode(SoulstoneCharmActivatePayload msg, FriendlyByteBuf buf) {
+        buf.writeItem(msg.charmStack() == null ? ItemStack.EMPTY : msg.charmStack());
     }
 
-    public static void handleOnClient(SoulstoneCharmActivatePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> LanternClientHandlers.handleSoulstoneCharmActivate(payload));
+    public static SoulstoneCharmActivatePayload decode(FriendlyByteBuf buf) {
+        return new SoulstoneCharmActivatePayload(buf.readItem());
+    }
+
+    public static void handle(SoulstoneCharmActivatePayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LanternClientHandlers.handleSoulstoneCharmActivate(payload)));
+        ctx.setPacketHandled(true);
     }
 }

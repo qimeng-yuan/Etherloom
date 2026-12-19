@@ -55,7 +55,7 @@ public class LawThreadItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         if (trait == null) {
             tooltip.add(Component.translatable("tooltip.etherloom.blank_law_thread").withStyle(ChatFormatting.GRAY));
         } else {

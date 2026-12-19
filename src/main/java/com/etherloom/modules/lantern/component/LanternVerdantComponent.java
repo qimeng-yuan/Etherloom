@@ -2,11 +2,8 @@ package com.etherloom.modules.lantern.component;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
 
 import javax.annotation.Nullable;
@@ -110,43 +107,6 @@ public record LanternVerdantComponent(
             BlockPos.CODEC.optionalFieldOf("bound_pos", BlockPos.ZERO).forGetter(LanternVerdantComponent::boundPos),
             Codec.INT.optionalFieldOf("bound_face", -1).forGetter(LanternVerdantComponent::boundFaceOrdinal)
     ).apply(instance, LanternVerdantComponent::new));
-
-    public static final StreamCodec<ByteBuf, LanternVerdantComponent> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public LanternVerdantComponent decode(ByteBuf buf) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            boolean inst = fbuf.readBoolean();
-            int lvl = fbuf.readVarInt();
-            int rad = fbuf.readVarInt();
-            boolean growth = fbuf.readBoolean();
-            boolean sat = fbuf.readBoolean();
-            boolean harvest = fbuf.readBoolean();
-            boolean trample = fbuf.readBoolean();
-            String dim = fbuf.readUtf(128);
-            boolean hasBound = fbuf.readBoolean();
-            BlockPos pos = hasBound ? fbuf.readBlockPos() : BlockPos.ZERO;
-            int face = hasBound ? fbuf.readByte() : -1;
-            return new LanternVerdantComponent(inst, lvl, rad, growth, sat, harvest, trample, dim, hasBound, pos, face);
-        }
-
-        @Override
-        public void encode(ByteBuf buf, LanternVerdantComponent val) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            fbuf.writeBoolean(val.installed());
-            fbuf.writeVarInt(val.level());
-            fbuf.writeVarInt(val.radius());
-            fbuf.writeBoolean(val.growthEnabled());
-            fbuf.writeBoolean(val.satiationEnabled());
-            fbuf.writeBoolean(val.autoHarvestEnabled());
-            fbuf.writeBoolean(val.preventTrample());
-            fbuf.writeUtf(val.boundDim(), 128);
-            fbuf.writeBoolean(val.hasBoundChest());
-            if (val.hasBoundChest()) {
-                fbuf.writeBlockPos(val.boundPos());
-                fbuf.writeByte(val.boundFaceOrdinal());
-            }
-        }
-    };
 
     public LanternVerdantComponent withInstalled(boolean newInstalled) {
         return new LanternVerdantComponent(

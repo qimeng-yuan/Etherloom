@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BFE",
+    "GPG",
+    "IFI"
+  ],
+  "key": {
+    "B": { "item": "minecraft:blaze_powder" },
+    "E": { "item": "minecraft:blaze_powder" },
+    "F": { "item": "minecraft:fermented_spider_eye" },
+    "G": { "item": "minecraft:gunpowder" },
+    "P": { "item": "etherloom:prism_core" },
+    "I": { "item": "minecraft:iron_ingot" }
+  },
+  "result": {
+    "item": "etherloom:elixir_miasma_core",
+    "count": 1
+  }
+}

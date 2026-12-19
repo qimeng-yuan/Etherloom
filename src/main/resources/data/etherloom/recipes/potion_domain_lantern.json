@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GBG",
+    "ALA",
+    " A "
+  ],
+  "key": {
+    "G": { "item": "minecraft:glass_bottle" },
+    "B": { "item": "minecraft:brewing_stand" },
+    "A": { "item": "etherloom:alchemy_fuel" },
+    "L": { "item": "etherloom:domain_lantern" }
+  },
+  "result": {
+    "item": "etherloom:potion_domain_lantern",
+    "count": 1
+  }
+}

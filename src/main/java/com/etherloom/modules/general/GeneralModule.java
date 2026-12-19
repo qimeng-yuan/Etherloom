@@ -4,7 +4,7 @@ import com.etherloom.core.compat.CuriosTotemSlotCompat;
 import com.etherloom.core.module.ModModule;
 import com.etherloom.core.registry.CreativeTabManager;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
  * Core/general module that owns shared crafting components, ores, ingots,

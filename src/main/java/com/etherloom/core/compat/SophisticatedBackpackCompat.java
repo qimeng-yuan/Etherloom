@@ -5,11 +5,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.ItemCapability;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -272,7 +273,7 @@ public final class SophisticatedBackpackCompat {
                 }
                 MutableAggregated existing = null;
                 for (MutableAggregated candidate : out) {
-                    if (ItemStack.isSameItemSameComponents(candidate.sample, stack)) {
+                    if (ItemStack.isSameItemSameTags(candidate.sample, stack)) {
                         existing = candidate;
                         break;
                     }
@@ -421,14 +422,12 @@ public final class SophisticatedBackpackCompat {
 
         // Priority 2: CapabilityBackpackWrapper.getCapabilityInstance() -> IBackpackWrapper
         Object capInstance = resolveBackpackCapabilityInstance();
-        if (capInstance instanceof ItemCapability<?, ?> rawCap) {
+        if (capInstance instanceof Capability<?> rawCap) {
             try {
                 @SuppressWarnings("unchecked")
-                ItemCapability<Object, Void> typedCap = (ItemCapability<Object, Void>) rawCap;
-                Object wrapper = backpackStack.getCapability(typedCap);
-                if (wrapper instanceof Optional<?> opt) {
-                    wrapper = opt.orElse(null);
-                }
+                Capability<Object> typedCap = (Capability<Object>) rawCap;
+                LazyOptional<Object> lazy = backpackStack.getCapability(typedCap);
+                Object wrapper = lazy.resolve().orElse(null);
                 ResolvedBackpack fromCap = extractFromWrapper(wrapper);
                 if (fromCap != null) {
                     return fromCap;
@@ -438,9 +437,9 @@ public final class SophisticatedBackpackCompat {
             }
         }
 
-        // Priority 3: Standard NeoForge Capabilities.ItemHandler.ITEM (only if non-empty slot count!)
+        // Priority 3: Standard ForgeCapabilities.ITEM_HANDLER (only if non-empty slot count!)
         try {
-            IItemHandler cap = backpackStack.getCapability(Capabilities.ItemHandler.ITEM);
+            IItemHandler cap = backpackStack.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
             if (cap != null && cap.getSlots() > 0) {
                 return new ResolvedBackpack(cap, null);
             }

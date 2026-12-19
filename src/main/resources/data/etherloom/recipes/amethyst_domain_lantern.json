@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " A ",
+    "ALA",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    }
+  },
+  "result": {
+    "item": "etherloom:amethyst_domain_lantern",
+    "count": 1,
+    "components": {
+      "etherloom:lantern_fuel": {
+        "fuel_id": "amethyst",
+        "fuel_ticks": 10800,
+        "max_fuel_ticks": 54000,
+        "enabled": false,
+        "auto_refuel": false
+      }
+    }
+  }
+}

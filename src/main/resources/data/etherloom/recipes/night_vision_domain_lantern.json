@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " E ",
+    "ELE",
+    " E "
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:spider_eye"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    }
+  },
+  "result": {
+    "item": "etherloom:night_vision_domain_lantern",
+    "count": 1,
+    "components": {
+      "etherloom:lantern_fuel": {
+        "fuel_id": "night_vision",
+        "fuel_ticks": 12000,
+        "max_fuel_ticks": 72000,
+        "enabled": false,
+        "auto_refuel": false
+      }
+    }
+  }
+}

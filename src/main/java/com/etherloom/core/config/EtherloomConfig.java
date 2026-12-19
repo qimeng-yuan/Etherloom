@@ -1,7 +1,7 @@
 package com.etherloom.core.config;
 
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * Common NeoForge configuration ({@code config/etherloom-common.toml}).
@@ -9,31 +9,31 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class EtherloomConfig {
 
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    private static final ModConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV1;
-    private static final ModConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV2;
-    private static final ModConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV3;
-    private static final ModConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV4;
+    private static final ForgeConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV1;
+    private static final ForgeConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV2;
+    private static final ForgeConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV3;
+    private static final ForgeConfigSpec.ConfigValue<Integer> UPGRADE_COST_LV4;
 
-    private static final ModConfigSpec.BooleanValue DEV_AMETHYST_DETECT_UPGRADE_ORES;
+    private static final ForgeConfigSpec.BooleanValue DEV_AMETHYST_DETECT_UPGRADE_ORES;
 
-    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_X;
-    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_Y;
-    private static final ModConfigSpec.ConfigValue<Integer> FLIGHT_HUD_SCALE;
+    private static final ForgeConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_X;
+    private static final ForgeConfigSpec.ConfigValue<Integer> FLIGHT_HUD_POS_Y;
+    private static final ForgeConfigSpec.ConfigValue<Integer> FLIGHT_HUD_SCALE;
 
-    private static final ModConfigSpec.BooleanValue SKY_OVERFLOW_COMPRESSED_FALLBACK;
-    private static final ModConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
+    private static final ForgeConfigSpec.BooleanValue SKY_OVERFLOW_COMPRESSED_FALLBACK;
+    private static final ForgeConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
 
-    private static final ModConfigSpec.BooleanValue WEAVE_VISION_ENABLED;
-    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_VISION_MASK;
-    private static final ModConfigSpec.BooleanValue WEAVE_VEIL_AFFECTS_OPS;
-    private static final ModConfigSpec.BooleanValue WEAVE_HUD_ENABLED;
-    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_X;
-    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_Y;
-    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_SCALE;
+    private static final ForgeConfigSpec.BooleanValue WEAVE_VISION_ENABLED;
+    private static final ForgeConfigSpec.ConfigValue<Integer> WEAVE_VISION_MASK;
+    private static final ForgeConfigSpec.BooleanValue WEAVE_VEIL_AFFECTS_OPS;
+    private static final ForgeConfigSpec.BooleanValue WEAVE_HUD_ENABLED;
+    private static final ForgeConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_X;
+    private static final ForgeConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_Y;
+    private static final ForgeConfigSpec.ConfigValue<Integer> WEAVE_HUD_SCALE;
 
-    private static final ModConfigSpec.ConfigValue<String> GUI_THEME_MODE;
+    private static final ForgeConfigSpec.ConfigValue<String> GUI_THEME_MODE;
 
     public static final String PRIORITY_COMPRESSED_FIRST = "compressed_first";
     public static final String PRIORITY_FEATHER_FIRST = "feather_first";
@@ -54,7 +54,7 @@ public final class EtherloomConfig {
     }
 
     static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
         builder.push("upgrade_core_cost");
         UPGRADE_COST_LV1 = builder.define("level_1", 1, EtherloomConfig::isValidCost);
@@ -178,7 +178,7 @@ public final class EtherloomConfig {
         if (!SPEC.isLoaded()) {
             return;
         }
-        ModConfigSpec.ConfigValue<Integer> target = switch (currentLevel) {
+        ForgeConfigSpec.ConfigValue<Integer> target = switch (currentLevel) {
             case 0 -> UPGRADE_COST_LV1;
             case 1 -> UPGRADE_COST_LV2;
             case 2 -> UPGRADE_COST_LV3;

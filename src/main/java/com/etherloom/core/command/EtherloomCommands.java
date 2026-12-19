@@ -12,9 +12,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
  * Registers the {@code /etherloom config} admin command (OP level 2) for server-side gameplay rules
@@ -31,8 +32,8 @@ public final class EtherloomCommands {
     }
 
     public static void initialize(IEventBus gameEventBus) {
-        gameEventBus.addListener(RegisterCommandsEvent.class, event -> register(event.getDispatcher()));
-        gameEventBus.addListener(PlayerEvent.PlayerLoggedInEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, RegisterCommandsEvent.class, event -> register(event.getDispatcher()));
+        gameEventBus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedInEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer serverPlayer) {
                 ServerConfigSyncPayload.sendToPlayer(serverPlayer);
             }

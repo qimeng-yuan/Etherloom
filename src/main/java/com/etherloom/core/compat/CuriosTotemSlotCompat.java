@@ -4,19 +4,16 @@ import com.etherloom.core.ModConstants;
 import com.etherloom.modules.general.SoulstoneCharmItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.bus.api.Event;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.common.util.TriState;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
 
 import java.lang.reflect.Method;
 
 /**
- * Zero-hard-dependency Curios runtime bridge that automatically allows {@link SoulstoneCharmItem}
- * to be equipped in ANY Curios slot where a vanilla {@link Items#TOTEM_OF_UNDYING} is valid
- * (covering Charm of Undying, Totem Slot, Undying Curio, and any custom totem-slot mod regardless
- * of slot identifier or custom validator).
+ * Zero-hard-dependency Curios 5 runtime bridge on Forge 1.20.1 allowing {@link SoulstoneCharmItem}
+ * to be equipped in any Curios slot where a vanilla {@link Items#TOTEM_OF_UNDYING} is valid.
  */
 public final class CuriosTotemSlotCompat {
 
@@ -39,8 +36,6 @@ public final class CuriosTotemSlotCompat {
 
             Method getStack = eventClass.getMethod("getStack");
             Method getSlotContext = eventClass.getMethod("getSlotContext");
-            Method getEquipResult = eventClass.getMethod("getEquipResult");
-            Method setEquipResult = eventClass.getMethod("setEquipResult", TriState.class);
             Method isStackValid = curiosApiClass.getMethod("isStackValid", slotContextClass, ItemStack.class);
 
             gameEventBus.addListener(EventPriority.NORMAL, false, eventClass, event -> {
@@ -48,9 +43,8 @@ public final class CuriosTotemSlotCompat {
                     return;
                 }
                 try {
-                    Object rawResult = getEquipResult.invoke(event);
-                    if (rawResult == TriState.TRUE) {
-                        return; // Already allowed in this slot (e.g. charm / totem tag)
+                    if (event.getResult() == Event.Result.ALLOW) {
+                        return;
                     }
                     Object rawStack = getStack.invoke(event);
                     if (!(rawStack instanceof ItemStack stack) || !(stack.getItem() instanceof SoulstoneCharmItem)) {
@@ -65,7 +59,7 @@ public final class CuriosTotemSlotCompat {
                     try {
                         Object totemValid = isStackValid.invoke(null, slotContext, new ItemStack(Items.TOTEM_OF_UNDYING));
                         if (Boolean.TRUE.equals(totemValid)) {
-                            setEquipResult.invoke(event, TriState.TRUE);
+                            event.setResult(Event.Result.ALLOW);
                         }
                     } finally {
                         CHECKING_TOTEM.set(Boolean.FALSE);

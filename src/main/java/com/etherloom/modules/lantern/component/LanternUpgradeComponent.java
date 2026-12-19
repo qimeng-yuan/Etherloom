@@ -3,9 +3,6 @@ package com.etherloom.modules.lantern.component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
@@ -262,77 +259,6 @@ public record LanternUpgradeComponent(
             core.skyLevel, core.skyInstalled,
             ppLvl, peLvl, pInst
     )));
-
-    public static final StreamCodec<ByteBuf, LanternUpgradeComponent> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public LanternUpgradeComponent decode(ByteBuf buf) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            int aLvl = fbuf.readVarInt();
-            int aRad = fbuf.readVarInt();
-            int oreCount = fbuf.readVarInt();
-            List<String> ores = new ArrayList<>(Math.min(oreCount, 256));
-            for (int i = 0; i < oreCount; i++) {
-                ores.add(fbuf.readUtf(128));
-            }
-            int color = fbuf.readInt();
-            int colorMapSize = fbuf.readVarInt();
-            Map<String, Integer> oreColorMap = new LinkedHashMap<>(Math.min(colorMapSize, 256));
-            for (int i = 0; i < colorMapSize; i++) {
-                String key = fbuf.readUtf(128);
-                int rgb = fbuf.readInt();
-                oreColorMap.put(key, rgb);
-            }
-            int bLvl = fbuf.readVarInt();
-            int bRad = fbuf.readVarInt();
-            boolean bDrop = fbuf.readBoolean();
-            int sLvl = fbuf.readVarInt();
-            int sRad = fbuf.readVarInt();
-            int sStr = fbuf.readVarInt();
-            int disabledCount = fbuf.readVarInt();
-            List<String> disabled = new ArrayList<>(Math.min(disabledCount, 32));
-            for (int i = 0; i < disabledCount; i++) {
-                disabled.add(fbuf.readUtf(64));
-            }
-            int skyLvl = fbuf.readVarInt();
-            boolean skyInst = fbuf.readBoolean();
-            int potPLvl = fbuf.readVarInt();
-            int potELvl = fbuf.readVarInt();
-            boolean potInst = fbuf.readBoolean();
-            return new LanternUpgradeComponent(aLvl, aRad, ores, color, oreColorMap, bLvl, bRad, bDrop, sLvl, sRad, sStr, disabled, skyLvl, skyInst, potPLvl, potELvl, potInst);
-        }
-
-        @Override
-        public void encode(ByteBuf buf, LanternUpgradeComponent val) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            fbuf.writeVarInt(val.amethystLevel());
-            fbuf.writeVarInt(val.amethystRadius());
-            fbuf.writeVarInt(val.trackedOres().size());
-            for (String ore : val.trackedOres()) {
-                fbuf.writeUtf(ore, 128);
-            }
-            fbuf.writeInt(val.customParticleColor());
-            fbuf.writeVarInt(val.oreColors().size());
-            for (Map.Entry<String, Integer> entry : val.oreColors().entrySet()) {
-                fbuf.writeUtf(entry.getKey(), 128);
-                fbuf.writeInt(entry.getValue());
-            }
-            fbuf.writeVarInt(val.blazeLevel());
-            fbuf.writeVarInt(val.blazeRadius());
-            fbuf.writeBoolean(val.blazeDropString());
-            fbuf.writeVarInt(val.soulLevel());
-            fbuf.writeVarInt(val.soulRadius());
-            fbuf.writeVarInt(val.soulStrength());
-            fbuf.writeVarInt(val.disabledEffects().size());
-            for (String eff : val.disabledEffects()) {
-                fbuf.writeUtf(eff, 64);
-            }
-            fbuf.writeVarInt(val.skyLevel());
-            fbuf.writeBoolean(val.skyInstalled());
-            fbuf.writeVarInt(val.potionPlayerLevel());
-            fbuf.writeVarInt(val.potionEnemyLevel());
-            fbuf.writeBoolean(val.potionInstalled());
-        }
-    };
 
     public LanternUpgradeComponent withSkyInstalled(boolean installed, int mergedSkyLevel) {
         return new LanternUpgradeComponent(

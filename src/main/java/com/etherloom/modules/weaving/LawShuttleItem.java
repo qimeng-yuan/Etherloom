@@ -27,6 +27,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,12 +43,11 @@ public class LawShuttleItem extends Item {
     }
 
     public static ShuttleConfig getConfig(ItemStack stack) {
-        ShuttleConfig cfg = stack.get(WeavingComponents.SHUTTLE_CONFIG.get());
-        return cfg != null ? cfg : ShuttleConfig.DEFAULT;
+        return WeavingComponents.getShuttleConfig(stack);
     }
 
     public static void setConfig(ItemStack stack, ShuttleConfig config) {
-        stack.set(WeavingComponents.SHUTTLE_CONFIG.get(), config);
+        WeavingComponents.setShuttleConfig(stack, config);
     }
 
     @Override
@@ -360,7 +360,7 @@ public class LawShuttleItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         ShuttleConfig cfg = getConfig(stack);
         LawTrait trait = cfg.selectedTrait();
         tooltip.add(Component.translatable("tooltip.etherloom.law_shuttle_mode", modeDisplayName(cfg.mode()))

@@ -1,50 +1,48 @@
 package com.etherloom.modules.lantern.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
-import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
-/**
- * C2S payload executing fuel management, domain upgrades, and dynamic tuning controls
- * from the standalone {@code LanternScreen} (supporting both equipped lanterns and pedestal-mounted lanterns).
- */
 public record LanternControlPayload(
         int selectedIndex,
         int actionId,
         int arg1,
         String textArg,
         Optional<BlockPos> pedestalPos
-) implements CustomPacketPayload {
+) {
 
-    public static final Type<LanternControlPayload> TYPE = new Type<>(ModConstants.id("lantern_control"));
-
-    public static final StreamCodec<ByteBuf, LanternControlPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, LanternControlPayload::selectedIndex,
-            ByteBufCodecs.VAR_INT, LanternControlPayload::actionId,
-            ByteBufCodecs.VAR_INT, LanternControlPayload::arg1,
-            ByteBufCodecs.STRING_UTF8, LanternControlPayload::textArg,
-            ByteBufCodecs.optional(BlockPos.STREAM_CODEC), LanternControlPayload::pedestalPos,
-            LanternControlPayload::new
-    );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static void encode(LanternControlPayload msg, FriendlyByteBuf buf) {
+        buf.writeVarInt(msg.selectedIndex());
+        buf.writeVarInt(msg.actionId());
+        buf.writeVarInt(msg.arg1());
+        buf.writeUtf(msg.textArg() == null ? "" : msg.textArg(), 512);
+        buf.writeOptional(msg.pedestalPos(), FriendlyByteBuf::writeBlockPos);
     }
 
-    public static void handleOnServer(LanternControlPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer serverPlayer) {
+    public static LanternControlPayload decode(FriendlyByteBuf buf) {
+        return new LanternControlPayload(
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readUtf(512),
+                buf.readOptional(FriendlyByteBuf::readBlockPos)
+        );
+    }
+
+    public static void handle(LanternControlPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> {
+            ServerPlayer serverPlayer = ctx.getSender();
+            if (serverPlayer != null) {
                 LanternGuiController.handleControl(serverPlayer, payload);
             }
         });
+        ctx.setPacketHandled(true);
     }
 }

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ANA",
+    "EPS",
+    "KDK"
+  ],
+  "key": {
+    "A": { "item": "etherloom:astral_ingot" },
+    "N": { "item": "minecraft:nether_star" },
+    "E": { "item": "etherloom:ember_ingot" },
+    "P": { "item": "etherloom:prism_core" },
+    "S": { "item": "etherloom:soulstone_ingot" },
+    "K": { "item": "etherloom:sky_ingot" },
+    "D": { "item": "minecraft:diamond_block" }
+  },
+  "result": {
+    "item": "etherloom:omni_pedestal_core",
+    "count": 1
+  }
+}

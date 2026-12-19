@@ -7,7 +7,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
@@ -15,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.client.ClientHooks;
+import net.minecraftforge.client.ForgeHooksClient;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -240,7 +239,7 @@ public final class ThrottledGuiLayer {
                 orthoH,
                 0.0f,
                 1000.0f,
-                ClientHooks.getGuiFarPlane()
+                ForgeHooksClient.getGuiFarPlane()
         );
         RenderSystem.setProjectionMatrix(ortho, VertexSorting.ORTHOGRAPHIC_Z);
 
@@ -288,13 +287,14 @@ public final class ThrottledGuiLayer {
         RenderSystem.setShaderTexture(0, target.getColorTextureId());
 
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        buf.addVertex(mat, x, y + h, 0.0f).setUv(0.0f, 0.0f).setColor(255, 255, 255, 255);
-        buf.addVertex(mat, x + w, y + h, 0.0f).setUv(1.0f, 0.0f).setColor(255, 255, 255, 255);
-        buf.addVertex(mat, x + w, y, 0.0f).setUv(1.0f, 1.0f).setColor(255, 255, 255, 255);
-        buf.addVertex(mat, x, y, 0.0f).setUv(0.0f, 1.0f).setColor(255, 255, 255, 255);
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        buf.vertex(mat, x, y + h, 0.0f).uv(0.0f, 0.0f).color(255, 255, 255, 255).endVertex();
+        buf.vertex(mat, x + w, y + h, 0.0f).uv(1.0f, 0.0f).color(255, 255, 255, 255).endVertex();
+        buf.vertex(mat, x + w, y, 0.0f).uv(1.0f, 1.0f).color(255, 255, 255, 255).endVertex();
+        buf.vertex(mat, x, y, 0.0f).uv(0.0f, 1.0f).color(255, 255, 255, 255).endVertex();
 
-        MeshData mesh = buf.build();
+        BufferBuilder.RenderedBuffer mesh = buf.endOrDiscardIfEmpty();
         if (mesh != null) {
             BufferUploader.drawWithShader(mesh);
         }

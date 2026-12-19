@@ -32,7 +32,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -266,7 +266,7 @@ public class LanternScreen extends ThrottledScreen {
         if (avail.isEmpty()) {
             activeTuneDomain = "";
         } else if (!avail.contains(activeTuneDomain)) {
-            activeTuneDomain = avail.getFirst();
+            activeTuneDomain = avail.get(0);
         }
     }
 
@@ -278,7 +278,7 @@ public class LanternScreen extends ThrottledScreen {
     }
 
     private void sendControl(LanternGuiController.Action action, int arg1, String textArg) {
-        PacketDistributor.sendToServer(new LanternControlPayload(this.selectedIndex, action.id(), arg1, textArg, this.pedestalPos));
+        LanternNetwork.sendToServer(new LanternControlPayload(this.selectedIndex, action.id(), arg1, textArg, this.pedestalPos));
     }
 
     private void sendControl(LanternGuiController.Action action) {
@@ -473,7 +473,7 @@ public class LanternScreen extends ThrottledScreen {
         }
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.get(deferredTooltips.size() - 1).lines(), mouseX, mouseY, this.width, this.height, dt);
         } else {
             SmoothVectorGui.decayTooltipAnim(dt);
         }
@@ -898,7 +898,7 @@ public class LanternScreen extends ThrottledScreen {
             }
         }
         if (!found) {
-            selectedBentoDomain = domains.getFirst().id();
+            selectedBentoDomain = domains.get(0).id();
         }
 
         float gap = 6.5f;
@@ -2478,10 +2478,10 @@ public class LanternScreen extends ThrottledScreen {
         if (selectedPotionInvSlot >= 0) {
             boolean stillPresent = invPotions.stream().anyMatch(e -> e.invSlot == selectedPotionInvSlot);
             if (!stillPresent) {
-                selectedPotionInvSlot = invPotions.isEmpty() ? -1 : invPotions.getFirst().invSlot;
+                selectedPotionInvSlot = invPotions.isEmpty() ? -1 : invPotions.get(0).invSlot;
             }
         } else if (!invPotions.isEmpty()) {
-            selectedPotionInvSlot = invPotions.getFirst().invSlot;
+            selectedPotionInvSlot = invPotions.get(0).invSlot;
         }
 
         float slotSize = 25.0f;
@@ -3230,14 +3230,14 @@ public class LanternScreen extends ThrottledScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (contentMaxScroll > 0.5f
                 && mouseX >= panelX && mouseX <= panelX + PANEL_W
                 && mouseY >= bodyY && mouseY <= bodyY + BODY_H) {
             contentScroll = Mth.clamp(contentScroll - scrollY * 18.0, 0.0, contentMaxScroll);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -3392,10 +3392,10 @@ public class LanternScreen extends ThrottledScreen {
         if (selectedFuelInvSlot != -1) {
             boolean stillValid = invFuels.stream().anyMatch(e -> e.invSlot == selectedFuelInvSlot);
             if (!stillValid) {
-                selectedFuelInvSlot = invFuels.isEmpty() ? -1 : invFuels.getFirst().invSlot;
+                selectedFuelInvSlot = invFuels.isEmpty() ? -1 : invFuels.get(0).invSlot;
             }
         } else if (!invFuels.isEmpty()) {
-            selectedFuelInvSlot = invFuels.getFirst().invSlot;
+            selectedFuelInvSlot = invFuels.get(0).invSlot;
         }
     }
 

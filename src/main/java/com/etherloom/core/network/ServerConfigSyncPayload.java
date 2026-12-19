@@ -1,18 +1,18 @@
 package com.etherloom.core.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.etherloom.modules.lantern.network.LanternNetwork;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
+
+import java.util.function.Supplier;
 
 /**
- * S2C payload synchronizing server-authoritative gameplay rules (upgrade core costs and
+ * S2C packet synchronizing server-authoritative gameplay rules (upgrade core costs and
  * Amethyst upgrade-ore detection) to connected clients after login or admin command changes.
  */
 public record ServerConfigSyncPayload(
@@ -21,19 +21,25 @@ public record ServerConfigSyncPayload(
         int upgradeCostLv3,
         int upgradeCostLv4,
         boolean amethystDetectUpgradeOres
-) implements CustomPacketPayload {
+) {
 
-    public static final Type<ServerConfigSyncPayload> TYPE = new Type<>(ModConstants.id("server_config_sync"));
+    public static void encode(ServerConfigSyncPayload p, FriendlyByteBuf buf) {
+        buf.writeVarInt(p.upgradeCostLv1);
+        buf.writeVarInt(p.upgradeCostLv2);
+        buf.writeVarInt(p.upgradeCostLv3);
+        buf.writeVarInt(p.upgradeCostLv4);
+        buf.writeBoolean(p.amethystDetectUpgradeOres);
+    }
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ServerConfigSyncPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT, ServerConfigSyncPayload::upgradeCostLv1,
-                    ByteBufCodecs.VAR_INT, ServerConfigSyncPayload::upgradeCostLv2,
-                    ByteBufCodecs.VAR_INT, ServerConfigSyncPayload::upgradeCostLv3,
-                    ByteBufCodecs.VAR_INT, ServerConfigSyncPayload::upgradeCostLv4,
-                    ByteBufCodecs.BOOL, ServerConfigSyncPayload::amethystDetectUpgradeOres,
-                    ServerConfigSyncPayload::new
-            );
+    public static ServerConfigSyncPayload decode(FriendlyByteBuf buf) {
+        return new ServerConfigSyncPayload(
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readBoolean()
+        );
+    }
 
     public static ServerConfigSyncPayload fromCurrentConfig() {
         return new ServerConfigSyncPayload(
@@ -46,19 +52,16 @@ public record ServerConfigSyncPayload(
     }
 
     public static void sendToPlayer(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, fromCurrentConfig());
+        LanternNetwork.sendToPlayer(player, fromCurrentConfig());
     }
 
     public static void broadcastAll() {
-        PacketDistributor.sendToAllPlayers(fromCurrentConfig());
+        LanternNetwork.sendToAllPlayers(fromCurrentConfig());
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
-
-    public static void handleOnClient(ServerConfigSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> LanternClientHandlers.handleServerConfigSync(payload));
+    public static void handle(ServerConfigSyncPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LanternClientHandlers.handleServerConfigSync(payload)));
+        ctx.setPacketHandled(true);
     }
 }

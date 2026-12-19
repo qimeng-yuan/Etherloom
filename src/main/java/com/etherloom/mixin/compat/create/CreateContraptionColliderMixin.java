@@ -5,7 +5,6 @@ import com.etherloom.modules.weaving.compat.create.ContraptionLawCarrier;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ContraptionCollider;
-import com.simibubi.create.foundation.collision.CollisionList;
 import com.simibubi.create.foundation.collision.Matrix3d;
 import com.simibubi.create.foundation.utility.BlockHelper;
 import net.minecraft.core.BlockPos;
@@ -28,6 +27,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Integrates live woven Block Laws directly into Create's OBB {@link ContraptionCollider}:
@@ -91,17 +93,17 @@ public abstract class CreateContraptionColliderMixin {
             method = "collideEntities",
             at = @At(
                     value = "INVOKE",
-                    target = "Lcom/simibubi/create/content/contraptions/Contraption;getSimplifiedEntityColliders()Lcom/simibubi/create/foundation/collision/CollisionList;"
+                    target = "Lcom/simibubi/create/content/contraptions/Contraption;getSimplifiedEntityColliders()Ljava/util/Optional;"
             ),
             remap = false
     )
-    private static CollisionList etherloom$bypassCacheForSneakingPhantom(Contraption contraption) {
+    private static Optional<List<AABB>> etherloom$bypassCacheForSneakingPhantom(Contraption contraption) {
         Entity entity = ETHERLOOM$ENTITY.get();
         if (entity instanceof Player player
                 && player.isShiftKeyDown()
                 && contraption instanceof ContraptionLawCarrier carrier
                 && carrier.etherloom$hasAnyTrait(LawTrait.PHANTOM)) {
-            return null;
+            return Optional.empty();
         }
         return contraption.getSimplifiedEntityColliders();
     }
@@ -110,7 +112,8 @@ public abstract class CreateContraptionColliderMixin {
             method = "getPotentiallyCollidedShapes",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/block/state/BlockState;getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
+                    target = "Lnet/minecraft/world/level/block/state/BlockState;getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+                    remap = true
             ),
             remap = false
     )
@@ -120,8 +123,7 @@ public abstract class CreateContraptionColliderMixin {
             BlockPos localPos,
             Level outerWorld,
             Contraption contraption,
-            AABB localBB,
-            net.minecraft.world.phys.shapes.Shapes.DoubleLineConsumer out
+            AABB localBB
     ) {
         Entity entity = ETHERLOOM$ENTITY.get();
         if (entity instanceof Player player
@@ -175,7 +177,8 @@ public abstract class CreateContraptionColliderMixin {
             method = "collideEntities",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/block/state/BlockState;is(Lnet/minecraft/tags/TagKey;)Z"
+                    target = "Lnet/minecraft/world/level/block/state/BlockState;is(Lnet/minecraft/tags/TagKey;)Z",
+                    remap = true
             ),
             remap = false
     )

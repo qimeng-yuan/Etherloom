@@ -9,7 +9,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
@@ -20,11 +20,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +38,7 @@ import java.util.Set;
  * Because it renders in {@link RenderLevelStageEvent.Stage#AFTER_TRANSLUCENT_BLOCKS}, large ranges
  * (such as the 40-block Elixir area) never disappear when the pedestal block itself goes off-screen.
  */
-@EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PedestalRangeOverlayRenderer {
 
     private static final double MAX_RENDER_DIST_SQ = 128.0 * 128.0;
@@ -118,13 +117,13 @@ public final class PedestalRangeOverlayRenderer {
     }
 
     private static void renderPreviews(RenderLevelStageEvent event, Vec3 camPos, List<ActivePreview> previews) {
-        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+        PoseStack mvStack = RenderSystem.getModelViewStack();
         float prevFogStart = RenderSystem.getShaderFogStart();
         float prevFogEnd = RenderSystem.getShaderFogEnd();
 
-        mvStack.pushMatrix();
-        mvStack.identity();
-        mvStack.mul(event.getModelViewMatrix());
+        mvStack.pushPose();
+        mvStack.setIdentity();
+        mvStack.mulPoseMatrix(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
 
         try {
@@ -139,8 +138,8 @@ public final class PedestalRangeOverlayRenderer {
 
             // Pass 1: Subtle translucent walls for all box domains + Verdant bound chest highlight
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            BufferBuilder faceBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            boolean hasFaces = false;
+            BufferBuilder faceBuf = Tesselator.getInstance().getBuilder();
+            faceBuf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
             for (ActivePreview preview : previews) {
                 float dim = preview.running ? 1.0f : 0.55f;
@@ -154,25 +153,22 @@ public final class PedestalRangeOverlayRenderer {
                     boxIdx++;
                     int faceAlpha = Math.round(("verdant".equals(spec.id()) ? 28.0f : 20.0f) * dim);
                     emitAabbFaces(faceBuf, spec.box().inflate(-inset), camPos, spec.colorRgb(), faceAlpha);
-                    hasFaces = true;
                 }
                 if (preview.boundChestPos != null) {
                     emitAabbFaces(faceBuf, new AABB(preview.boundChestPos).inflate(0.005), camPos, 0x22C55E, 52);
-                    hasFaces = true;
                 }
             }
 
-            if (hasFaces) {
-                MeshData faceMesh = faceBuf.build();
-                if (faceMesh != null) {
-                    BufferUploader.drawWithShader(faceMesh);
-                }
+            BufferBuilder.RenderedBuffer faceMesh = faceBuf.endOrDiscardIfEmpty();
+            if (faceMesh != null) {
+                BufferUploader.drawWithShader(faceMesh);
             }
 
             // Pass 2: Crisp glowing 3D wireframes, pedestal-level horizon rings, spherical orbs & chest link
             RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
             RenderSystem.lineWidth(2.0f);
-            BufferBuilder lineBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            BufferBuilder lineBuf = Tesselator.getInstance().getBuilder();
+            lineBuf.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
 
             for (ActivePreview preview : previews) {
                 float dim = preview.running ? 1.0f : 0.58f;
@@ -236,7 +232,7 @@ public final class PedestalRangeOverlayRenderer {
                 }
             }
 
-            MeshData lineMesh = lineBuf.build();
+            BufferBuilder.RenderedBuffer lineMesh = lineBuf.endOrDiscardIfEmpty();
             if (lineMesh != null) {
                 BufferUploader.drawWithShader(lineMesh);
             }
@@ -248,7 +244,7 @@ public final class PedestalRangeOverlayRenderer {
             RenderSystem.setShaderFogStart(prevFogStart);
             RenderSystem.setShaderFogEnd(prevFogEnd);
 
-            mvStack.popMatrix();
+            mvStack.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }
@@ -348,40 +344,40 @@ public final class PedestalRangeOverlayRenderer {
         int b = rgb & 0xFF;
 
         // North (-Z)
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
 
         // South (+Z)
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
 
         // West (-X)
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
 
         // East (+X)
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
         // Bottom (-Y)
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
         // Top (+Y)
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
     }
 
     private static void emitLine(
@@ -405,8 +401,8 @@ public final class PedestalRangeOverlayRenderer {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
     }
 
     private record ActivePreview(

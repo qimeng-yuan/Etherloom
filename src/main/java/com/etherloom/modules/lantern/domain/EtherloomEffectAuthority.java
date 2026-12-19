@@ -4,7 +4,6 @@ import com.etherloom.modules.lantern.component.LanternPotionComponent;
 import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.fuel.impl.SoulDomainFuel;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -12,23 +11,12 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Balanced effect authority layer for Etherloom:
- * <ul>
- *   <li>Outranks vanilla effect immunities (undead/spider poison immunity, infested/oozing immunity,
- *       Wither/EnderDragon {@code addEffect} overrides via {@link LivingEntity#forceAddEffect})</li>
- *   <li>Outranks standard {@link EventPriority#NORMAL} mods that attempt to block or strip active
- *       lantern effects, using {@link EventPriority#LOW} on result-overwriting events and
- *       {@link EventPriority#HIGH} on cancellable removal events</li>
- *   <li>Deliberately stops one tier short of extreme {@link EventPriority#LOWEST}/{@link EventPriority#HIGHEST}
- *       so dedicated high-authority framework/protection mods can still take precedence when needed</li>
- * </ul>
- */
 public final class EtherloomEffectAuthority {
 
     private static final ThreadLocal<ApplyContext> ACTIVE_APPLY = new ThreadLocal<>();
@@ -38,28 +26,23 @@ public final class EtherloomEffectAuthority {
     }
 
     public static void registerGameEvents(IEventBus gameEventBus) {
-        // Result-based event (last writer wins): LOW runs after HIGHEST/HIGH/NORMAL while still yielding to LOWEST
-        gameEventBus.addListener(EventPriority.LOW, MobEffectEvent.Applicable.class, event -> {
+        gameEventBus.addListener(EventPriority.LOW, false, MobEffectEvent.Applicable.class, event -> {
             ApplyContext ctx = ACTIVE_APPLY.get();
             if (ctx != null && ctx.target == event.getEntity() && ctx.effect == event.getEffectInstance()) {
                 ctx.applicableEventFired = true;
-                event.setResult(MobEffectEvent.Applicable.Result.APPLY);
+                event.setResult(Event.Result.ALLOW);
                 return;
             }
 
-            if (event.getEffectInstance().is(MobEffects.MOVEMENT_SLOWDOWN)
+            if (event.getEffectInstance().getEffect() == MobEffects.MOVEMENT_SLOWDOWN
                     && SoulDomainFuel.hasActiveAntiSlowness(event.getEntity())) {
-                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+                event.setResult(Event.Result.DENY);
             }
         });
 
-        // Cancellable event: HIGH runs ahead of NORMAL/LOW/LOWEST while still yielding to HIGHEST
-        gameEventBus.addListener(EventPriority.HIGH, MobEffectEvent.Remove.class, event -> {
+        gameEventBus.addListener(EventPriority.HIGH, false, MobEffectEvent.Remove.class, event -> {
             if (Boolean.TRUE.equals(INTERNAL_REMOVE.get())) {
                 return;
-            }
-            if (event.getCure() != null) {
-                return; // Respect vanilla Milk / explicit EffectCure mechanics
             }
             if (!(event.getEntity() instanceof ServerPlayer player)) {
                 return;
@@ -71,12 +54,6 @@ public final class EtherloomEffectAuthority {
         });
     }
 
-    /**
-     * Applies an Etherloom domain effect with elevated priority:
-     * bypasses vanilla {@code canBeAffected} immunities and {@code NORMAL}/{@code HIGH} mod cancellations,
-     * and falls back to {@link LivingEntity#forceAddEffect} if the target overrides {@code addEffect}
-     * directly (such as Wither or Ender Dragon) while still respecting {@link EventPriority#LOWEST} blockers.
-     */
     public static boolean applyEffect(LivingEntity target, MobEffectInstance effect, @Nullable Entity source) {
         if (target == null || effect == null || !target.isAlive()) {
             return false;
@@ -100,11 +77,7 @@ public final class EtherloomEffectAuthority {
         }
     }
 
-    /**
-     * Removes an effect internally (e.g., Soul anti-slowness cleanup or GUI toggle-off)
-     * without triggering Etherloom's own removal-protection listener.
-     */
-    public static boolean removeEffectInternally(LivingEntity target, Holder<MobEffect> effect) {
+    public static boolean removeEffectInternally(LivingEntity target, MobEffect effect) {
         if (target == null || effect == null) {
             return false;
         }
@@ -135,12 +108,15 @@ public final class EtherloomEffectAuthority {
                 || cur.getDuration() < incoming.getDuration();
     }
 
-    private static boolean isActivelyMaintainedByLantern(ServerPlayer player, Holder<MobEffect> effect) {
+    private static boolean isActivelyMaintainedByLantern(ServerPlayer player, MobEffect effect) {
+        if (effect == null) {
+            return false;
+        }
         for (ItemStack equipped : LanternDomainTicker.findAllEquippedLanterns(player)) {
             if (!(equipped.getItem() instanceof DomainLanternItem dl) || !DomainLanternItem.isActiveLantern(equipped)) {
                 continue;
             }
-            if (effect.equals(MobEffects.NIGHT_VISION)) {
+            if (effect == MobEffects.NIGHT_VISION) {
                 if ("night_vision".equals(dl.getBoundFuelId())) {
                     return true;
                 }
@@ -158,7 +134,7 @@ public final class EtherloomEffectAuthority {
                             continue;
                         }
                         for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                            if (effect.equals(inst.getEffect())) {
+                            if (effect == inst.getEffect()) {
                                 return true;
                             }
                         }

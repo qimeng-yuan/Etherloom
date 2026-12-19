@@ -91,7 +91,7 @@ public final class EtherloomEmiPlugin implements EmiPlugin {
 
     private static EmiIngredient toEmiIngredient(List<ItemStack> variants) {
         if (variants.size() == 1) {
-            return EmiStack.of(variants.getFirst());
+            return EmiStack.of(variants.get(0));
         }
         List<EmiStack> stacks = variants.stream().map(EmiStack::of).toList();
         return EmiIngredient.of(stacks);

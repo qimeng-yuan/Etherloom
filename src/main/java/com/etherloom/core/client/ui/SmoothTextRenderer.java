@@ -7,7 +7,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
@@ -369,13 +368,14 @@ public final class SmoothTextRenderer {
         RenderSystem.setShaderTexture(0, run.texId);
 
         Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        buf.addVertex(mat, drawX, drawY + drawH, 0.0f).setUv(0.0f, 1.0f).setColor(r, g, b, alpha);
-        buf.addVertex(mat, drawX + drawW, drawY + drawH, 0.0f).setUv(1.0f, 1.0f).setColor(r, g, b, alpha);
-        buf.addVertex(mat, drawX + drawW, drawY, 0.0f).setUv(1.0f, 0.0f).setColor(r, g, b, alpha);
-        buf.addVertex(mat, drawX, drawY, 0.0f).setUv(0.0f, 0.0f).setColor(r, g, b, alpha);
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        buf.vertex(mat, drawX, drawY + drawH, 0.0f).uv(0.0f, 1.0f).color(r, g, b, alpha).endVertex();
+        buf.vertex(mat, drawX + drawW, drawY + drawH, 0.0f).uv(1.0f, 1.0f).color(r, g, b, alpha).endVertex();
+        buf.vertex(mat, drawX + drawW, drawY, 0.0f).uv(1.0f, 0.0f).color(r, g, b, alpha).endVertex();
+        buf.vertex(mat, drawX, drawY, 0.0f).uv(0.0f, 0.0f).color(r, g, b, alpha).endVertex();
 
-        MeshData mesh = buf.build();
+        BufferBuilder.RenderedBuffer mesh = buf.endOrDiscardIfEmpty();
         if (mesh != null) {
             BufferUploader.drawWithShader(mesh);
         }

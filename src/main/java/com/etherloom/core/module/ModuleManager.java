@@ -2,7 +2,7 @@ package com.etherloom.core.module;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.registry.CreativeTabManager;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import java.util.ArrayList;
 import java.util.Collections;

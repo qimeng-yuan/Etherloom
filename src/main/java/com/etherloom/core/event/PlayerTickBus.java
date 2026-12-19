@@ -1,15 +1,15 @@
 package com.etherloom.core.event;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Shared server-side player tick dispatcher backed by NeoForge's {@link PlayerTickEvent.Post}.
+ * Shared server-side player tick dispatcher backed by Forge's {@link TickEvent.PlayerTickEvent}.
  */
 public final class PlayerTickBus {
     private static final List<PlayerTickListener> LISTENERS = new CopyOnWriteArrayList<>();
@@ -24,12 +24,11 @@ public final class PlayerTickBus {
         }
         initialized = true;
 
-        // LOW runs right after vanilla and NORMAL/HIGH mods (preserving LOWEST for high-authority mods)
-        gameEventBus.addListener(EventPriority.LOW, PlayerTickEvent.Post.class, event -> {
-            if (LISTENERS.isEmpty()) {
+        gameEventBus.addListener(EventPriority.LOW, false, TickEvent.PlayerTickEvent.class, event -> {
+            if (event.phase != TickEvent.Phase.END || LISTENERS.isEmpty()) {
                 return;
             }
-            if (!(event.getEntity() instanceof ServerPlayer player)) {
+            if (!(event.player instanceof ServerPlayer player)) {
                 return;
             }
             if (player.isSpectator() || !player.isAlive()) {

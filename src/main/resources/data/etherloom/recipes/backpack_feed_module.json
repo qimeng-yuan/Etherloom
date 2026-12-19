@@ -1,0 +1,25 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "sophisticatedbackpacks"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "PUP",
+    " H "
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "etherloom:prism_core" },
+    "U": { "item": "sophisticatedbackpacks:upgrade_base" },
+    "H": { "item": "minecraft:hopper" }
+  },
+  "result": {
+    "item": "etherloom:backpack_feed_module",
+    "count": 1
+  }
+}

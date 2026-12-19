@@ -6,7 +6,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
@@ -35,12 +37,11 @@ public class SoulstoneCharmItem extends Item {
     }
 
     public static int getCharge(ItemStack stack) {
-        Integer val = stack.get(GeneralComponents.SOULSTONE_CHARM_CHARGE.get());
-        return val == null ? 0 : Mth.clamp(val, 0, MAX_CHARGE);
+        return Mth.clamp(GeneralComponents.getSoulstoneCharge(stack), 0, MAX_CHARGE);
     }
 
     public static void setCharge(ItemStack stack, int charge) {
-        stack.set(GeneralComponents.SOULSTONE_CHARM_CHARGE.get(), Mth.clamp(charge, 0, MAX_CHARGE));
+        GeneralComponents.setSoulstoneCharge(stack, Mth.clamp(charge, 0, MAX_CHARGE));
     }
 
     /**
@@ -108,7 +109,7 @@ public class SoulstoneCharmItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         int charge = getCharge(stack);
         int tierIdx = resolveTierIndex(charge);
         if (tierIdx >= 0) {
@@ -134,6 +135,6 @@ public class SoulstoneCharmItem extends Item {
                 .withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("tooltip.etherloom.soulstone_charm.slot_hint")
                 .withStyle(ChatFormatting.GOLD));
-        super.appendHoverText(stack, context, tooltip, flag);
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 }

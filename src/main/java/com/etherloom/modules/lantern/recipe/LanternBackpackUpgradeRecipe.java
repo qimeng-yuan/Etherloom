@@ -5,10 +5,11 @@ import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.weaving.LawShuttleItem;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -19,17 +20,17 @@ import net.minecraft.world.level.Level;
  */
 public class LanternBackpackUpgradeRecipe extends CustomRecipe {
 
-    public LanternBackpackUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
+    public LanternBackpackUpgradeRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer input, Level level) {
         return findTarget(input) != null;
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
         ItemStack targetStack = findTarget(input);
         if (targetStack == null) {
             return ItemStack.EMPTY;
@@ -55,11 +56,11 @@ public class LanternBackpackUpgradeRecipe extends CustomRecipe {
         return LanternRecipes.LANTERN_BACKPACK_UPGRADE.get();
     }
 
-    private static ItemStack findTarget(CraftingInput input) {
+    private static ItemStack findTarget(CraftingContainer input) {
         ItemStack targetStack = ItemStack.EMPTY;
         boolean hasModule = false;
 
-        for (int i = 0; i < input.size(); i++) {
+        for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;

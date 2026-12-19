@@ -1,54 +1,115 @@
 package com.etherloom.modules.lantern.component;
 
-import com.etherloom.core.ModConstants;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.Registries;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import com.mojang.serialization.Codec;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
- * Registers Data Component types used by the Lantern &amp; Light Domain module.
+ * Forge 1.20.1 ItemStack NBT persistence helpers for Lantern &amp; Light Domain records.
  */
 public final class LanternComponents {
 
-    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
-            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ModConstants.MOD_ID);
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternFuelComponent>> LANTERN_FUEL =
-            DATA_COMPONENTS.registerComponentType("lantern_fuel", builder -> builder
-                    .persistent(LanternFuelComponent.CODEC)
-                    .networkSynchronized(LanternFuelComponent.STREAM_CODEC)
-            );
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<EtherAmalgamComponent>> ETHER_AMALGAM =
-            DATA_COMPONENTS.registerComponentType("ether_amalgam", builder -> builder
-                    .persistent(EtherAmalgamComponent.CODEC)
-                    .networkSynchronized(EtherAmalgamComponent.STREAM_CODEC)
-            );
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternUpgradeComponent>> LANTERN_UPGRADES =
-            DATA_COMPONENTS.registerComponentType("lantern_upgrades", builder -> builder
-                    .persistent(LanternUpgradeComponent.CODEC)
-                    .networkSynchronized(LanternUpgradeComponent.STREAM_CODEC)
-            );
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternPotionComponent>> LANTERN_POTIONS =
-            DATA_COMPONENTS.registerComponentType("lantern_potions", builder -> builder
-                    .persistent(LanternPotionComponent.CODEC)
-                    .networkSynchronized(LanternPotionComponent.STREAM_CODEC)
-            );
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LanternVerdantComponent>> LANTERN_VERDANT =
-            DATA_COMPONENTS.registerComponentType("lantern_verdant", builder -> builder
-                    .persistent(LanternVerdantComponent.CODEC)
-                    .networkSynchronized(LanternVerdantComponent.STREAM_CODEC)
-            );
+    private static final String KEY_ROOT = "EtherloomData";
+    private static final String KEY_FUEL = "LanternFuel";
+    private static final String KEY_AMALGAM = "EtherAmalgam";
+    private static final String KEY_UPGRADES = "LanternUpgrades";
+    private static final String KEY_POTIONS = "LanternPotions";
+    private static final String KEY_VERDANT = "LanternVerdant";
 
     private LanternComponents() {
     }
 
     public static void register(IEventBus modEventBus) {
-        DATA_COMPONENTS.register(modEventBus);
+        // 1.20.1 uses ItemStack NBT directly; no DataComponentType registry needed.
+    }
+
+    public static LanternFuelComponent getFuel(ItemStack stack) {
+        return read(stack, KEY_FUEL, LanternFuelComponent.CODEC, LanternFuelComponent.EMPTY);
+    }
+
+    public static void setFuel(ItemStack stack, LanternFuelComponent value) {
+        write(stack, KEY_FUEL, LanternFuelComponent.CODEC, value, LanternFuelComponent.EMPTY);
+    }
+
+    public static EtherAmalgamComponent getAmalgam(ItemStack stack) {
+        return read(stack, KEY_AMALGAM, EtherAmalgamComponent.CODEC, EtherAmalgamComponent.EMPTY);
+    }
+
+    public static void setAmalgam(ItemStack stack, EtherAmalgamComponent value) {
+        write(stack, KEY_AMALGAM, EtherAmalgamComponent.CODEC, value, EtherAmalgamComponent.EMPTY);
+    }
+
+    public static LanternUpgradeComponent getUpgrades(ItemStack stack) {
+        return read(stack, KEY_UPGRADES, LanternUpgradeComponent.CODEC, LanternUpgradeComponent.DEFAULT);
+    }
+
+    public static void setUpgrades(ItemStack stack, LanternUpgradeComponent value) {
+        write(stack, KEY_UPGRADES, LanternUpgradeComponent.CODEC, value, LanternUpgradeComponent.DEFAULT);
+    }
+
+    public static LanternPotionComponent getPotions(ItemStack stack) {
+        return read(stack, KEY_POTIONS, LanternPotionComponent.CODEC, LanternPotionComponent.EMPTY);
+    }
+
+    public static void setPotions(ItemStack stack, LanternPotionComponent value) {
+        write(stack, KEY_POTIONS, LanternPotionComponent.CODEC, value, LanternPotionComponent.EMPTY);
+    }
+
+    public static LanternVerdantComponent getVerdant(ItemStack stack) {
+        return read(stack, KEY_VERDANT, LanternVerdantComponent.CODEC, LanternVerdantComponent.DEFAULT);
+    }
+
+    public static void setVerdant(ItemStack stack, LanternVerdantComponent value) {
+        write(stack, KEY_VERDANT, LanternVerdantComponent.CODEC, value, LanternVerdantComponent.DEFAULT);
+    }
+
+    private static <T> T read(ItemStack stack, String key, Codec<T> codec, T fallback) {
+        if (stack == null || stack.isEmpty()) {
+            return fallback;
+        }
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(KEY_ROOT, Tag.TAG_COMPOUND)) {
+            return fallback;
+        }
+        CompoundTag root = tag.getCompound(KEY_ROOT);
+        if (!root.contains(key)) {
+            return fallback;
+        }
+        Tag raw = root.get(key);
+        if (raw == null) {
+            return fallback;
+        }
+        return codec.parse(NbtOps.INSTANCE, raw).result().orElse(fallback);
+    }
+
+    private static <T> void write(ItemStack stack, String key, Codec<T> codec, T value, T defaultVal) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        if (value == null || value.equals(defaultVal)) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null && tag.contains(KEY_ROOT, Tag.TAG_COMPOUND)) {
+                CompoundTag root = tag.getCompound(KEY_ROOT);
+                root.remove(key);
+                if (root.isEmpty()) {
+                    tag.remove(KEY_ROOT);
+                    if (tag.isEmpty()) {
+                        stack.setTag(null);
+                    }
+                }
+            }
+            return;
+        }
+        codec.encodeStart(NbtOps.INSTANCE, value).result().ifPresent(encoded -> {
+            CompoundTag tag = stack.getOrCreateTag();
+            CompoundTag root = tag.contains(KEY_ROOT, Tag.TAG_COMPOUND)
+                    ? tag.getCompound(KEY_ROOT)
+                    : new CompoundTag();
+            root.put(key, encoded);
+            tag.put(KEY_ROOT, root);
+        });
     }
 }

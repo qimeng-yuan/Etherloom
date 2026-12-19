@@ -2,8 +2,7 @@ package com.etherloom.modules.lantern.component;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -46,39 +45,6 @@ public record LanternPotionComponent(
             Codec.BOOL.optionalFieldOf("player_enabled", true).forGetter(LanternPotionComponent::playerModuleEnabled),
             Codec.BOOL.optionalFieldOf("enemy_enabled", true).forGetter(LanternPotionComponent::enemyModuleEnabled)
     ).apply(instance, LanternPotionComponent::new));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, LanternPotionComponent> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public LanternPotionComponent decode(RegistryFriendlyByteBuf buf) {
-            int pCount = buf.readVarInt();
-            List<StoredPotionEntry> pList = new ArrayList<>(Math.min(pCount, 16));
-            for (int i = 0; i < pCount; i++) {
-                pList.add(StoredPotionEntry.STREAM_CODEC.decode(buf));
-            }
-            int eCount = buf.readVarInt();
-            List<StoredPotionEntry> eList = new ArrayList<>(Math.min(eCount, 16));
-            for (int i = 0; i < eCount; i++) {
-                eList.add(StoredPotionEntry.STREAM_CODEC.decode(buf));
-            }
-            boolean pEnabled = buf.readBoolean();
-            boolean eEnabled = buf.readBoolean();
-            return new LanternPotionComponent(pList, eList, pEnabled, eEnabled);
-        }
-
-        @Override
-        public void encode(RegistryFriendlyByteBuf buf, LanternPotionComponent val) {
-            buf.writeVarInt(val.playerPotions().size());
-            for (StoredPotionEntry entry : val.playerPotions()) {
-                StoredPotionEntry.STREAM_CODEC.encode(buf, entry);
-            }
-            buf.writeVarInt(val.enemyPotions().size());
-            for (StoredPotionEntry entry : val.enemyPotions()) {
-                StoredPotionEntry.STREAM_CODEC.encode(buf, entry);
-            }
-            buf.writeBoolean(val.playerModuleEnabled());
-            buf.writeBoolean(val.enemyModuleEnabled());
-        }
-    };
 
     public boolean hasAnyEnabledPlayerPotion() {
         if (!playerModuleEnabled) {
@@ -129,7 +95,7 @@ public record LanternPotionComponent(
             return -1;
         }
         for (int i = 0; i < enemyPotions.size(); i++) {
-            if (ItemStack.isSameItemSameComponents(enemyPotions.get(i).stack(), candidate)) {
+            if (ItemStack.isSameItemSameTags(enemyPotions.get(i).stack(), candidate)) {
                 return i;
             }
         }
@@ -232,28 +198,14 @@ public record LanternPotionComponent(
             return count;
         }
 
+        private static final Codec<ItemStack> STACK_NBT_CODEC =
+                CompoundTag.CODEC.xmap(ItemStack::of, s -> s.save(new CompoundTag()));
+
         public static final Codec<StoredPotionEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                ItemStack.SINGLE_ITEM_CODEC.fieldOf("item").forGetter(StoredPotionEntry::stack),
+                STACK_NBT_CODEC.fieldOf("item").forGetter(StoredPotionEntry::stack),
                 Codec.BOOL.optionalFieldOf("enabled", true).forGetter(StoredPotionEntry::enabled),
                 Codec.INT.optionalFieldOf("count", 1).forGetter(StoredPotionEntry::count)
         ).apply(instance, StoredPotionEntry::new));
-
-        public static final StreamCodec<RegistryFriendlyByteBuf, StoredPotionEntry> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public StoredPotionEntry decode(RegistryFriendlyByteBuf buf) {
-                ItemStack item = ItemStack.STREAM_CODEC.decode(buf);
-                boolean en = buf.readBoolean();
-                int cnt = buf.readVarInt();
-                return new StoredPotionEntry(item, en, cnt);
-            }
-
-            @Override
-            public void encode(RegistryFriendlyByteBuf buf, StoredPotionEntry val) {
-                ItemStack.STREAM_CODEC.encode(buf, val.stack());
-                buf.writeBoolean(val.enabled());
-                buf.writeVarInt(val.count());
-            }
-        };
 
         @Override
         public boolean equals(Object obj) {
@@ -265,12 +217,12 @@ public record LanternPotionComponent(
             }
             return this.enabled == other.enabled
                     && this.count == other.count
-                    && ItemStack.isSameItemSameComponents(this.stack, other.stack);
+                    && ItemStack.isSameItemSameTags(this.stack, other.stack);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(ItemStack.hashItemAndComponents(this.stack), this.enabled, this.count);
+            return Objects.hash(this.stack.getItem(), this.stack.getTag(), this.enabled, this.count);
         }
     }
 }

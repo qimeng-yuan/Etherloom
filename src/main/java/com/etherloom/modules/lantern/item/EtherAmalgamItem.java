@@ -11,7 +11,9 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,11 +28,11 @@ public class EtherAmalgamItem extends Item {
     }
 
     public static EtherAmalgamComponent getAmalgamData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.ETHER_AMALGAM.get(), EtherAmalgamComponent.EMPTY);
+        return LanternComponents.getAmalgam(stack);
     }
 
     public static void setAmalgamData(ItemStack stack, EtherAmalgamComponent data) {
-        stack.set(LanternComponents.ETHER_AMALGAM.get(), data);
+        LanternComponents.setAmalgam(stack, data);
     }
 
     public static ItemStack createStack(List<String> effects, int burnTicks) {
@@ -48,7 +50,7 @@ public class EtherAmalgamItem extends Item {
      * Minimal hover tooltip: only shows compact bound domain tags and burn duration.
      */
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         EtherAmalgamComponent data = getAmalgamData(stack);
 
         if (!data.isValid()) {
@@ -74,6 +76,6 @@ public class EtherAmalgamItem extends Item {
                     .withStyle(ChatFormatting.GRAY));
         }
 
-        super.appendHoverText(stack, context, tooltip, flag);
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 }

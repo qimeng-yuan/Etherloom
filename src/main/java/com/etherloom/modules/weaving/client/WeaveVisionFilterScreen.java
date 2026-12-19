@@ -192,7 +192,7 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
         graphics.pose().popPose();
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.get(deferredTooltips.size() - 1).lines(), mouseX, mouseY, this.width, this.height, dt);
         } else {
             SmoothVectorGui.decayTooltipAnim(dt);
         }

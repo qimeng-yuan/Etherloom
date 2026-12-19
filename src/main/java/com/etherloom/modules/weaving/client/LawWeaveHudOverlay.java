@@ -10,7 +10,6 @@ import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
 import com.etherloom.modules.weaving.WeavingItems;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 
 import java.util.List;
 
@@ -103,7 +103,7 @@ public final class LawWeaveHudOverlay {
         return Math.max(0.0f, (guiHeight - scaledRefHeight(scale)) * (Mth.clamp(yPercent, 0, 100) / 100.0f));
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    public static void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.level == null) {
             visAnim = 0.0f;

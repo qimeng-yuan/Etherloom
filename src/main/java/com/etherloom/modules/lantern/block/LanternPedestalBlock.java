@@ -3,7 +3,6 @@ package com.etherloom.modules.lantern.block;
 import com.etherloom.modules.lantern.domain.LanternGuiController;
 import com.etherloom.modules.lantern.domain.PedestalGuiController;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -14,7 +13,6 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -37,19 +35,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 
-/**
- * Light-Domain Pedestal block ({@code lantern_pedestal}):
- * <ul>
- *   <li>Renders mounted lanterns as real static 3D block models via {@link #LANTERN} multipart blockstate</li>
- *   <li>Renders socketed Pedestal Power Cores floating &amp; rotating inside the central chamber</li>
- *   <li>Right-click: opens the standalone 60 FPS Pedestal Control GUI to manage lantern &amp; power core</li>
- *   <li>Sneak + Right-click: opens the mounted lantern's standalone Lantern Control GUI directly</li>
- *   <li>Redstone signal pauses domain execution cleanly</li>
- * </ul>
- */
 public class LanternPedestalBlock extends BaseEntityBlock {
 
-    public static final MapCodec<LanternPedestalBlock> CODEC = simpleCodec(LanternPedestalBlock::new);
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
     public static final BooleanProperty HAS_CORE = BooleanProperty.create("has_core");
     public static final EnumProperty<MountedLanternType> LANTERN = EnumProperty.create("lantern", MountedLanternType.class);
@@ -71,11 +58,6 @@ public class LanternPedestalBlock extends BaseEntityBlock {
                 .setValue(LIT, false)
                 .setValue(HAS_CORE, false)
                 .setValue(LANTERN, MountedLanternType.NONE));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -114,8 +96,7 @@ public class LanternPedestalBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(
-            ItemStack stack,
+    public InteractionResult use(
             BlockState state,
             Level level,
             BlockPos pos,
@@ -124,50 +105,23 @@ public class LanternPedestalBlock extends BaseEntityBlock {
             BlockHitResult hitResult
     ) {
         if (!(level.getBlockEntity(pos) instanceof LanternPedestalBlockEntity be)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
-
-        // Sneak + Right-click opens the mounted lantern's GUI when a lantern is mounted
+        ItemStack stack = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
             if (!be.hasLantern() && stack.getItem() instanceof BlockItem) {
-                // Allow normal sneak-placing blocks against an empty pedestal
-                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                return InteractionResult.PASS;
             }
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 openMountedLanternGui(serverPlayer, pos, be);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
 
-        // Normal Right-click opens the standalone Pedestal Management GUI (for lantern & pedestal core slots)
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             PedestalGuiController.openPedestalGui(serverPlayer, pos);
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide());
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(
-            BlockState state,
-            Level level,
-            BlockPos pos,
-            Player player,
-            BlockHitResult hitResult
-    ) {
-        if (!(level.getBlockEntity(pos) instanceof LanternPedestalBlockEntity be)) {
-            return InteractionResult.PASS;
-        }
-        if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
-        if (player instanceof ServerPlayer serverPlayer) {
-            if (player.isShiftKeyDown()) {
-                openMountedLanternGui(serverPlayer, pos, be);
-            } else {
-                PedestalGuiController.openPedestalGui(serverPlayer, pos);
-            }
-        }
-        return InteractionResult.CONSUME;
+        return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
     private static void openMountedLanternGui(ServerPlayer player, BlockPos pos, LanternPedestalBlockEntity be) {
@@ -183,7 +137,7 @@ public class LanternPedestalBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
             if (level.getBlockEntity(pos) instanceof LanternPedestalBlockEntity be) {
                 if (be.hasLantern()) {

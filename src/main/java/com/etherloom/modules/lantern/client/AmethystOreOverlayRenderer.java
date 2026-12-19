@@ -11,7 +11,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
@@ -26,12 +26,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
@@ -51,7 +50,7 @@ import java.util.Map;
  *       (plus subtle translucent faces) visible through all solid blocks</li>
  * </ul>
  */
-@EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AmethystOreOverlayRenderer {
 
     private static final int DEFAULT_NORMAL_RADIUS = 7;
@@ -76,7 +75,10 @@ public final class AmethystOreOverlayRenderer {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused()) {
             return;
@@ -401,13 +403,13 @@ public final class AmethystOreOverlayRenderer {
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
 
-        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+        PoseStack mvStack = RenderSystem.getModelViewStack();
         float prevFogStart = RenderSystem.getShaderFogStart();
         float prevFogEnd = RenderSystem.getShaderFogEnd();
 
-        mvStack.pushMatrix();
-        mvStack.identity();
-        mvStack.mul(event.getModelViewMatrix());
+        mvStack.pushPose();
+        mvStack.setIdentity();
+        mvStack.mulPoseMatrix(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
 
         try {
@@ -422,11 +424,12 @@ public final class AmethystOreOverlayRenderer {
             // Subtle translucent ore faces so buried ores read cleanly through solid blocks
             RenderSystem.disableCull();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            BufferBuilder faceBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            BufferBuilder faceBuf = Tesselator.getInstance().getBuilder();
+            faceBuf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             for (OutlinedOre ore : buriedOres) {
                 emitBoxFaces(faceBuf, ore.pos(), camPos, ore.rgb(), 42);
             }
-            MeshData faceMesh = faceBuf.build();
+            BufferBuilder.RenderedBuffer faceMesh = faceBuf.endOrDiscardIfEmpty();
             if (faceMesh != null) {
                 BufferUploader.drawWithShader(faceMesh);
             }
@@ -435,11 +438,12 @@ public final class AmethystOreOverlayRenderer {
             // Crisp glowing 3D wireframe outlines
             RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
             RenderSystem.lineWidth(2.4f);
-            BufferBuilder outlineBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            BufferBuilder outlineBuf = Tesselator.getInstance().getBuilder();
+            outlineBuf.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
             for (OutlinedOre ore : buriedOres) {
                 emitBoxEdges(outlineBuf, ore.pos(), camPos, ore.rgb(), 245);
             }
-            MeshData outlineMesh = outlineBuf.build();
+            BufferBuilder.RenderedBuffer outlineMesh = outlineBuf.endOrDiscardIfEmpty();
             if (outlineMesh != null) {
                 BufferUploader.drawWithShader(outlineMesh);
             }
@@ -452,7 +456,7 @@ public final class AmethystOreOverlayRenderer {
             RenderSystem.setShaderFogStart(prevFogStart);
             RenderSystem.setShaderFogEnd(prevFogEnd);
 
-            mvStack.popMatrix();
+            mvStack.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }
@@ -538,35 +542,35 @@ public final class AmethystOreOverlayRenderer {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
     }
 
     private static void emitLine(
@@ -590,8 +594,8 @@ public final class AmethystOreOverlayRenderer {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
     }
 
     private record ActiveAmethystConfig(

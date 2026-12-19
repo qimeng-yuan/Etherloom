@@ -7,56 +7,53 @@ import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-/**
- * Shared mineral ore blocks used for crafting processed Etherloom upgrade materials.
- * Tagged under {@code #c:ores} for other mods, while excluded from Etherloom's Amethyst tracker.
- */
 public final class GeneralBlocks {
 
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ModConstants.MOD_ID);
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ModConstants.MOD_ID);
 
-    public static final DeferredBlock<Block> ASTRAL_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> ASTRAL_ORE = BLOCKS.register(
             "astral_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
+            () -> new DropExperienceBlock(stoneOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> DEEPSLATE_ASTRAL_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> DEEPSLATE_ASTRAL_ORE = BLOCKS.register(
             "deepslate_astral_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
+            () -> new DropExperienceBlock(deepslateOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> EMBER_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> EMBER_ORE = BLOCKS.register(
             "ember_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
+            () -> new DropExperienceBlock(stoneOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> DEEPSLATE_EMBER_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> DEEPSLATE_EMBER_ORE = BLOCKS.register(
             "deepslate_ember_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
+            () -> new DropExperienceBlock(deepslateOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> SOULSTONE_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> SOULSTONE_ORE = BLOCKS.register(
             "soulstone_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), stoneOreProps())
+            () -> new DropExperienceBlock(stoneOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> DEEPSLATE_SOULSTONE_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> DEEPSLATE_SOULSTONE_ORE = BLOCKS.register(
             "deepslate_soulstone_ore",
-            () -> new DropExperienceBlock(UniformInt.of(3, 6), deepslateOreProps())
+            () -> new DropExperienceBlock(deepslateOreProps(), UniformInt.of(3, 6))
     );
 
-    public static final DeferredBlock<Block> SKY_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> SKY_ORE = BLOCKS.register(
             "sky_ore",
-            () -> new DropExperienceBlock(UniformInt.of(4, 7), stoneOreProps())
+            () -> new DropExperienceBlock(stoneOreProps(), UniformInt.of(4, 7))
     );
 
-    public static final DeferredBlock<Block> DEEPSLATE_SKY_ORE = BLOCKS.register(
+    public static final RegistryObject<Block> DEEPSLATE_SKY_ORE = BLOCKS.register(
             "deepslate_sky_ore",
-            () -> new DropExperienceBlock(UniformInt.of(4, 7), deepslateOreProps())
+            () -> new DropExperienceBlock(deepslateOreProps(), UniformInt.of(4, 7))
     );
 
     private GeneralBlocks() {

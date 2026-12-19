@@ -11,8 +11,8 @@ import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.recipe.LanternRecipes;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
 
 /**
  * Feature module #1: Lanterns &amp; Light Domains (提灯与光域).

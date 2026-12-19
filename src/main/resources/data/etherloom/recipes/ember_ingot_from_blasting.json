@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 1.0,
+  "ingredient": [
+    { "item": "etherloom:raw_ember_ore" },
+    { "item": "etherloom:ember_ore" },
+    { "item": "etherloom:deepslate_ember_ore" }
+  ],
+  "result": "etherloom:ember_ingot"
+}

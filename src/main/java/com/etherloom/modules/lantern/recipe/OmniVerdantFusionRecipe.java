@@ -3,10 +3,11 @@ package com.etherloom.modules.lantern.recipe;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
 import com.etherloom.modules.lantern.component.LanternVerdantComponent;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -18,17 +19,17 @@ import net.minecraft.world.level.Level;
  */
 public class OmniVerdantFusionRecipe extends CustomRecipe {
 
-    public OmniVerdantFusionRecipe(CraftingBookCategory category) {
-        super(category);
+    public OmniVerdantFusionRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer input, Level level) {
         return findPair(input) != null;
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
         FusionPair pair = findPair(input);
         if (pair == null) {
             return ItemStack.EMPTY;
@@ -60,11 +61,11 @@ public class OmniVerdantFusionRecipe extends CustomRecipe {
         return LanternRecipes.OMNI_VERDANT_FUSION.get();
     }
 
-    private static FusionPair findPair(CraftingInput input) {
+    private static FusionPair findPair(CraftingContainer input) {
         ItemStack omniStack = ItemStack.EMPTY;
         ItemStack verdantStack = ItemStack.EMPTY;
 
-        for (int i = 0; i < input.size(); i++) {
+        for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) {
                 continue;

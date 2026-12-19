@@ -4,6 +4,8 @@ import com.etherloom.core.ModConstants;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
+import net.minecraftforge.common.util.LazyOptional;
+
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -74,12 +76,16 @@ public final class CuriosAccessoryProvider implements AccessoryProvider {
     @Override
     public List<EquippedSlot> findEquippedSlots(LivingEntity entity, Predicate<ItemStack> predicate) {
         try {
-            Object optionalInventory = getCuriosInventoryMethod.invoke(null, entity);
-            if (!(optionalInventory instanceof Optional<?> optional) || optional.isEmpty()) {
+            Object rawInventory = getCuriosInventoryMethod.invoke(null, entity);
+            Object handler = null;
+            if (rawInventory instanceof Optional<?> opt) {
+                handler = opt.orElse(null);
+            } else if (rawInventory instanceof LazyOptional<?> lazy) {
+                handler = lazy.resolve().orElse(null);
+            }
+            if (handler == null) {
                 return Collections.emptyList();
             }
-
-            Object handler = optional.get();
             Object rawResults = findCuriosMethod.invoke(handler, predicate);
             if (!(rawResults instanceof List<?> resultList) || resultList.isEmpty()) {
                 return Collections.emptyList();

@@ -1,21 +1,15 @@
 package com.etherloom.modules.weaving.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.modules.weaving.LawShuttleItem;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 
-/**
- * C2S payload sent from {@code LawShuttleScreen} or scroll hotkeys when the player updates mode,
- * selected trait, 3x3 area brush, 3D weave-line overlay, or quick-select wheel on their held {@link LawShuttleItem}.
- */
+import java.util.function.Supplier;
+
 public record LawShuttleControlPayload(
         int handOrdinal,
         int mode,
@@ -23,28 +17,33 @@ public record LawShuttleControlPayload(
         boolean areaBrush3x3,
         boolean showOverlay,
         int quickSelectMask
-) implements CustomPacketPayload {
+) {
 
-    public static final Type<LawShuttleControlPayload> TYPE = new Type<>(ModConstants.id("law_shuttle_control"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, LawShuttleControlPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, LawShuttleControlPayload::handOrdinal,
-            ByteBufCodecs.VAR_INT, LawShuttleControlPayload::mode,
-            ByteBufCodecs.stringUtf8(32), LawShuttleControlPayload::traitId,
-            ByteBufCodecs.BOOL, LawShuttleControlPayload::areaBrush3x3,
-            ByteBufCodecs.BOOL, LawShuttleControlPayload::showOverlay,
-            ByteBufCodecs.VAR_INT, LawShuttleControlPayload::quickSelectMask,
-            LawShuttleControlPayload::new
-    );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static void encode(LawShuttleControlPayload msg, FriendlyByteBuf buf) {
+        buf.writeVarInt(msg.handOrdinal());
+        buf.writeVarInt(msg.mode());
+        buf.writeUtf(msg.traitId() == null ? "" : msg.traitId(), 32);
+        buf.writeBoolean(msg.areaBrush3x3());
+        buf.writeBoolean(msg.showOverlay());
+        buf.writeVarInt(msg.quickSelectMask());
     }
 
-    public static void handleOnServer(LawShuttleControlPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) {
+    public static LawShuttleControlPayload decode(FriendlyByteBuf buf) {
+        return new LawShuttleControlPayload(
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readUtf(32),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readVarInt()
+        );
+    }
+
+    public static void handle(LawShuttleControlPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = ctx.getSender();
+            if (player == null) {
                 return;
             }
             InteractionHand hand = payload.handOrdinal() == 1 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
@@ -56,7 +55,6 @@ public record LawShuttleControlPayload(
                     return;
                 }
             }
-            // Always preserve server-authoritative backpackLinked state
             boolean backpackLinked = LawShuttleItem.getConfig(stack).backpackLinked();
             ShuttleConfig updated = new ShuttleConfig(
                     payload.mode(),
@@ -68,5 +66,6 @@ public record LawShuttleControlPayload(
             );
             LawShuttleItem.setConfig(stack, updated);
         });
+        ctx.setPacketHandled(true);
     }
 }

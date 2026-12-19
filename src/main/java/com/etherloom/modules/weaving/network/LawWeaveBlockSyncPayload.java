@@ -1,42 +1,40 @@
 package com.etherloom.modules.weaving.network;
 
-import com.etherloom.core.ModConstants;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkEvent;
 
-/**
- * Per-player S2C payload syncing a single block's woven LawTrait bitmask alongside its
- * server-filtered concealment state ({@code 0 = none, 1 = veiled visible, 2 = veiled hidden})
- * and the server's active {@code weaving_veil.affects_ops} flag.
- */
+import java.util.function.Supplier;
+
 public record LawWeaveBlockSyncPayload(
         BlockPos pos,
         int traitMask,
         byte veilState,
         boolean veilAffectsOps
-) implements CustomPacketPayload {
+) {
 
-    public static final Type<LawWeaveBlockSyncPayload> TYPE = new Type<>(ModConstants.id("law_weave_block_sync"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, LawWeaveBlockSyncPayload> STREAM_CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, LawWeaveBlockSyncPayload::pos,
-            ByteBufCodecs.VAR_INT, LawWeaveBlockSyncPayload::traitMask,
-            ByteBufCodecs.BYTE, LawWeaveBlockSyncPayload::veilState,
-            ByteBufCodecs.BOOL, LawWeaveBlockSyncPayload::veilAffectsOps,
-            LawWeaveBlockSyncPayload::new
-    );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static void encode(LawWeaveBlockSyncPayload msg, FriendlyByteBuf buf) {
+        buf.writeBlockPos(msg.pos());
+        buf.writeVarInt(msg.traitMask());
+        buf.writeByte(msg.veilState());
+        buf.writeBoolean(msg.veilAffectsOps());
     }
 
-    public static void handleOnClient(LawWeaveBlockSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> LanternClientHandlers.handleLawWeaveBlockSync(payload));
+    public static LawWeaveBlockSyncPayload decode(FriendlyByteBuf buf) {
+        return new LawWeaveBlockSyncPayload(
+                buf.readBlockPos(),
+                buf.readVarInt(),
+                buf.readByte(),
+                buf.readBoolean()
+        );
+    }
+
+    public static void handle(LawWeaveBlockSyncPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+        NetworkEvent.Context ctx = ctxSupplier.get();
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> LanternClientHandlers.handleLawWeaveBlockSync(payload)));
+        ctx.setPacketHandled(true);
     }
 }

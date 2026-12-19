@@ -13,7 +13,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
@@ -27,11 +27,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +46,7 @@ import java.util.Map;
  * </ul>
  * Also renders an exact 1x1 / 3x3 brush footprint preview or source-block extraction frame while holding the Law Shuttle.
  */
-@EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LawWeaveOverlayRenderer {
 
     private static final double MAX_OVERLAY_DIST_SQ = 24.0 * 24.0;
@@ -163,14 +162,14 @@ public final class LawWeaveOverlayRenderer {
             boolean hasContraptionVisuals,
             int visibleMask
     ) {
-        float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(true);
-        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+        float partialTicks = event.getPartialTick();
+        PoseStack mvStack = RenderSystem.getModelViewStack();
         float prevFogStart = RenderSystem.getShaderFogStart();
         float prevFogEnd = RenderSystem.getShaderFogEnd();
 
-        mvStack.pushMatrix();
-        mvStack.identity();
-        mvStack.mul(event.getModelViewMatrix());
+        mvStack.pushPose();
+        mvStack.setIdentity();
+        mvStack.mulPoseMatrix(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
 
         try {
@@ -185,35 +184,32 @@ public final class LawWeaveOverlayRenderer {
 
             // Pass 1: Subtle translucent face tints on nearby woven blocks & target brush cells
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            BufferBuilder faceBuf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            boolean hasFaces = false;
+            BufferBuilder faceBuf = Tesselator.getInstance().getBuilder();
+            faceBuf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
             for (WovenVisual wv : wovenVisuals) {
-                int primaryRgb = wv.traits.getFirst().colorRgb();
+                int primaryRgb = wv.traits.get(0).colorRgb();
                 emitAabbFaces(faceBuf, new AABB(wv.pos).inflate(0.004), camPos, primaryRgb, 24);
-                hasFaces = true;
             }
             for (BlockPos target : previewTargets) {
                 emitAabbFaces(faceBuf, new AABB(target).inflate(0.008), camPos, previewRgb, 36);
-                hasFaces = true;
             }
             if (hasContraptionVisuals) {
-                hasFaces |= CreateWeavingClientCompat.emitContraptionOverlayFaces(
+                CreateWeavingClientCompat.emitContraptionOverlayFaces(
                         level, faceBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ, visibleMask
                 );
             }
 
-            if (hasFaces) {
-                MeshData faceMesh = faceBuf.build();
-                if (faceMesh != null) {
-                    BufferUploader.drawWithShader(faceMesh);
-                }
+            BufferBuilder.RenderedBuffer faceMesh = faceBuf.endOrDiscardIfEmpty();
+            if (faceMesh != null) {
+                BufferUploader.drawWithShader(faceMesh);
             }
 
             // Pass 2: Crisp color-coded 3D wireframes
             RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
             RenderSystem.lineWidth(2.0f);
-            BufferBuilder lineBuf = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            BufferBuilder lineBuf = Tesselator.getInstance().getBuilder();
+            lineBuf.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
 
             for (WovenVisual wv : wovenVisuals) {
                 for (int i = 0; i < wv.traits.size(); i++) {
@@ -233,7 +229,7 @@ public final class LawWeaveOverlayRenderer {
                 );
             }
 
-            MeshData lineMesh = lineBuf.build();
+            BufferBuilder.RenderedBuffer lineMesh = lineBuf.endOrDiscardIfEmpty();
             if (lineMesh != null) {
                 BufferUploader.drawWithShader(lineMesh);
             }
@@ -245,7 +241,7 @@ public final class LawWeaveOverlayRenderer {
             RenderSystem.setShaderFogStart(prevFogStart);
             RenderSystem.setShaderFogEnd(prevFogEnd);
 
-            mvStack.popMatrix();
+            mvStack.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }
@@ -298,35 +294,35 @@ public final class LawWeaveOverlayRenderer {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y0, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y0, z1).setColor(r, g, b, alpha);
+        buf.vertex(x0, y0, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y0, z1).color(r, g, b, alpha).endVertex();
 
-        buf.addVertex(x0, y1, z0).setColor(r, g, b, alpha);
-        buf.addVertex(x0, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha);
-        buf.addVertex(x1, y1, z0).setColor(r, g, b, alpha);
+        buf.vertex(x0, y1, z0).color(r, g, b, alpha).endVertex();
+        buf.vertex(x0, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).endVertex();
+        buf.vertex(x1, y1, z0).color(r, g, b, alpha).endVertex();
     }
 
     private static void emitLine(
@@ -350,8 +346,8 @@ public final class LawWeaveOverlayRenderer {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(x0, y0, z0).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
-        buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
+        buf.vertex(x0, y0, z0).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
+        buf.vertex(x1, y1, z1).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
     }
 
     private record WovenVisual(BlockPos pos, List<LawTrait> traits, boolean veiledVisible) {

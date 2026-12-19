@@ -2,6 +2,7 @@ package com.etherloom.modules.weaving.client;
 
 import com.etherloom.core.ModConstants;
 import com.etherloom.core.registry.EtherloomSounds;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.weaving.LawShuttleItem;
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.WeavingComponents.ShuttleConfig;
@@ -15,11 +16,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 /**
  * Handles modifier + mouse-wheel hotkeys while holding a {@link LawShuttleItem}:
@@ -28,7 +28,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *   <li>{@code Shift + Scroll}: Cycles Shuttle modes (Weave / Extract / Strip).</li>
  * </ul>
  */
-@EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LawShuttleScrollHandler {
 
     private LawShuttleScrollHandler() {
@@ -36,7 +36,7 @@ public final class LawShuttleScrollHandler {
 
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
-        double delta = event.getScrollDeltaY();
+        double delta = event.getScrollDelta();
         if (delta == 0.0) {
             return;
         }
@@ -94,7 +94,7 @@ public final class LawShuttleScrollHandler {
         }
 
         LawShuttleItem.setConfig(shuttle, updated);
-        PacketDistributor.sendToServer(new LawShuttleControlPayload(
+        LanternNetwork.sendToServer(new LawShuttleControlPayload(
                 hand.ordinal(),
                 updated.mode(),
                 updated.selectedTraitId(),

@@ -18,9 +18,9 @@ import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import com.etherloom.modules.lantern.network.LanternControlPayload;
 import com.etherloom.modules.lantern.network.LanternGuiSyncPayload;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -32,7 +32,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 import java.util.Optional;
@@ -277,7 +276,7 @@ public final class LanternGuiController {
             BlockPos pedPos = payload.pedestalPos().get();
             LanternPedestalBlockEntity be = PedestalGuiController.resolveValidPedestal(player, pedPos);
             if (be == null || !be.hasLantern()) {
-                PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+                LanternNetwork.sendToPlayer(player, new LanternGuiSyncPayload(
                         false, 0, List.of(), "", LanternGuiSyncPayload.BackpackSyncData.EMPTY, Optional.of(pedPos)
                 ));
                 return;
@@ -469,7 +468,7 @@ public final class LanternGuiController {
                         final ItemStack sampleToTake = preferred;
                         Optional<ItemStack> ext = SophisticatedBackpackCompat.extractOneMatching(
                                 player,
-                                s -> ItemStack.isSameItemSameComponents(s, sampleToTake)
+                                s -> ItemStack.isSameItemSameTags(s, sampleToTake)
                         );
                         if (ext.isEmpty()) {
                             return "gui.etherloom.lantern.feedback.need_fuel";
@@ -477,7 +476,7 @@ public final class LanternGuiController {
                         extractedFromBp = ext.get();
                     }
 
-                    ItemStack transformed = lanternStack.transmuteCopy(targetItem, 1);
+                    ItemStack transformed = copyAsItem(lanternStack, targetItem);
                     DomainLanternItem.setFuelData(
                             transformed,
                             current.addFuel(targetFuel.id(), targetFuel.ticksPerIngredient(), targetFuel.maxFuelTicks())
@@ -526,7 +525,7 @@ public final class LanternGuiController {
                     } else {
                         Optional<ItemStack> extracted = SophisticatedBackpackCompat.extractOneMatching(
                                 player,
-                                candidate -> ItemStack.isSameItemSameComponents(candidate, targetSample)
+                                candidate -> ItemStack.isSameItemSameTags(candidate, targetSample)
                                         && isMatchingForAdd(candidate, curItem, curFuelType, curData)
                         );
                         if (extracted.isPresent()) {
@@ -558,7 +557,7 @@ public final class LanternGuiController {
                                     candidate -> isMatchingForAdd(candidate, curItem, curFuelType, curData)
                             );
                     if (!bpMatches.isEmpty()) {
-                        source = bpMatches.getFirst().sample();
+                        source = bpMatches.get(0).sample();
                         pulledFromBackpack = true;
                     }
                 } else {
@@ -667,7 +666,7 @@ public final class LanternGuiController {
             }
             if (fromBackpack && !creative) {
                 final ItemStack targetSample = candidate;
-                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameComponents(s, targetSample)).isEmpty()) {
+                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameTags(s, targetSample)).isEmpty()) {
                     return "gui.etherloom.lantern.feedback.need_fuel";
                 }
             }
@@ -683,7 +682,7 @@ public final class LanternGuiController {
         if (lanternItem.isPotionLantern() || lanternItem.isVerdantLantern()) {
             if (fromBackpack && !creative) {
                 final ItemStack targetSample = candidate;
-                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameComponents(s, targetSample)).isEmpty()) {
+                if (SophisticatedBackpackCompat.extractOneMatching(player, s -> ItemStack.isSameItemSameTags(s, targetSample)).isEmpty()) {
                     return "gui.etherloom.lantern.feedback.need_fuel";
                 }
             }
@@ -713,7 +712,7 @@ public final class LanternGuiController {
             final ItemStack targetSample = candidate;
             Optional<ItemStack> ext = SophisticatedBackpackCompat.extractOneMatching(
                     player,
-                    s -> ItemStack.isSameItemSameComponents(s, targetSample)
+                    s -> ItemStack.isSameItemSameTags(s, targetSample)
             );
             if (ext.isEmpty()) {
                 return "gui.etherloom.lantern.feedback.need_fuel";
@@ -724,7 +723,7 @@ public final class LanternGuiController {
         boolean changedType = targetItem != lanternItem;
         LanternFuelComponent replaced = current.addFuel(targetFuel.id(), targetFuel.ticksPerIngredient(), targetFuel.maxFuelTicks());
         if (changedType) {
-            ItemStack transformed = lanternStack.transmuteCopy(targetItem, 1);
+            ItemStack transformed = copyAsItem(lanternStack, targetItem);
             DomainLanternItem.setFuelData(transformed, replaced);
             if (!equippedSlot.set(transformed)) {
                 if (!extractedFromBp.isEmpty()) {
@@ -1208,7 +1207,7 @@ public final class LanternGuiController {
             ServerPlayer player,
             List<LanternPotionComponent.StoredPotionEntry> disabledEntries
     ) {
-        java.util.Set<Holder<MobEffect>> stillSupplied = new java.util.HashSet<>();
+        java.util.Set<MobEffect> stillSupplied = new java.util.HashSet<>();
         for (ItemStack equipped : LanternDomainTicker.findAllEquippedLanterns(player)) {
             if (!(equipped.getItem() instanceof DomainLanternItem dl) || !DomainLanternItem.isActiveLantern(equipped)) {
                 continue;
@@ -1236,7 +1235,7 @@ public final class LanternGuiController {
 
         for (LanternPotionComponent.StoredPotionEntry entry : disabledEntries) {
             for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                Holder<MobEffect> eff = inst.getEffect();
+                MobEffect eff = inst.getEffect();
                 if (stillSupplied.contains(eff)) {
                     continue;
                 }
@@ -1462,6 +1461,14 @@ public final class LanternGuiController {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
     }
 
+    private static ItemStack copyAsItem(ItemStack source, Item targetItem) {
+        ItemStack copy = new ItemStack(targetItem, 1);
+        if (source.hasTag()) {
+            copy.setTag(source.getTag().copy());
+        }
+        return copy;
+    }
+
     public static void sendSync(ServerPlayer player, boolean openIfClosed, int selectedIndex, String feedbackKey) {
         List<ItemStack> equipped = LanternDomainTicker.findAllEquippedLanterns(player);
         List<ItemStack> copies = equipped.stream().map(ItemStack::copy).toList();
@@ -1469,7 +1476,7 @@ public final class LanternGuiController {
         LanternGuiSyncPayload.BackpackSyncData backpackSync = copies.isEmpty()
                 ? LanternGuiSyncPayload.BackpackSyncData.EMPTY
                 : buildBackpackSync(player, copies.get(clamped));
-        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+        LanternNetwork.sendToPlayer(player, new LanternGuiSyncPayload(
                 openIfClosed, clamped, copies, feedbackKey, backpackSync, Optional.empty()
         ));
     }
@@ -1486,7 +1493,7 @@ public final class LanternGuiController {
         LanternGuiSyncPayload.BackpackSyncData backpackSync = copy.isEmpty()
                 ? LanternGuiSyncPayload.BackpackSyncData.EMPTY
                 : buildBackpackSync(player, copy);
-        PacketDistributor.sendToPlayer(player, new LanternGuiSyncPayload(
+        LanternNetwork.sendToPlayer(player, new LanternGuiSyncPayload(
                 openIfClosed, 0, single, feedbackKey, backpackSync, Optional.of(pedestalPos)
         ));
     }

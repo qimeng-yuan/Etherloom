@@ -6,9 +6,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,7 +29,7 @@ public final class CreativeTabManager {
     private final DeferredRegister<CreativeModeTab> tabRegister =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ModConstants.MOD_ID);
     private final Map<String, TabDefinition> tabs = new LinkedHashMap<>();
-    private final Map<String, DeferredHolder<CreativeModeTab, CreativeModeTab>> registeredHolders = new LinkedHashMap<>();
+    private final Map<String, RegistryObject<CreativeModeTab>> registeredHolders = new LinkedHashMap<>();
     private boolean frozen = false;
 
     /**
@@ -75,7 +75,7 @@ public final class CreativeTabManager {
         tab.populators.add(populator);
     }
 
-    public DeferredHolder<CreativeModeTab, CreativeModeTab> getHolder(String tabId) {
+    public RegistryObject<CreativeModeTab> getHolder(String tabId) {
         return registeredHolders.get(tabId);
     }
 
@@ -89,7 +89,7 @@ public final class CreativeTabManager {
         frozen = true;
 
         for (TabDefinition tab : tabs.values()) {
-            DeferredHolder<CreativeModeTab, CreativeModeTab> holder = tabRegister.register(tab.tabId, () ->
+            RegistryObject<CreativeModeTab> holder = tabRegister.register(tab.tabId, () ->
                     CreativeModeTab.builder()
                             .title(Component.translatable("itemGroup." + ModConstants.MOD_ID + "." + tab.tabId))
                             .icon(tab.iconSupplier)

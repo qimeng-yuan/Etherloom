@@ -2,9 +2,6 @@ package com.etherloom.modules.lantern.component;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,44 +53,6 @@ public record LanternFuelComponent(
             Codec.BOOL.optionalFieldOf("backpack_link", false).forGetter(LanternFuelComponent::backpackLink),
             Codec.INT.optionalFieldOf("sky_ticks", 0).forGetter(LanternFuelComponent::skyTicks)
     ).apply(instance, LanternFuelComponent::new));
-
-    public static final StreamCodec<ByteBuf, LanternFuelComponent> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public LanternFuelComponent decode(ByteBuf buf) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            String fuelId = fbuf.readUtf(64);
-            int fuelTicks = fbuf.readVarInt();
-            int maxTicks = fbuf.readVarInt();
-            boolean enabled = fbuf.readBoolean();
-            boolean autoRefuel = fbuf.readBoolean();
-            int effectCount = fbuf.readVarInt();
-            List<String> effects = new ArrayList<>(Math.min(effectCount, 32));
-            for (int i = 0; i < effectCount; i++) {
-                effects.add(fbuf.readUtf(64));
-            }
-            boolean ambient = fbuf.readBoolean();
-            boolean backpack = fbuf.readBoolean();
-            int skyTicks = fbuf.readVarInt();
-            return new LanternFuelComponent(fuelId, fuelTicks, maxTicks, enabled, autoRefuel, effects, ambient, backpack, skyTicks);
-        }
-
-        @Override
-        public void encode(ByteBuf buf, LanternFuelComponent val) {
-            FriendlyByteBuf fbuf = new FriendlyByteBuf(buf);
-            fbuf.writeUtf(val.fuelId(), 64);
-            fbuf.writeVarInt(val.fuelTicks());
-            fbuf.writeVarInt(val.maxFuelTicks());
-            fbuf.writeBoolean(val.enabled());
-            fbuf.writeBoolean(val.autoRefuel());
-            fbuf.writeVarInt(val.activeEffects().size());
-            for (String e : val.activeEffects()) {
-                fbuf.writeUtf(e, 64);
-            }
-            fbuf.writeBoolean(val.ambientParticles());
-            fbuf.writeBoolean(val.backpackLink());
-            fbuf.writeVarInt(val.skyTicks());
-        }
-    };
 
     public boolean hasFuel() {
         return !fuelId.isEmpty() && fuelTicks > 0 && maxFuelTicks > 0;

@@ -49,11 +49,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -254,7 +254,7 @@ public final class VerdantDomainFuel implements LanternFuelType {
 
             if (block instanceof BonemealableBlock bonemealable && isEligibleForGrowthBoost(state, block)) {
                 BlockPos immutable = cursor.immutable();
-                if (bonemealable.isValidBonemealTarget(level, immutable, state)) {
+                if (bonemealable.isValidBonemealTarget(level, immutable, state, false)) {
                     // For saplings, use randomTick + occasional bonemeal so trees grow briskly without instant lag spikes
                     if (block instanceof SaplingBlock) {
                         if (rand.nextInt(3) == 0) {
@@ -501,7 +501,7 @@ public final class VerdantDomainFuel implements LanternFuelType {
             return false;
         }
         BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(level, pos, state, wearer);
-        NeoForge.EVENT_BUS.post(event);
+        MinecraftForge.EVENT_BUS.post(event);
         return !event.isCanceled();
     }
 
@@ -522,7 +522,7 @@ public final class VerdantDomainFuel implements LanternFuelType {
         }
         // Lv.4 Verdant harvest bonus: 25% chance for +1 bonus produce
         if (tier >= 4 && !drops.isEmpty() && level.random.nextFloat() < 0.25f) {
-            ItemStack bonus = drops.getFirst().copyWithCount(1);
+            ItemStack bonus = drops.get(0).copyWithCount(1);
             drops.add(bonus);
         }
         return drops;
@@ -711,13 +711,17 @@ public final class VerdantDomainFuel implements LanternFuelType {
 
     @Nullable
     public static IItemHandler resolveContainerAt(ServerLevel level, BlockPos pos, @Nullable Direction face) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be == null) {
+            return null;
+        }
         if (face != null) {
-            IItemHandler sided = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, face);
+            IItemHandler sided = be.getCapability(ForgeCapabilities.ITEM_HANDLER, face).orElse(null);
             if (sided != null && sided.getSlots() > 0) {
                 return sided;
             }
         }
-        IItemHandler unsided = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
+        IItemHandler unsided = be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
         if (unsided != null && unsided.getSlots() > 0) {
             return unsided;
         }

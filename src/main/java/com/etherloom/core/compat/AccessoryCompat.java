@@ -3,7 +3,7 @@ package com.etherloom.core.compat;
 import com.etherloom.core.ModConstants;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,7 +65,7 @@ public final class AccessoryCompat {
         for (AccessoryProvider provider : PROVIDERS) {
             List<ItemStack> matches = provider.findEquipped(entity, predicate);
             if (!matches.isEmpty()) {
-                return Optional.of(matches.getFirst());
+                return Optional.of(matches.get(0));
             }
         }
         return Optional.empty();

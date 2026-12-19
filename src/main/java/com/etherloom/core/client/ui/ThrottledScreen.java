@@ -36,12 +36,6 @@ public abstract class ThrottledScreen extends Screen {
 
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (useFrostedBackdrop() && this.minecraft != null && this.minecraft.level != null) {
-            try {
-                this.renderBlurredBackground(partialTick);
-            } catch (Throwable ignored) {
-            }
-        }
         throttledLayer.renderFullScreen(
                 graphics,
                 this.width,

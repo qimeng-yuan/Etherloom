@@ -12,34 +12,29 @@ import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.general.GeneralModule;
 import com.etherloom.modules.lantern.LanternModule;
 import com.etherloom.modules.weaving.WeavingModule;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 /**
- * Main NeoForge entrypoint for Etherloom (灵织万象).
- * <p>
- * To add a new theme/feature later:
- * <ol>
- *   <li>Create a new package under {@code com.etherloom.modules.<theme>}</li>
- *   <li>Implement {@link com.etherloom.core.module.ModModule} (with its own Creative Tab if desired)</li>
- *   <li>Register it below via {@link ModuleManager#register}</li>
- * </ol>
+ * Main Forge 1.20.1 entrypoint for Etherloom.
  */
 @Mod(ModConstants.MOD_ID)
 public final class EtherloomMod {
 
     private static final CreativeTabManager CREATIVE_TAB_MANAGER = new CreativeTabManager();
 
-    public EtherloomMod(IEventBus modEventBus, ModContainer modContainer) {
-        ModConstants.LOGGER.info("[Etherloom] Starting multi-module NeoForge initialization...");
+    public EtherloomMod() {
+        ModConstants.LOGGER.info("[Etherloom] Starting multi-module Forge 1.20.1 initialization...");
 
-        IEventBus gameEventBus = NeoForge.EVENT_BUS;
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        IEventBus gameEventBus = MinecraftForge.EVENT_BUS;
 
         // 1. Register configuration and initialize shared core services
-        modContainer.registerConfig(ModConfig.Type.COMMON, EtherloomConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, EtherloomConfig.SPEC);
         EtherloomSounds.register(modEventBus);
         AccessoryCompat.initialize();
         SophisticatedBackpackCompat.initialize();
@@ -54,7 +49,7 @@ public final class EtherloomMod {
         // 3. Register DeferredRegisters, game events, and all Creative Mode tabs
         ModuleManager.initializeAll(modEventBus, gameEventBus, CREATIVE_TAB_MANAGER);
 
-        ModConstants.LOGGER.info("[Etherloom] NeoForge initialization complete.");
+        ModConstants.LOGGER.info("[Etherloom] Forge 1.20.1 initialization complete.");
     }
 
     public static CreativeTabManager getCreativeTabManager() {

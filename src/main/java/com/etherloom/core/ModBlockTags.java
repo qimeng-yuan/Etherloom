@@ -32,7 +32,7 @@ public final class ModBlockTags {
      * Common NeoForge convention crop tag ({@code #c:crops}) for automatic modded crop compatibility.
      */
     public static final TagKey<Block> COMMON_CROPS =
-            TagKey.create(Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "crops"));
+            TagKey.create(Registries.BLOCK, new net.minecraft.resources.ResourceLocation("forge", "crops"));
 
     private ModBlockTags() {
     }

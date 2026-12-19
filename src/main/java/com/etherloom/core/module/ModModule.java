@@ -1,7 +1,7 @@
 package com.etherloom.core.module;
 
 import com.etherloom.core.registry.CreativeTabManager;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
  * Contract for an independent feature/theme module inside Etherloom.

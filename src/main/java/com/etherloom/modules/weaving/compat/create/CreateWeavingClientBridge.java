@@ -117,7 +117,7 @@ final class CreateWeavingClientBridge {
                 if ((double) tmp.x * tmp.x + (double) tmp.y * tmp.y + (double) tmp.z * tmp.z > maxDistSq) {
                     continue;
                 }
-                emitTransformedAabbFaces(faceBuf, mat, new AABB(localPos).inflate(0.004), traits.getFirst().colorRgb(), 24);
+                emitTransformedAabbFaces(faceBuf, mat, new AABB(localPos).inflate(0.004), traits.get(0).colorRgb(), 24);
                 emitted = true;
             }
         }
@@ -241,10 +241,10 @@ final class CreateWeavingClientBridge {
             Vector3f a, Vector3f b, Vector3f c, Vector3f d,
             int r, int g, int bl, int alpha
     ) {
-        buf.addVertex(a.x, a.y, a.z).setColor(r, g, bl, alpha);
-        buf.addVertex(b.x, b.y, b.z).setColor(r, g, bl, alpha);
-        buf.addVertex(c.x, c.y, c.z).setColor(r, g, bl, alpha);
-        buf.addVertex(d.x, d.y, d.z).setColor(r, g, bl, alpha);
+        buf.vertex(a.x, a.y, a.z).color(r, g, bl, alpha).endVertex();
+        buf.vertex(b.x, b.y, b.z).color(r, g, bl, alpha).endVertex();
+        buf.vertex(c.x, c.y, c.z).color(r, g, bl, alpha).endVertex();
+        buf.vertex(d.x, d.y, d.z).color(r, g, bl, alpha).endVertex();
     }
 
     private static void emitTransformedAabbEdges(BufferBuilder buf, Matrix4f mat, AABB box, int rgb, int alpha) {
@@ -296,7 +296,7 @@ final class CreateWeavingClientBridge {
         int g = (rgb >>> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        buf.addVertex(p0.x, p0.y, p0.z).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
-        buf.addVertex(p1.x, p1.y, p1.z).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
+        buf.vertex(p0.x, p0.y, p0.z).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
+        buf.vertex(p1.x, p1.y, p1.z).color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
     }
 }

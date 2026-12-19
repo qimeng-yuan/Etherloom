@@ -3,7 +3,6 @@ package com.etherloom.modules.weaving;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
@@ -37,7 +37,7 @@ public class WeaveGogglesItem extends Item implements Equipable {
     }
 
     @Override
-    public Holder<SoundEvent> getEquipSound() {
+    public SoundEvent getEquipSound() {
         return SoundEvents.ARMOR_EQUIP_GOLD;
     }
 
@@ -67,7 +67,7 @@ public class WeaveGogglesItem extends Item implements Equipable {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.etherloom.weave_goggles.desc").withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable(
                 "tooltip.etherloom.weave_goggles.key",

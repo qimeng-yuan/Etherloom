@@ -1,103 +1,114 @@
 package com.etherloom.modules.lantern.network;
 
+import com.etherloom.core.ModConstants;
 import com.etherloom.core.network.ServerConfigSyncPayload;
 import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawShuttleControlPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.Optional;
 
 /**
- * Registers NeoForge 1.21.1 custom payloads for Lantern, Pedestal, and Law Weaving modules.
+ * Registers Forge 1.20.1 SimpleChannel messages for Lantern, Pedestal, Config, and Law Weaving modules.
  */
 public final class LanternNetwork {
+
+    private static final String PROTOCOL = "10";
+
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            ModConstants.id("main"),
+            () -> PROTOCOL,
+            PROTOCOL::equals,
+            PROTOCOL::equals
+    );
+
+    private static boolean registered = false;
 
     private LanternNetwork() {
     }
 
     public static void register(IEventBus modEventBus) {
-        modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("10");
+        modEventBus.addListener(EventPriority.NORMAL, false, FMLCommonSetupEvent.class, event -> registerMessages());
+    }
 
-            registrar.playToServer(
-                    OpenLanternGuiPayload.TYPE,
-                    OpenLanternGuiPayload.STREAM_CODEC,
-                    OpenLanternGuiPayload::handleOnServer
-            );
+    private static synchronized void registerMessages() {
+        if (registered) {
+            return;
+        }
+        registered = true;
+        int id = 0;
 
-            registrar.playToServer(
-                    ToggleLanternPayload.TYPE,
-                    ToggleLanternPayload.STREAM_CODEC,
-                    ToggleLanternPayload::handleOnServer
-            );
+        CHANNEL.registerMessage(id++, OpenLanternGuiPayload.class,
+                OpenLanternGuiPayload::encode, OpenLanternGuiPayload::decode,
+                OpenLanternGuiPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
-            registrar.playToServer(
-                    LanternControlPayload.TYPE,
-                    LanternControlPayload.STREAM_CODEC,
-                    LanternControlPayload::handleOnServer
-            );
+        CHANNEL.registerMessage(id++, ToggleLanternPayload.class,
+                ToggleLanternPayload::encode, ToggleLanternPayload::decode,
+                ToggleLanternPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
-            registrar.playToClient(
-                    LanternGuiSyncPayload.TYPE,
-                    LanternGuiSyncPayload.STREAM_CODEC,
-                    LanternGuiSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, LanternControlPayload.class,
+                LanternControlPayload::encode, LanternControlPayload::decode,
+                LanternControlPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
-            registrar.playToServer(
-                    PedestalControlPayload.TYPE,
-                    PedestalControlPayload.STREAM_CODEC,
-                    PedestalControlPayload::handleOnServer
-            );
+        CHANNEL.registerMessage(id++, LanternGuiSyncPayload.class,
+                LanternGuiSyncPayload::encode, LanternGuiSyncPayload::decode,
+                LanternGuiSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToClient(
-                    PedestalGuiSyncPayload.TYPE,
-                    PedestalGuiSyncPayload.STREAM_CODEC,
-                    PedestalGuiSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, PedestalControlPayload.class,
+                PedestalControlPayload::encode, PedestalControlPayload::decode,
+                PedestalControlPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
-            registrar.playToClient(
-                    SoulstoneCharmActivatePayload.TYPE,
-                    SoulstoneCharmActivatePayload.STREAM_CODEC,
-                    SoulstoneCharmActivatePayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, PedestalGuiSyncPayload.class,
+                PedestalGuiSyncPayload::encode, PedestalGuiSyncPayload::decode,
+                PedestalGuiSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToClient(
-                    LawWeaveBlockSyncPayload.TYPE,
-                    LawWeaveBlockSyncPayload.STREAM_CODEC,
-                    LawWeaveBlockSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, SoulstoneCharmActivatePayload.class,
+                SoulstoneCharmActivatePayload::encode, SoulstoneCharmActivatePayload::decode,
+                SoulstoneCharmActivatePayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToClient(
-                    LawWeaveChunkSyncPayload.TYPE,
-                    LawWeaveChunkSyncPayload.STREAM_CODEC,
-                    LawWeaveChunkSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, LawWeaveBlockSyncPayload.class,
+                LawWeaveBlockSyncPayload::encode, LawWeaveBlockSyncPayload::decode,
+                LawWeaveBlockSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToServer(
-                    LawShuttleControlPayload.TYPE,
-                    LawShuttleControlPayload.STREAM_CODEC,
-                    LawShuttleControlPayload::handleOnServer
-            );
+        CHANNEL.registerMessage(id++, LawWeaveChunkSyncPayload.class,
+                LawWeaveChunkSyncPayload::encode, LawWeaveChunkSyncPayload::decode,
+                LawWeaveChunkSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToClient(
-                    LawShuttleBackpackSyncPayload.TYPE,
-                    LawShuttleBackpackSyncPayload.STREAM_CODEC,
-                    LawShuttleBackpackSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, LawShuttleControlPayload.class,
+                LawShuttleControlPayload::encode, LawShuttleControlPayload::decode,
+                LawShuttleControlPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
-            registrar.playToClient(
-                    ServerConfigSyncPayload.TYPE,
-                    ServerConfigSyncPayload.STREAM_CODEC,
-                    ServerConfigSyncPayload::handleOnClient
-            );
+        CHANNEL.registerMessage(id++, LawShuttleBackpackSyncPayload.class,
+                LawShuttleBackpackSyncPayload::encode, LawShuttleBackpackSyncPayload::decode,
+                LawShuttleBackpackSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-            registrar.playToServer(
-                    SkyChargePrefsSyncPayload.TYPE,
-                    SkyChargePrefsSyncPayload.STREAM_CODEC,
-                    SkyChargePrefsSyncPayload::handleOnServer
-            );
-        });
+        CHANNEL.registerMessage(id++, ServerConfigSyncPayload.class,
+                ServerConfigSyncPayload::encode, ServerConfigSyncPayload::decode,
+                ServerConfigSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(id++, SkyChargePrefsSyncPayload.class,
+                SkyChargePrefsSyncPayload::encode, SkyChargePrefsSyncPayload::decode,
+                SkyChargePrefsSyncPayload::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    public static void sendToServer(Object msg) {
+        CHANNEL.sendToServer(msg);
+    }
+
+    public static void sendToPlayer(ServerPlayer player, Object msg) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), msg);
+    }
+
+    public static void sendToAllPlayers(Object msg) {
+        CHANNEL.send(PacketDistributor.ALL.noArg(), msg);
     }
 }

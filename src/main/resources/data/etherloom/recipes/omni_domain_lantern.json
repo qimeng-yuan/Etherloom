@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "AES",
+    "PLP",
+    "DND"
+  ],
+  "key": {
+    "A": {
+      "item": "etherloom:astral_ingot"
+    },
+    "E": {
+      "item": "etherloom:ember_ingot"
+    },
+    "S": {
+      "item": "etherloom:soulstone_ingot"
+    },
+    "P": {
+      "item": "etherloom:prism_core"
+    },
+    "L": {
+      "item": "etherloom:domain_lantern"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "N": {
+      "item": "minecraft:ender_eye"
+    }
+  },
+  "result": {
+    "item": "etherloom:omni_domain_lantern",
+    "count": 1
+  }
+}

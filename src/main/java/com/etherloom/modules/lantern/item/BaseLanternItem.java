@@ -9,6 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import javax.annotation.Nullable;
 
 import java.util.List;
 
@@ -36,9 +37,9 @@ public class BaseLanternItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.etherloom.base_lantern.desc").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.etherloom.base_lantern.hint").withStyle(ChatFormatting.DARK_GRAY));
-        super.appendHoverText(stack, context, tooltip, flag);
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 }

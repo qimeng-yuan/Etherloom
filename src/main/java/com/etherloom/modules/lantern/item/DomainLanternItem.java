@@ -31,8 +31,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 
@@ -102,35 +104,35 @@ public class DomainLanternItem extends Item {
     }
 
     public static LanternFuelComponent getFuelData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.LANTERN_FUEL.get(), LanternFuelComponent.EMPTY);
+        return LanternComponents.getFuel(stack);
     }
 
     public static void setFuelData(ItemStack stack, LanternFuelComponent component) {
-        stack.set(LanternComponents.LANTERN_FUEL.get(), component);
+        LanternComponents.setFuel(stack, component);
     }
 
     public static LanternUpgradeComponent getUpgradeData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.LANTERN_UPGRADES.get(), LanternUpgradeComponent.DEFAULT);
+        return LanternComponents.getUpgrades(stack);
     }
 
     public static void setUpgradeData(ItemStack stack, LanternUpgradeComponent component) {
-        stack.set(LanternComponents.LANTERN_UPGRADES.get(), component);
+        LanternComponents.setUpgrades(stack, component);
     }
 
     public static LanternPotionComponent getPotionData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.LANTERN_POTIONS.get(), LanternPotionComponent.EMPTY);
+        return LanternComponents.getPotions(stack);
     }
 
     public static void setPotionData(ItemStack stack, LanternPotionComponent component) {
-        stack.set(LanternComponents.LANTERN_POTIONS.get(), component);
+        LanternComponents.setPotions(stack, component);
     }
 
     public static LanternVerdantComponent getVerdantData(ItemStack stack) {
-        return stack.getOrDefault(LanternComponents.LANTERN_VERDANT.get(), LanternVerdantComponent.DEFAULT);
+        return LanternComponents.getVerdant(stack);
     }
 
     public static void setVerdantData(ItemStack stack, LanternVerdantComponent component) {
-        stack.set(LanternComponents.LANTERN_VERDANT.get(), component);
+        LanternComponents.setVerdant(stack, component);
     }
 
     public static boolean isActiveLantern(ItemStack stack) {
@@ -190,8 +192,9 @@ public class DomainLanternItem extends Item {
         if (player != null && player.isShiftKeyDown() && hasVerdantModule(stack)) {
             BlockPos pos = context.getClickedPos();
             Direction face = context.getClickedFace();
-            boolean hasHandler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, face) != null
-                    || level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null) != null;
+            BlockEntity be = level.getBlockEntity(pos);
+            boolean hasHandler = be != null && (be.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent()
+                    || be.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent());
             if (hasHandler) {
                 if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
                     if (VerdantDomainFuel.resolveContainerAt(serverLevel, pos, face) != null) {
@@ -376,7 +379,7 @@ public class DomainLanternItem extends Item {
      * upgrade badges, and a single-line hint to open the standalone GUI.
      */
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         LanternFuelComponent data = getFuelData(stack);
 
         if (isSkyLantern()) {
@@ -414,7 +417,7 @@ public class DomainLanternItem extends Item {
             Component toggleKey = Component.keybind("key.etherloom.toggle_lantern").withStyle(ChatFormatting.GRAY);
             Component openKey = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
             tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", toggleKey, openKey).withStyle(ChatFormatting.DARK_GRAY));
-            super.appendHoverText(stack, context, tooltip, flag);
+            super.appendHoverText(stack, level, tooltip, flag);
             return;
         }
 
@@ -545,7 +548,7 @@ public class DomainLanternItem extends Item {
         Component toggleKey = Component.keybind("key.etherloom.toggle_lantern").withStyle(ChatFormatting.GRAY);
         Component openKey = Component.keybind("key.etherloom.open_lantern_gui").withStyle(ChatFormatting.GRAY);
         tooltip.add(Component.translatable("tooltip.etherloom.lantern.open_gui_hint", toggleKey, openKey).withStyle(ChatFormatting.DARK_GRAY));
-        super.appendHoverText(stack, context, tooltip, flag);
+        super.appendHoverText(stack, level, tooltip, flag);
     }
 
     public static String formatTicks(int ticks) {

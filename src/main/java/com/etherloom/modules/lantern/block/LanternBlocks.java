@@ -1,26 +1,23 @@
 package com.etherloom.modules.lantern.block;
 
 import com.etherloom.core.ModConstants;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-/**
- * Registers blocks and block entities belonging to the Lantern &amp; Light Domain module.
- */
 public final class LanternBlocks {
 
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ModConstants.MOD_ID);
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, ModConstants.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ModConstants.MOD_ID);
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, ModConstants.MOD_ID);
 
-    public static final DeferredBlock<LanternPedestalBlock> LANTERN_PEDESTAL = BLOCKS.register(
+    public static final RegistryObject<LanternPedestalBlock> LANTERN_PEDESTAL = BLOCKS.register(
             "lantern_pedestal",
             () -> new LanternPedestalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.DEEPSLATE)
@@ -33,7 +30,7 @@ public final class LanternBlocks {
                             : (state.getValue(LanternPedestalBlock.HAS_CORE) ? 5 : 0)))
     );
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LanternPedestalBlockEntity>> LANTERN_PEDESTAL_BE =
+    public static final RegistryObject<BlockEntityType<LanternPedestalBlockEntity>> LANTERN_PEDESTAL_BE =
             BLOCK_ENTITIES.register(
                     "lantern_pedestal",
                     () -> BlockEntityType.Builder.of(LanternPedestalBlockEntity::new, LANTERN_PEDESTAL.get()).build(null)

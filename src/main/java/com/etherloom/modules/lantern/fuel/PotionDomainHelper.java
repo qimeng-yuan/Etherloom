@@ -1,20 +1,20 @@
 package com.etherloom.modules.lantern.fuel;
 
 import com.etherloom.modules.lantern.component.LanternPotionComponent;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.LingeringPotionItem;
+import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.TippedArrowItem;
-import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.PotionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Utility helpers for inspecting and validating vanilla &amp; modded potion items
- * via Minecraft 1.21.1's {@link DataComponents#POTION_CONTENTS}.
+ * Utility helpers for inspecting and validating vanilla &amp; modded potion items on Minecraft 1.20.1.
  */
 public final class PotionDomainHelper {
 
@@ -30,27 +30,27 @@ public final class PotionDomainHelper {
     private PotionDomainHelper() {
     }
 
-    /**
-     * Matches any vanilla or modded potion bottle/flask/elixir carrying {@link DataComponents#POTION_CONTENTS}
-     * while excluding tipped arrows.
-     */
     public static boolean isPotionContainer(ItemStack stack) {
         if (stack == null || stack.isEmpty() || stack.getItem() instanceof TippedArrowItem) {
             return false;
         }
-        return stack.has(DataComponents.POTION_CONTENTS);
+        if (stack.getItem() instanceof PotionItem) {
+            return true;
+        }
+        CompoundTag tag = stack.getTag();
+        return tag != null && (tag.contains("Potion") || tag.contains("CustomPotionEffects"));
     }
 
     public static List<MobEffectInstance> getPotionEffects(ItemStack stack) {
         if (!isPotionContainer(stack)) {
             return List.of();
         }
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents == null || !contents.hasEffects()) {
+        List<MobEffectInstance> raw = PotionUtils.getMobEffects(stack);
+        if (raw.isEmpty()) {
             return List.of();
         }
-        List<MobEffectInstance> result = new ArrayList<>();
-        for (MobEffectInstance inst : contents.getAllEffects()) {
+        List<MobEffectInstance> result = new ArrayList<>(raw.size());
+        for (MobEffectInstance inst : raw) {
             if (inst != null) {
                 result.add(inst);
             }
@@ -60,7 +60,7 @@ public final class PotionDomainHelper {
 
     public static boolean hasInstantEffect(ItemStack stack) {
         for (MobEffectInstance inst : getPotionEffects(stack)) {
-            if (inst.getEffect().value().isInstantenous()) {
+            if (inst.getEffect().isInstantenous()) {
                 return true;
             }
         }
@@ -76,17 +76,13 @@ public final class PotionDomainHelper {
             return ValidationResult.EMPTY_EFFECTS;
         }
         for (MobEffectInstance inst : effects) {
-            if (inst.getEffect().value().isInstantenous()) {
+            if (inst.getEffect().isInstantenous()) {
                 return ValidationResult.INSTANT_FORBIDDEN;
             }
         }
         return ValidationResult.VALID;
     }
 
-    /**
-     * Computes the enemy aura effect duration: 10% for 1 bottle, +5% for each additional identical
-     * bottle stacked in the same slot (capped at 100%), respecting vanilla's 0.25x scale on Lingering Potions.
-     */
     public static int computeEnemyDurationTicks(ItemStack potionStack, MobEffectInstance raw) {
         return computeEnemyDurationTicks(potionStack, raw, 1);
     }
@@ -104,9 +100,8 @@ public final class PotionDomainHelper {
     }
 
     public static int getPotionColorRgb(ItemStack stack) {
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents != null) {
-            return contents.getColor() & 0xFFFFFF;
+        if (isPotionContainer(stack)) {
+            return PotionUtils.getColor(stack) & 0xFFFFFF;
         }
         return 0xD946EF;
     }

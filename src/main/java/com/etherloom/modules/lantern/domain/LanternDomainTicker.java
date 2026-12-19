@@ -24,7 +24,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -34,12 +33,11 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -61,10 +59,9 @@ public final class LanternDomainTicker {
 
     private static final int TICK_INTERVAL = 5; // 4 times per second
     private static final int AUTO_REFUEL_THRESHOLD_TICKS = 100; // Auto-refuel when <= 5 seconds left
-    private static final ResourceLocation LANTERN_ARMOR_MODIFIER_ID =
-            ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_armor");
-    private static final ResourceLocation LANTERN_FLIGHT_MODIFIER_ID =
-            ResourceLocation.fromNamespaceAndPath(ModConstants.MOD_ID, "lantern_sky_flight");
+    private static final UUID LANTERN_ARMOR_MODIFIER_ID =
+            UUID.fromString("9e7c24e4-6b2d-4c8d-9b34-1b2a7d4e8f01");
+    private static final Set<UUID> GRANTED_SKY_FLIGHT = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, Long> LAST_SKY_CHARGE_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, SkyChargePrefs> PLAYER_SKY_CHARGE_PREFS = new ConcurrentHashMap<>();
     private static final Map<UUID, Map<UUID, Long>> LAST_POTION_ENEMY_PULSE = new ConcurrentHashMap<>();
@@ -109,15 +106,17 @@ public final class LanternDomainTicker {
         PlayerTickBus.register(LanternDomainTicker::onPlayerTick);
         EtherloomEffectAuthority.registerGameEvents(gameEventBus);
 
-        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             UUID id = event.getEntity().getUUID();
+            GRANTED_SKY_FLIGHT.remove(id);
             LAST_SKY_CHARGE_TICK.remove(id);
             PLAYER_SKY_CHARGE_PREFS.remove(id);
             LAST_POTION_ENEMY_PULSE.remove(id);
         });
 
-        gameEventBus.addListener(EventPriority.HIGH, BlockEvent.FarmlandTrampleEvent.class, LanternDomainTicker::onFarmlandTrample);
-        gameEventBus.addListener(ServerStoppingEvent.class, event -> {
+        gameEventBus.addListener(EventPriority.HIGH, false, BlockEvent.FarmlandTrampleEvent.class, LanternDomainTicker::onFarmlandTrample);
+        gameEventBus.addListener(EventPriority.NORMAL, false, ServerStoppingEvent.class, event -> {
+            GRANTED_SKY_FLIGHT.clear();
             PLAYER_SKY_CHARGE_PREFS.clear();
             LanternPedestalBlockEntity.clearServerTracking();
         });
@@ -556,23 +555,28 @@ public final class LanternDomainTicker {
     }
 
     private static void setFlightAttribute(ServerPlayer player, boolean allowFlight) {
-        AttributeInstance flightAttr = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
-        if (flightAttr == null) {
+        UUID id = player.getUUID();
+        if (player.isCreative() || player.isSpectator()) {
+            GRANTED_SKY_FLIGHT.remove(id);
             return;
         }
-        AttributeModifier existing = flightAttr.getModifier(LANTERN_FLIGHT_MODIFIER_ID);
         if (allowFlight) {
-            if (existing == null) {
-                flightAttr.addOrUpdateTransientModifier(new AttributeModifier(
-                        LANTERN_FLIGHT_MODIFIER_ID,
-                        1.0,
-                        AttributeModifier.Operation.ADD_VALUE
-                ));
+            GRANTED_SKY_FLIGHT.add(id);
+            if (!player.getAbilities().mayfly) {
+                player.getAbilities().mayfly = true;
+                player.onUpdateAbilities();
             }
-        } else if (existing != null) {
-            flightAttr.removeModifier(LANTERN_FLIGHT_MODIFIER_ID);
-            if (!player.isCreative() && !player.isSpectator() && !player.mayFly() && player.getAbilities().flying) {
+        } else if (GRANTED_SKY_FLIGHT.remove(id)) {
+            boolean changed = false;
+            if (player.getAbilities().mayfly) {
+                player.getAbilities().mayfly = false;
+                changed = true;
+            }
+            if (player.getAbilities().flying) {
                 player.getAbilities().flying = false;
+                changed = true;
+            }
+            if (changed) {
                 player.onUpdateAbilities();
             }
         }
@@ -621,11 +625,15 @@ public final class LanternDomainTicker {
             return;
         }
 
-        if (existing == null || Math.abs(existing.amount() - totalArmor) > 1.0e-4) {
-            armorAttr.addOrUpdateTransientModifier(new AttributeModifier(
+        if (existing == null || Math.abs(existing.getAmount() - totalArmor) > 1.0e-4) {
+            if (existing != null) {
+                armorAttr.removeModifier(LANTERN_ARMOR_MODIFIER_ID);
+            }
+            armorAttr.addTransientModifier(new AttributeModifier(
                     LANTERN_ARMOR_MODIFIER_ID,
+                    ModConstants.MOD_ID + ":lantern_armor",
                     totalArmor,
-                    AttributeModifier.Operation.ADD_VALUE
+                    AttributeModifier.Operation.ADDITION
             ));
         }
     }

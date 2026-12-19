@@ -225,13 +225,13 @@ public class WeaveHudPositionScreen extends ThrottledScreen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (scrollY != 0.0) {
             int delta = scrollY > 0.0 ? 5 : -5;
             EtherloomConfig.setWeaveHudScale(EtherloomConfig.getWeaveHudScale() + delta);
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, scrollY);
     }
 
     @Override

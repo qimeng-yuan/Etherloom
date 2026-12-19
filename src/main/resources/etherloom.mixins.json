@@ -2,7 +2,8 @@
   "required": true,
   "package": "com.etherloom.mixin",
   "plugin": "com.etherloom.mixin.EtherloomMixinPlugin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "etherloom.refmap.json",
   "mixins": [
     "EntityVelocityMixin",
     "SoulstoneCharmLivingMixin",

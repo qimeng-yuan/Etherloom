@@ -4,52 +4,58 @@ import com.etherloom.core.ModConstants;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.block.Block;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-/**
- * Shared cross-module materials, ores, raw minerals, and smelted ingots.
- */
 public final class GeneralItems {
 
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ModConstants.MOD_ID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ModConstants.MOD_ID);
 
-    public static final DeferredItem<Item> PRISM_CORE = ITEMS.registerSimpleItem("prism_core");
+    public static final RegistryObject<Item> PRISM_CORE = simple("prism_core");
 
     // Ore BlockItems
-    public static final DeferredItem<BlockItem> ASTRAL_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.ASTRAL_ORE);
-    public static final DeferredItem<BlockItem> DEEPSLATE_ASTRAL_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.DEEPSLATE_ASTRAL_ORE);
-    public static final DeferredItem<BlockItem> EMBER_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.EMBER_ORE);
-    public static final DeferredItem<BlockItem> DEEPSLATE_EMBER_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.DEEPSLATE_EMBER_ORE);
-    public static final DeferredItem<BlockItem> SOULSTONE_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.SOULSTONE_ORE);
-    public static final DeferredItem<BlockItem> DEEPSLATE_SOULSTONE_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.DEEPSLATE_SOULSTONE_ORE);
-    public static final DeferredItem<BlockItem> SKY_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.SKY_ORE);
-    public static final DeferredItem<BlockItem> DEEPSLATE_SKY_ORE = ITEMS.registerSimpleBlockItem(GeneralBlocks.DEEPSLATE_SKY_ORE);
+    public static final RegistryObject<BlockItem> ASTRAL_ORE = blockItem("astral_ore", GeneralBlocks.ASTRAL_ORE);
+    public static final RegistryObject<BlockItem> DEEPSLATE_ASTRAL_ORE = blockItem("deepslate_astral_ore", GeneralBlocks.DEEPSLATE_ASTRAL_ORE);
+    public static final RegistryObject<BlockItem> EMBER_ORE = blockItem("ember_ore", GeneralBlocks.EMBER_ORE);
+    public static final RegistryObject<BlockItem> DEEPSLATE_EMBER_ORE = blockItem("deepslate_ember_ore", GeneralBlocks.DEEPSLATE_EMBER_ORE);
+    public static final RegistryObject<BlockItem> SOULSTONE_ORE = blockItem("soulstone_ore", GeneralBlocks.SOULSTONE_ORE);
+    public static final RegistryObject<BlockItem> DEEPSLATE_SOULSTONE_ORE = blockItem("deepslate_soulstone_ore", GeneralBlocks.DEEPSLATE_SOULSTONE_ORE);
+    public static final RegistryObject<BlockItem> SKY_ORE = blockItem("sky_ore", GeneralBlocks.SKY_ORE);
+    public static final RegistryObject<BlockItem> DEEPSLATE_SKY_ORE = blockItem("deepslate_sky_ore", GeneralBlocks.DEEPSLATE_SKY_ORE);
 
     // Raw mined minerals
-    public static final DeferredItem<Item> RAW_ASTRAL_CRYSTAL = ITEMS.registerSimpleItem("raw_astral_crystal");
-    public static final DeferredItem<Item> RAW_EMBER_ORE = ITEMS.registerSimpleItem("raw_ember_ore");
-    public static final DeferredItem<Item> RAW_SOULSTONE = ITEMS.registerSimpleItem("raw_soulstone");
-    public static final DeferredItem<Item> RAW_SKY_CRYSTAL = ITEMS.registerSimpleItem("raw_sky_crystal");
+    public static final RegistryObject<Item> RAW_ASTRAL_CRYSTAL = simple("raw_astral_crystal");
+    public static final RegistryObject<Item> RAW_EMBER_ORE = simple("raw_ember_ore");
+    public static final RegistryObject<Item> RAW_SOULSTONE = simple("raw_soulstone");
+    public static final RegistryObject<Item> RAW_SKY_CRYSTAL = simple("raw_sky_crystal");
 
     // Smelted ingots
-    public static final DeferredItem<Item> ASTRAL_INGOT = ITEMS.registerSimpleItem("astral_ingot");
-    public static final DeferredItem<Item> EMBER_INGOT = ITEMS.registerSimpleItem("ember_ingot");
-    public static final DeferredItem<Item> SOULSTONE_INGOT = ITEMS.registerSimpleItem("soulstone_ingot");
-    public static final DeferredItem<Item> SKY_INGOT = ITEMS.registerSimpleItem("sky_ingot");
+    public static final RegistryObject<Item> ASTRAL_INGOT = simple("astral_ingot");
+    public static final RegistryObject<Item> EMBER_INGOT = simple("ember_ingot");
+    public static final RegistryObject<Item> SOULSTONE_INGOT = simple("soulstone_ingot");
+    public static final RegistryObject<Item> SKY_INGOT = simple("sky_ingot");
 
     // Relics & Charms
-    public static final DeferredItem<SoulstoneCharmItem> SOULSTONE_CHARM = ITEMS.register(
+    public static final RegistryObject<SoulstoneCharmItem> SOULSTONE_CHARM = ITEMS.register(
             "soulstone_charm",
             () -> new SoulstoneCharmItem(new Item.Properties()
                     .stacksTo(1)
                     .rarity(Rarity.EPIC)
-                    .fireResistant()
-                    .component(GeneralComponents.SOULSTONE_CHARM_CHARGE.get(), 0))
+                    .fireResistant())
     );
 
     private GeneralItems() {
+    }
+
+    private static RegistryObject<Item> simple(String name) {
+        return ITEMS.register(name, () -> new Item(new Item.Properties()));
+    }
+
+    private static RegistryObject<BlockItem> blockItem(String name, RegistryObject<Block> block) {
+        return ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }
 
     public static void register(IEventBus modEventBus) {

@@ -17,7 +17,6 @@ import com.etherloom.modules.lantern.item.EtherAmalgamItem;
 import com.etherloom.modules.lantern.item.PedestalPowerCoreItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -33,7 +32,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -671,52 +670,51 @@ public class LanternPedestalBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        // Always write explicit presence flags so update packets are NEVER empty when both slots are cleared!
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putBoolean("HasLantern", !lantern.isEmpty());
         tag.putBoolean("HasCore", !core.isEmpty());
         tag.putBoolean("ShowRange", showRange);
         if (!lantern.isEmpty()) {
-            tag.put("Lantern", lantern.save(registries));
+            tag.put("Lantern", lantern.save(new CompoundTag()));
         }
         if (!core.isEmpty()) {
-            tag.put("Core", core.save(registries));
+            tag.put("Core", core.save(new CompoundTag()));
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         boolean hasL = tag.contains("HasLantern") ? tag.getBoolean("HasLantern") : tag.contains("Lantern");
         boolean hasC = tag.contains("HasCore") ? tag.getBoolean("HasCore") : tag.contains("Core");
         lantern = (hasL && tag.contains("Lantern"))
-                ? ItemStack.parseOptional(registries, tag.getCompound("Lantern"))
+                ? ItemStack.of(tag.getCompound("Lantern"))
                 : ItemStack.EMPTY;
         core = (hasC && tag.contains("Core"))
-                ? ItemStack.parseOptional(registries, tag.getCompound("Core"))
+                ? ItemStack.of(tag.getCompound("Core"))
                 : ItemStack.EMPTY;
         showRange = tag.getBoolean("ShowRange");
         syncClientTracking();
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
-        saveAdditional(tag, registries);
+        saveAdditional(tag);
         return tag;
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider lookupProvider) {
-        loadAdditional(tag, lookupProvider);
+    public void handleUpdateTag(CompoundTag tag) {
+        load(tag);
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider lookupProvider) {
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
         CompoundTag tag = pkt.getTag();
         if (tag != null) {
-            loadAdditional(tag, lookupProvider);
+            load(tag);
         } else {
             this.lantern = ItemStack.EMPTY;
             this.core = ItemStack.EMPTY;

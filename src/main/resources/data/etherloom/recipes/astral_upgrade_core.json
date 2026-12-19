@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IMI",
+    "MPM",
+    "IMI"
+  ],
+  "key": {
+    "I": { "item": "etherloom:astral_ingot" },
+    "M": { "item": "minecraft:amethyst_shard" },
+    "P": { "item": "etherloom:prism_core" }
+  },
+  "result": {
+    "item": "etherloom:astral_upgrade_core",
+    "count": 1
+  }
+}

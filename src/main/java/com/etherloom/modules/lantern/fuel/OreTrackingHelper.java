@@ -15,7 +15,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,7 +54,8 @@ public final class OreTrackingHelper {
 
             String subTagKey = holder.tags()
                     .map(TagKey::location)
-                    .filter(loc -> "c".equals(loc.getNamespace()) && loc.getPath().startsWith("ores/"))
+                    .filter(loc -> ("forge".equals(loc.getNamespace()) || "c".equals(loc.getNamespace()))
+                            && loc.getPath().startsWith("ores/"))
                     .map(loc -> "#" + loc)
                     .sorted()
                     .findFirst()
@@ -74,7 +75,10 @@ public final class OreTrackingHelper {
         }
 
         List<OreOption> result = new ArrayList<>(grouped.values());
-        result.sort(Comparator.comparing(opt -> opt.key().startsWith("#c:ores/") ? "0_" + opt.key() : "1_" + opt.key()));
+        result.sort(Comparator.comparing(opt ->
+                (opt.key().startsWith("#forge:ores/") || opt.key().startsWith("#c:ores/"))
+                        ? "0_" + opt.key()
+                        : "1_" + opt.key()));
         return result;
     }
 

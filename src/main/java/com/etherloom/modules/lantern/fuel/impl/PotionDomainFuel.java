@@ -10,7 +10,6 @@ import com.etherloom.modules.lantern.fuel.PotionDomainHelper;
 import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.LanternItems;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -121,24 +120,24 @@ public final class PotionDomainFuel implements LanternFuelType {
         if (potions.hasAnyEnabledPlayerPotion() && executedEffects.add("potion_player")) {
             contributed = true;
             if (serverTick % 20 == 0) {
-                Map<Holder<MobEffect>, Integer> bestAmplifiers = new LinkedHashMap<>();
+                Map<MobEffect, Integer> bestAmplifiers = new LinkedHashMap<>();
                 for (LanternPotionComponent.StoredPotionEntry entry : potions.playerPotions()) {
                     if (!entry.enabled() || entry.stack().isEmpty()) {
                         continue;
                     }
                     for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                        Holder<MobEffect> effect = inst.getEffect();
-                        if (effect.value().isInstantenous()) {
+                        MobEffect effect = inst.getEffect();
+                        if (effect.isInstantenous()) {
                             continue; // Hard safeguard against instantaneous effects
                         }
                         int amp = inst.getAmplifier();
                         bestAmplifiers.merge(effect, amp, Math::max);
                     }
                 }
-                for (Map.Entry<Holder<MobEffect>, Integer> entry : bestAmplifiers.entrySet()) {
-                    Holder<MobEffect> holder = entry.getKey();
+                for (Map.Entry<MobEffect, Integer> entry : bestAmplifiers.entrySet()) {
+                    MobEffect holder = entry.getKey();
                     int amp = entry.getValue();
-                    boolean isNv = holder.equals(MobEffects.NIGHT_VISION);
+                    boolean isNv = holder == MobEffects.NIGHT_VISION;
                     int targetDuration = isNv ? 260 : 150;
                     int refreshThreshold = isNv ? 215 : 49;
 
@@ -198,7 +197,7 @@ public final class PotionDomainFuel implements LanternFuelType {
                 );
 
                 if (!candidates.isEmpty()) {
-                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = null;
+                    Map<MobEffect, EnemyEffectSpec> bestEnemyEffects = null;
                     boolean pulsedAny = false;
                     for (LivingEntity target : candidates) {
                         UUID targetId = target.getUUID();
@@ -216,7 +215,7 @@ public final class PotionDomainFuel implements LanternFuelType {
 
                         enemyTimers.put(targetId, serverTick);
                         pulsedAny = true;
-                        for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
+                        for (Map.Entry<MobEffect, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
                             EnemyEffectSpec spec = entry.getValue();
                             EtherloomEffectAuthority.applyEffect(
                                     target,
@@ -274,14 +273,14 @@ public final class PotionDomainFuel implements LanternFuelType {
         if (potions.hasAnyEnabledPlayerPotion()) {
             contributed = true;
             if (serverTick % 20 == 0) {
-                Map<Holder<MobEffect>, Integer> bestAmplifiers = new LinkedHashMap<>();
+                Map<MobEffect, Integer> bestAmplifiers = new LinkedHashMap<>();
                 for (LanternPotionComponent.StoredPotionEntry entry : potions.playerPotions()) {
                     if (!entry.enabled() || entry.stack().isEmpty()) {
                         continue;
                     }
                     for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                        Holder<MobEffect> effect = inst.getEffect();
-                        if (!effect.value().isInstantenous()) {
+                        MobEffect effect = inst.getEffect();
+                        if (!effect.isInstantenous()) {
                             bestAmplifiers.merge(effect, inst.getAmplifier(), Math::max);
                         }
                     }
@@ -292,10 +291,10 @@ public final class PotionDomainFuel implements LanternFuelType {
                             ServerPlayer.class, box, p -> p.isAlive() && !p.isSpectator()
                     );
                     for (ServerPlayer player : players) {
-                        for (Map.Entry<Holder<MobEffect>, Integer> entry : bestAmplifiers.entrySet()) {
-                            Holder<MobEffect> holder = entry.getKey();
+                        for (Map.Entry<MobEffect, Integer> entry : bestAmplifiers.entrySet()) {
+                            MobEffect holder = entry.getKey();
                             int amp = entry.getValue();
-                            boolean isNv = holder.equals(MobEffects.NIGHT_VISION);
+                            boolean isNv = holder == MobEffects.NIGHT_VISION;
                             int targetDuration = isNv ? 260 : 150;
                             int refreshThreshold = isNv ? 215 : 49;
                             MobEffectInstance existing = player.getEffect(holder);
@@ -346,7 +345,7 @@ public final class PotionDomainFuel implements LanternFuelType {
                                 && entity.distanceToSqr(cx, cy, cz) <= maxDistSq
                 );
                 if (!candidates.isEmpty()) {
-                    Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = null;
+                    Map<MobEffect, EnemyEffectSpec> bestEnemyEffects = null;
                     boolean pulsedAny = false;
                     for (LivingEntity target : candidates) {
                         UUID targetId = target.getUUID();
@@ -362,7 +361,7 @@ public final class PotionDomainFuel implements LanternFuelType {
                         }
                         enemyTimers.put(targetId, serverTick);
                         pulsedAny = true;
-                        for (Map.Entry<Holder<MobEffect>, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
+                        for (Map.Entry<MobEffect, EnemyEffectSpec> entry : bestEnemyEffects.entrySet()) {
                             EnemyEffectSpec spec = entry.getValue();
                             EtherloomEffectAuthority.applyEffect(
                                     target,
@@ -392,15 +391,15 @@ public final class PotionDomainFuel implements LanternFuelType {
         return contributed;
     }
 
-    private static Map<Holder<MobEffect>, EnemyEffectSpec> collectBestEnemyEffects(LanternPotionComponent potions) {
-        Map<Holder<MobEffect>, EnemyEffectSpec> bestEnemyEffects = new LinkedHashMap<>();
+    private static Map<MobEffect, EnemyEffectSpec> collectBestEnemyEffects(LanternPotionComponent potions) {
+        Map<MobEffect, EnemyEffectSpec> bestEnemyEffects = new LinkedHashMap<>();
         for (LanternPotionComponent.StoredPotionEntry entry : potions.enemyPotions()) {
             if (!entry.enabled() || entry.stack().isEmpty()) {
                 continue;
             }
             for (MobEffectInstance inst : PotionDomainHelper.getPotionEffects(entry.stack())) {
-                Holder<MobEffect> effect = inst.getEffect();
-                if (effect.value().isInstantenous()) {
+                MobEffect effect = inst.getEffect();
+                if (effect.isInstantenous()) {
                     continue;
                 }
                 int dur = PotionDomainHelper.computeEnemyDurationTicks(entry.stack(), inst, entry.count());

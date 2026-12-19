@@ -3,6 +3,7 @@ package com.etherloom.modules.lantern.domain;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
 import com.etherloom.modules.lantern.item.PedestalPowerCoreItem;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 import com.etherloom.modules.lantern.network.PedestalControlPayload;
 import com.etherloom.modules.lantern.network.PedestalGuiSyncPayload;
 import net.minecraft.core.BlockPos;
@@ -12,7 +13,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 
@@ -42,7 +42,7 @@ public final class PedestalGuiController {
         BlockPos pos = payload.pedestalPos();
         LanternPedestalBlockEntity be = resolveValidPedestal(player, pos);
         if (be == null) {
-            PacketDistributor.sendToPlayer(player, new PedestalGuiSyncPayload(
+            LanternNetwork.sendToPlayer(player, new PedestalGuiSyncPayload(
                     false, pos, ItemStack.EMPTY, ItemStack.EMPTY, true, false, "__CLOSE__"
             ));
             return;
@@ -175,7 +175,7 @@ public final class PedestalGuiController {
             boolean openIfClosed,
             String feedbackKey
     ) {
-        PacketDistributor.sendToPlayer(player, new PedestalGuiSyncPayload(
+        LanternNetwork.sendToPlayer(player, new PedestalGuiSyncPayload(
                 openIfClosed,
                 pos,
                 be.getLantern().copy(),

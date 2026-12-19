@@ -9,10 +9,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -125,7 +125,7 @@ public final class SoulDomainFuel implements LanternFuelType {
         List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
                 LivingEntity.class,
                 auraBox,
-                entity -> entity != player && entity.isAlive() && entity.getType().is(EntityTypeTags.UNDEAD)
+                entity -> entity != player && entity.isAlive() && entity.getMobType() == MobType.UNDEAD
         );
 
         for (LivingEntity undead : undeadEntities) {
@@ -175,7 +175,7 @@ public final class SoulDomainFuel implements LanternFuelType {
         List<LivingEntity> undeadEntities = level.getEntitiesOfClass(
                 LivingEntity.class,
                 auraBox,
-                entity -> entity.isAlive() && entity.getType().is(EntityTypeTags.UNDEAD)
+                entity -> entity.isAlive() && entity.getMobType() == MobType.UNDEAD
         );
         for (LivingEntity undead : undeadEntities) {
             EtherloomEffectAuthority.applyEffect(undead, new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, slowAmplifier, true, true), null);

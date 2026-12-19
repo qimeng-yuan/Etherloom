@@ -20,7 +20,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import com.etherloom.modules.lantern.network.LanternNetwork;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -144,7 +144,7 @@ public class LawShuttleScreen extends ThrottledScreen {
                 LawShuttleItem.setConfig(held, updated);
             }
         }
-        PacketDistributor.sendToServer(new LawShuttleControlPayload(
+        LanternNetwork.sendToServer(new LawShuttleControlPayload(
                 hand.ordinal(),
                 updated.mode(),
                 updated.selectedTraitId(),
@@ -269,7 +269,7 @@ public class LawShuttleScreen extends ThrottledScreen {
         graphics.pose().popPose();
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.get(deferredTooltips.size() - 1).lines(), mouseX, mouseY, this.width, this.height, dt);
         } else {
             SmoothVectorGui.decayTooltipAnim(dt);
         }

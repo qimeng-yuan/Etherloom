@@ -3,7 +3,7 @@ package com.etherloom.modules.weaving;
 import com.etherloom.core.module.ModModule;
 import com.etherloom.core.registry.CreativeTabManager;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
  * Independent Law Weaving ("织法梭") module with its own Creative Mode tab.
