@@ -673,13 +673,13 @@
 
   "item.etherloom.weave_veil": "Weave Veil",
   "tooltip.etherloom.weave_veil.desc": "Right-click a woven block to conceal its woven info and vision outlines from other players",
-  "tooltip.etherloom.weave_veil.owner_hint": "Always visible to the player who applied it; Sneak + Right-click to lift and recover",
+  "tooltip.etherloom.weave_veil.owner_hint": "Always visible to the player who applied it; Sneak + Right-click to lift without restoring durability",
   "message.etherloom.weaving.veil_no_traits": "This block has no woven laws to conceal.",
   "message.etherloom.weaving.veil_applied": "✦ Applied Weave Veil — woven laws are now hidden from other players",
   "message.etherloom.weaving.veil_removed": "Removed the Weave Veil from this block.",
   "message.etherloom.weaving.veil_already": "This block is already veiled. Sneak + Right-click to remove it.",
   "jade.etherloom.weaving.veiled_badge": "✦ Veiled",
-  "rv.etherloom.info.law_weaving.line4": "Apply a Weave Veil onto a woven block to hide its woven details and outlines from other players while staying visible to you; Sneak + Right-click lifts and refunds the veil.",
+  "rv.etherloom.info.law_weaving.line4": "Apply a Weave Veil onto a woven block to hide its woven details and outlines from other players while staying visible to you; Sneak + Right-click lifts the veil without restoring durability.",
 
   "gui.etherloom.weaving.btn.vision_filter": "Filter",
   "gui.etherloom.weaving.btn.vision_filter_count": "%s/%s",

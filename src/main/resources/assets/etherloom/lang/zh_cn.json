@@ -673,13 +673,13 @@
 
   "item.etherloom.weave_veil": "织隐纱",
   "tooltip.etherloom.weave_veil.desc": "右键已织法方块，向其他玩家隐藏该方块的织法信息与透视轮廓",
-  "tooltip.etherloom.weave_veil.owner_hint": "添加者本人始终可见，潜行右键已隐匿方块可揭除并返还织隐纱",
+  "tooltip.etherloom.weave_veil.owner_hint": "添加者本人始终可见，潜行右键已隐匿方块可揭除且不返还耐久",
   "message.etherloom.weaving.veil_no_traits": "该方块没有织入法则，无法覆上织隐纱。",
   "message.etherloom.weaving.veil_applied": "✦ 已覆上织隐纱，其他玩家将无法查看该方块织法效果",
   "message.etherloom.weaving.veil_removed": "已揭除该方块的织隐纱。",
   "message.etherloom.weaving.veil_already": "该方块已覆有织隐纱，潜行右键可揭除。",
   "jade.etherloom.weaving.veiled_badge": "✦ 织隐纱",
-  "rv.etherloom.info.law_weaving.line4": "右键已织法方块覆上织隐纱，可向除添加者外的其他玩家隐藏其织法信息与透视轮廓，潜行右键可揭除并返还。",
+  "rv.etherloom.info.law_weaving.line4": "右键已织法方块消耗耐久覆上织隐纱，可向除添加者外的其他玩家隐藏其织法信息与透视轮廓，潜行右键可揭除且不返还耐久。",
 
   "gui.etherloom.weaving.btn.vision_filter": "筛选",
   "gui.etherloom.weaving.btn.vision_filter_count": "筛选 %s/%s",

@@ -445,16 +445,14 @@ public final class LawWeaveManager {
     }
 
     /**
-     * Drops all Law Threads corresponding to {@code mask} plus a Weave Veil if {@code veilOwner != null}.
+     * Drops all Law Threads corresponding to {@code mask} into the world at {@code pos}.
+     * Weave Veil durability is intentionally not refunded when detached.
      */
     public static void popDetachedResources(ServerLevel level, BlockPos pos, int mask, @Nullable UUID veilOwner) {
         if (mask != 0) {
             for (LawTrait trait : LawTrait.fromMask(mask)) {
                 Block.popResource(level, pos, new ItemStack(trait.threadItem()));
             }
-        }
-        if (veilOwner != null) {
-            Block.popResource(level, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
         }
     }
 
@@ -716,13 +714,10 @@ public final class LawWeaveManager {
             if ((mask & LawTrait.BLASTPROOF.bitMask()) != 0) {
                 it.remove();
             } else if (mask != 0) {
-                // Non-blastproof woven block will be destroyed: clear & drop its threads + veil cleanly
+                // Non-blastproof woven block will be destroyed: clear & drop its threads cleanly (veil not refunded)
                 ClearResult cleared = clearAllWithVeil(serverLevel, pos);
                 for (LawTrait t : cleared.traits()) {
                     Block.popResource(serverLevel, pos, new ItemStack(t.threadItem()));
-                }
-                if (cleared.hadVeil()) {
-                    Block.popResource(serverLevel, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
                 }
             }
         }
@@ -741,9 +736,6 @@ public final class LawWeaveManager {
         if (!creative) {
             for (LawTrait trait : cleared.traits()) {
                 Block.popResource(serverLevel, pos, new ItemStack(trait.threadItem()));
-            }
-            if (cleared.hadVeil()) {
-                Block.popResource(serverLevel, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
             }
         }
     }

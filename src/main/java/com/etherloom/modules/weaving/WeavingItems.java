@@ -26,7 +26,7 @@ public final class WeavingItems {
 
     public static final DeferredItem<WeaveVeilItem> WEAVE_VEIL = ITEMS.register(
             "weave_veil",
-            () -> new WeaveVeilItem(new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+            () -> new WeaveVeilItem(new Item.Properties().durability(240).rarity(Rarity.UNCOMMON))
     );
 
     public static final DeferredItem<LawThreadItem> BLANK_LAW_THREAD = ITEMS.register(

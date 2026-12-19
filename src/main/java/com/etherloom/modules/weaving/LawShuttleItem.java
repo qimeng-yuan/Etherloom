@@ -227,9 +227,6 @@ public class LawShuttleItem extends Item {
                     for (LawTrait t : removed) {
                         giveThreadBack(player, new ItemStack(t.threadItem()), cfg.backpackLinked());
                     }
-                    if (cleared.hadVeil()) {
-                        giveThreadBack(player, new ItemStack(WeavingItems.WEAVE_VEIL.get()), cfg.backpackLinked());
-                    }
                 }
                 level.sendParticles(
                         ParticleTypes.ENCHANTED_HIT,

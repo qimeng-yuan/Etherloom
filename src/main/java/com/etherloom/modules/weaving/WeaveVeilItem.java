@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -69,15 +70,9 @@ public class WeaveVeilItem extends Item {
                 return InteractionResult.FAIL;
             }
 
-            // Authorized viewer (owner or bypassing OP): Sneak + Right-click lifts the veil and refunds the item
+            // Authorized viewer (owner or bypassing OP): Sneak + Right-click lifts the veil without restoring durability
             if (player.isShiftKeyDown()) {
                 LawWeaveManager.setVeilOwner(serverLevel, pos, null);
-                if (!player.isCreative()) {
-                    ItemStack refund = new ItemStack(WeavingItems.WEAVE_VEIL.get());
-                    if (!player.getInventory().add(refund)) {
-                        player.drop(refund, false);
-                    }
-                }
                 serverLevel.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 0.72F, 1.25F);
                 spawnVeilParticles(serverLevel, pos, 8);
                 player.displayClientMessage(
@@ -101,7 +96,7 @@ public class WeaveVeilItem extends Item {
             return InteractionResult.FAIL;
         }
         if (!player.isCreative()) {
-            context.getItemInHand().shrink(1);
+            context.getItemInHand().hurtAndBreak(1, player, LivingEntity.getSlotForHand(context.getHand()));
         }
         serverLevel.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.85F, 1.35F);
         spawnVeilParticles(serverLevel, pos, 14);
