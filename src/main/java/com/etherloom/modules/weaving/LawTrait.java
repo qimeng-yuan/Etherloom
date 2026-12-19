@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The 12 extractable physical/behavioral Block Laws that can be stripped from vanilla/modded
+ * Extractable physical/behavioral Block Laws that can be stripped from vanilla/modded
  * source blocks into Law Threads and grafted onto any target block in the world.
  */
 public enum LawTrait {
@@ -40,7 +40,8 @@ public enum LawTrait {
     FIREPROOF("fireproof", 0xEF4444, 1, List.of(
             Blocks.NETHER_BRICKS, Blocks.RED_NETHER_BRICKS, Blocks.BASALT, Blocks.POLISHED_BASALT, Blocks.BLACKSTONE
     )),
-    UPDRAFT("updraft", 0x60A5FA, 2, List.of(Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.END_ROD));
+    UPDRAFT("updraft", 0x60A5FA, 2, List.of(Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.END_ROD)),
+    EMERALD("emerald", 0x10B981, 1, List.of(Blocks.EMERALD_BLOCK));
 
     public static final int MAX_TRAITS_PER_BLOCK = 3;
 
@@ -111,6 +112,7 @@ public enum LawTrait {
             case CUSHION -> WeavingItems.CUSHION_LAW_THREAD.get();
             case FIREPROOF -> WeavingItems.FIREPROOF_LAW_THREAD.get();
             case UPDRAFT -> WeavingItems.UPDRAFT_LAW_THREAD.get();
+            case EMERALD -> WeavingItems.EMERALD_LAW_THREAD.get();
         };
     }
 

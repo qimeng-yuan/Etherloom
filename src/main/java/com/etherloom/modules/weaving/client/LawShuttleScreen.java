@@ -67,6 +67,16 @@ public class LawShuttleScreen extends ThrottledScreen {
     private float panelY;
     private float bodyY;
 
+    private double gridScroll = 0.0;
+    private double displayedGridScroll = 0.0;
+    private float gridMaxScroll = 0.0f;
+    private float gridViewTop = 0.0f;
+    private float gridViewBottom = 0.0f;
+    private boolean draggingScrollbar = false;
+    private float scrollbarTrackX = 0.0f;
+    private float scrollbarTrackY = 0.0f;
+    private float scrollbarTrackH = 1.0f;
+
     private final List<InteractiveRegion> regions = new ArrayList<>();
     private final List<TooltipRequest> deferredTooltips = new ArrayList<>();
 
@@ -197,6 +207,7 @@ public class LawShuttleScreen extends ThrottledScreen {
         }
 
         modeHintAnim = Math.min(1.0f, modeHintAnim + dt * 7.0f);
+        displayedGridScroll = UiMotion.expLerp(displayedGridScroll, gridScroll, 18.0f, dt);
         float colorLerp = 1.0f - (float) Math.exp(-16.0 * Mth.clamp(dt, 0.001f, 0.08f));
         currentModeGradStart = EtherloomTheme.blendArgb(currentModeGradStart, modeGradStartColor(this.mode), colorLerp);
         currentModeGradEnd = EtherloomTheme.blendArgb(currentModeGradEnd, modeGradEndColor(this.mode), colorLerp);
@@ -676,21 +687,48 @@ public class LawShuttleScreen extends ThrottledScreen {
         int cols = 4;
         float gapX = 5.0f;
         float gapY = 5.0f;
-        float cardW = (w - gapX * (cols - 1)) / cols;
         float cardH = 52.0f;
 
+        float viewTop = y - 2.0f;
+        float viewBottom = bodyY + BODY_H - 8.0f;
+        float viewH = Math.max(1.0f, viewBottom - viewTop);
+        gridViewTop = viewTop;
+        gridViewBottom = viewBottom;
+
+        int rows = (traits.length + cols - 1) / cols;
+        float totalH = rows * cardH + Math.max(0, rows - 1) * gapY + 4.0f;
+        gridMaxScroll = Math.max(0.0f, totalH - viewH);
+        gridScroll = Mth.clamp(gridScroll, 0.0, gridMaxScroll);
+        displayedGridScroll = Mth.clamp(displayedGridScroll, 0.0, gridMaxScroll);
+
+        boolean hasScroll = gridMaxScroll > 0.5f;
+        float gridW = hasScroll ? (w - 6.0f) : w;
+        float cardW = (gridW - gapX * (cols - 1)) / cols;
+
         boolean creative = player != null && player.isCreative();
+        boolean mouseInViewport = mouseX >= panelX + 4.0f && mouseX <= panelX + PANEL_W - 4.0f
+                && mouseY >= viewTop && mouseY <= viewBottom;
+
+        graphics.enableScissor(
+                Math.round(panelX + 4.0f),
+                Math.round(viewTop),
+                Math.round(panelX + PANEL_W - 4.0f),
+                Math.round(viewBottom)
+        );
 
         for (int i = 0; i < traits.length; i++) {
             LawTrait trait = traits[i];
             int col = i % cols;
             int row = i / cols;
             float cx = x + col * (cardW + gapX);
-            float baseCy = y + row * (cardH + gapY);
+            float baseCy = y + row * (cardH + gapY) - (float) displayedGridScroll;
+            if (baseCy + cardH < viewTop - 8.0f || baseCy > viewBottom + 8.0f) {
+                continue;
+            }
 
             boolean selected = trait.id().equals(this.selectedTraitId);
             boolean pinned = (this.quickSelectMask & trait.bitMask()) != 0;
-            boolean hover = isHover(mouseX, mouseY, cx, baseCy, cardW, cardH);
+            boolean hover = mouseInViewport && isHover(mouseX, mouseY, cx, baseCy, cardW, cardH);
 
             float hoverAmt = UiMotion.animateKey(tileAnims, "law_hov_" + i, hover ? 1.0f : 0.0f, 16.0f, dt);
             float selectAmt = UiMotion.animateKey(tileAnims, "law_sel_" + i, selected ? 1.0f : 0.0f, 16.0f, dt);
@@ -744,7 +782,7 @@ public class LawShuttleScreen extends ThrottledScreen {
             float starD = 12.0f;
             float starX = cx + cardW - 5.0f - starD;
             float starY = cy + cardH - 5.0f - starD;
-            boolean starHover = isHover(mouseX, mouseY, starX, starY, starD, starD);
+            boolean starHover = mouseInViewport && isHover(mouseX, mouseY, starX, starY, starD, starD);
             int starBg = pinned ? EtherloomTheme.amberSoftFill()
                     : (starHover ? EtherloomTheme.softBtnHover() : EtherloomTheme.softBtnFill());
             int starBorder = pinned ? EtherloomTheme.amberSoftBorder() : EtherloomTheme.cardBorder();
@@ -761,7 +799,7 @@ public class LawShuttleScreen extends ThrottledScreen {
             float eyeH = 12.0f;
             float eyeX = starX - 3.0f - eyeW;
             float eyeY = starY;
-            boolean eyeHover = isHover(mouseX, mouseY, eyeX, eyeY, eyeW, eyeH);
+            boolean eyeHover = mouseInViewport && isHover(mouseX, mouseY, eyeX, eyeY, eyeW, eyeH);
             int eyeBg = visShown
                     ? EtherloomTheme.bentoBadgeFill(rgb, true)
                     : (eyeHover ? EtherloomTheme.softBtnHover() : EtherloomTheme.softBtnFill());
@@ -846,8 +884,8 @@ public class LawShuttleScreen extends ThrottledScreen {
                 queueTooltip(tip);
             }
 
-            // Card click: Left selects trait, Right toggles quick-select pin
-            regions.add(new InteractiveRegion(cx, baseCy, cardW, cardH, () -> {
+            // Card click: Left selects trait, Right toggles quick-select pin (clipped to viewport)
+            addClippedRegion(cx, baseCy, cardW, cardH, viewTop, viewBottom, () -> {
                 boolean changed = !trait.id().equals(this.selectedTraitId);
                 this.selectedTraitId = trait.id();
                 if (this.mode == ShuttleConfig.MODE_STRIP) {
@@ -859,20 +897,84 @@ public class LawShuttleScreen extends ThrottledScreen {
                     playUiClick(1.12f);
                     syncConfigToServer();
                 }
-            }, togglePin));
+            }, togglePin);
 
             // Eye badge intercepts left-click (toggle visibility) & right-click (solo this law)
-            regions.add(new InteractiveRegion(eyeX, eyeY, eyeW, eyeH, toggleVision, soloVision));
+            addClippedRegion(eyeX, eyeY, eyeW, eyeH, viewTop, viewBottom, toggleVision, soloVision);
 
             // Star badge overlay intercepts left-click directly to toggle pin
-            regions.add(new InteractiveRegion(starX, starY, starD, starD, togglePin, togglePin));
+            addClippedRegion(starX, starY, starD, starD, viewTop, viewBottom, togglePin, togglePin);
         }
+
+        graphics.disableScissor();
+
+        scrollbarTrackX = x + w - 3.0f;
+        scrollbarTrackY = viewTop + 3.0f;
+        scrollbarTrackH = Math.max(1.0f, viewH - 6.0f);
+        if (hasScroll) {
+            float thumbRatio = Mth.clamp(viewH / Math.max(1.0f, totalH), 0.18f, 1.0f);
+            float thumbH = Math.max(20.0f, scrollbarTrackH * thumbRatio);
+            float thumbY = scrollbarTrackY + (float) (displayedGridScroll / gridMaxScroll) * (scrollbarTrackH - thumbH);
+            SmoothVectorGui.fillRoundedRect(graphics, scrollbarTrackX, scrollbarTrackY, 3.0f, scrollbarTrackH, 1.5f, EtherloomTheme.trackBg());
+            SmoothVectorGui.fillRoundedRect(graphics, scrollbarTrackX, thumbY, 3.0f, thumbH, 1.5f, EtherloomTheme.scrollThumb());
+        }
+    }
+
+    private void addClippedRegion(
+            float x, float y, float w, float h,
+            float clipTop, float clipBottom,
+            Runnable leftAction, Runnable rightAction
+    ) {
+        float y0 = Math.max(y, clipTop);
+        float y1 = Math.min(y + h, clipBottom);
+        if (y1 > y0 + 0.5f) {
+            regions.add(new InteractiveRegion(x, y0, w, y1 - y0, leftAction, rightAction));
+        }
+    }
+
+    private void updateScrollbarFromMouse(double mouseY) {
+        float ratio = Mth.clamp((float) ((mouseY - scrollbarTrackY) / Math.max(1.0f, scrollbarTrackH)), 0.0f, 1.0f);
+        gridScroll = ratio * gridMaxScroll;
+        displayedGridScroll = gridScroll;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (gridMaxScroll > 0.5f && !closing
+                && mouseX >= panelX && mouseX <= panelX + PANEL_W
+                && mouseY >= gridViewTop - 4.0f && mouseY <= gridViewBottom + 4.0f) {
+            gridScroll = Mth.clamp(gridScroll - scrollY * 22.0, 0.0, gridMaxScroll);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0 && draggingScrollbar && gridMaxScroll > 0.5f) {
+            updateScrollbarFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        draggingScrollbar = false;
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if ((button != 0 && button != 1) || closing) {
             return super.mouseClicked(mouseX, mouseY, button);
+        }
+        if (button == 0 && gridMaxScroll > 0.5f
+                && mouseX >= scrollbarTrackX - 4.0f && mouseX <= scrollbarTrackX + 7.0f
+                && mouseY >= scrollbarTrackY && mouseY <= scrollbarTrackY + scrollbarTrackH) {
+            draggingScrollbar = true;
+            updateScrollbarFromMouse(mouseY);
+            return true;
         }
         for (int i = regions.size() - 1; i >= 0; i--) {
             InteractiveRegion r = regions.get(i);

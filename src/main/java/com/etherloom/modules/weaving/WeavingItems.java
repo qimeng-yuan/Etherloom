@@ -94,6 +94,11 @@ public final class WeavingItems {
             () -> new LawThreadItem(LawTrait.UPDRAFT, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
     );
 
+    public static final DeferredItem<LawThreadItem> EMERALD_LAW_THREAD = ITEMS.register(
+            "emerald_law_thread",
+            () -> new LawThreadItem(LawTrait.EMERALD, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
     private WeavingItems() {
     }
 

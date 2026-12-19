@@ -520,6 +520,7 @@
   "item.etherloom.cushion_law_thread": "缓降法则丝线",
   "item.etherloom.fireproof_law_thread": "绝燃法则丝线",
   "item.etherloom.updraft_law_thread": "升流法则丝线",
+  "item.etherloom.emerald_law_thread": "翡翠法则丝线",
 
   "law_trait.etherloom.bouncy.name": "弹跳",
   "law_trait.etherloom.bouncy.short": "免摔伤并弹性反弹",
@@ -569,6 +570,10 @@
   "law_trait.etherloom.updraft.short": "上方 4 格形成无形上升气流",
   "law_trait.etherloom.updraft.desc": "在目标方块正上方 4 格内产生柔和上升风柱托起生物并免除摔伤，按住潜行可停止上升",
   "law_trait.etherloom.updraft.sources": "源：营火 / 灵魂营火 / 末地烛",
+  "law_trait.etherloom.emerald.name": "翡翠",
+  "law_trait.etherloom.emerald.short": "效果待定",
+  "law_trait.etherloom.emerald.desc": "从绿宝石块抽离的法则丝线，当前仅支持抽取、织入与剥离，具体效果待后续实装",
+  "law_trait.etherloom.emerald.sources": "源：绿宝石块",
 
   "tooltip.etherloom.blank_law_thread": "配合织法梭抽取模式右键源方块，可吸收其物理法则",
   "tooltip.etherloom.law_thread_use": "不可直接使用，携带在物品栏中供织法梭缝合消耗",
@@ -644,7 +649,7 @@
   "emi.category.etherloom.law_extraction": "织法梭法则抽取",
   "rv.etherloom.category.law_extraction": "织法梭法则抽取",
   "rv.etherloom.info.law_weaving.title": "织法梭、织纹目镜、织隐纱与法则丝线",
-  "rv.etherloom.info.law_weaving.line1": "织法梭支持 12 种物理法则，右键空气或潜行右键方块可切换模式、速选法则与指针提示；支持 Ctrl+滚轮速选法则与 Shift+滚轮切模式。",
+  "rv.etherloom.info.law_weaving.line1": "织法梭支持多种物理法则，右键空气或潜行右键方块可切换模式、速选法则与指针提示；支持 Ctrl+滚轮速选法则与 Shift+滚轮切模式。",
   "rv.etherloom.info.law_weaving.line2": "法则丝线不可直接右键织入，须通过织法梭消耗；拆线与挖掘方块均会完整返还丝线。",
   "rv.etherloom.info.law_weaving.line3": "佩戴织纹目镜后无需手持织法梭即可透视周围已织法方块，支持快捷键开关与筛选显示类型。",
 

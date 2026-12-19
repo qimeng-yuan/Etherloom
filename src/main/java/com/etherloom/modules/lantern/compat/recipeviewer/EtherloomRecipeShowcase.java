@@ -380,7 +380,8 @@ public final class EtherloomRecipeShowcase {
                         new ItemStack(WeavingItems.STICKY_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.CUSHION_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.FIREPROOF_LAW_THREAD.get()),
-                        new ItemStack(WeavingItems.UPDRAFT_LAW_THREAD.get())
+                        new ItemStack(WeavingItems.UPDRAFT_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())
                 ),
                 Component.translatable("rv.etherloom.info.law_weaving.title"),
                 List.of(

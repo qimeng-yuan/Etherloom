@@ -49,7 +49,8 @@ public final class WeavingModule implements ModModule {
                 WeavingItems.STICKY_LAW_THREAD,
                 WeavingItems.CUSHION_LAW_THREAD,
                 WeavingItems.FIREPROOF_LAW_THREAD,
-                WeavingItems.UPDRAFT_LAW_THREAD
+                WeavingItems.UPDRAFT_LAW_THREAD,
+                WeavingItems.EMERALD_LAW_THREAD
         );
     }
 }

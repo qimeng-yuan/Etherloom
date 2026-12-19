@@ -52,6 +52,16 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
     private float panelY;
     private float bodyY;
 
+    private double gridScroll = 0.0;
+    private double displayedGridScroll = 0.0;
+    private float gridMaxScroll = 0.0f;
+    private float gridViewTop = 0.0f;
+    private float gridViewBottom = 0.0f;
+    private boolean draggingScrollbar = false;
+    private float scrollbarTrackX = 0.0f;
+    private float scrollbarTrackY = 0.0f;
+    private float scrollbarTrackH = 1.0f;
+
     private final List<InteractiveRegion> regions = new ArrayList<>();
     private final List<TooltipRequest> deferredTooltips = new ArrayList<>();
     private final Map<String, Float> tileAnims = new HashMap<>();
@@ -124,6 +134,8 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
         } else {
             openAnim = Math.min(1.0f, openAnim + dt * 5.8f);
         }
+
+        displayedGridScroll = UiMotion.expLerp(displayedGridScroll, gridScroll, 18.0f, dt);
 
         float eased = UiMotion.easeOutCubic(openAnim);
         float headerEase = closing ? eased : UiMotion.stagger(openAnim, 0, 0.0f, 0.82f);
@@ -368,18 +380,45 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
         int cols = 4;
         float gapX = 5.5f;
         float gapY = 5.5f;
-        float cardW = (w - gapX * (cols - 1)) / cols;
         float cardH = 51.0f;
+
+        float viewTop = y - 2.0f;
+        float viewBottom = bodyY + BODY_H - 8.0f;
+        float viewH = Math.max(1.0f, viewBottom - viewTop);
+        gridViewTop = viewTop;
+        gridViewBottom = viewBottom;
+
+        int rows = (traits.length + cols - 1) / cols;
+        float totalH = rows * cardH + Math.max(0, rows - 1) * gapY + 4.0f;
+        gridMaxScroll = Math.max(0.0f, totalH - viewH);
+        gridScroll = Mth.clamp(gridScroll, 0.0, gridMaxScroll);
+        displayedGridScroll = Mth.clamp(displayedGridScroll, 0.0, gridMaxScroll);
+
+        boolean hasScroll = gridMaxScroll > 0.5f;
+        float gridW = hasScroll ? (w - 6.0f) : w;
+        float cardW = (gridW - gapX * (cols - 1)) / cols;
+        boolean mouseInViewport = mouseX >= panelX + 4.0f && mouseX <= panelX + PANEL_W - 4.0f
+                && mouseY >= viewTop && mouseY <= viewBottom;
+
+        graphics.enableScissor(
+                Math.round(panelX + 4.0f),
+                Math.round(viewTop),
+                Math.round(panelX + PANEL_W - 4.0f),
+                Math.round(viewBottom)
+        );
 
         for (int i = 0; i < traits.length; i++) {
             LawTrait trait = traits[i];
             int col = i % cols;
             int row = i / cols;
             float cx = x + col * (cardW + gapX);
-            float baseCy = y + row * (cardH + gapY);
+            float baseCy = y + row * (cardH + gapY) - (float) displayedGridScroll;
+            if (baseCy + cardH < viewTop - 8.0f || baseCy > viewBottom + 8.0f) {
+                continue;
+            }
 
             boolean shown = (visibleMask & trait.bitMask()) != 0;
-            boolean hover = isHover(mouseX, mouseY, cx, baseCy, cardW, cardH);
+            boolean hover = mouseInViewport && isHover(mouseX, mouseY, cx, baseCy, cardW, cardH);
 
             float shownAmt = UiMotion.animateKey(tileAnims, "vf_en_" + i, shown ? 1.0f : 0.0f, 16.0f, dt);
             float hoverAmt = UiMotion.animateKey(tileAnims, "vf_hov_" + i, hover ? 1.0f : 0.0f, 16.0f, dt);
@@ -458,14 +497,70 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
                 playUiClick(next == bit ? 1.24f : 1.02f);
                 invalidateGuiCache();
             };
-            regions.add(new InteractiveRegion(cx, baseCy, cardW, cardH, toggleOne, soloOne));
+            float clipY0 = Math.max(baseCy, viewTop);
+            float clipY1 = Math.min(baseCy + cardH, viewBottom);
+            if (clipY1 > clipY0 + 0.5f) {
+                regions.add(new InteractiveRegion(cx, clipY0, cardW, clipY1 - clipY0, toggleOne, soloOne));
+            }
         }
+
+        graphics.disableScissor();
+
+        scrollbarTrackX = x + w - 3.0f;
+        scrollbarTrackY = viewTop + 3.0f;
+        scrollbarTrackH = Math.max(1.0f, viewH - 6.0f);
+        if (hasScroll) {
+            float thumbRatio = Mth.clamp(viewH / Math.max(1.0f, totalH), 0.18f, 1.0f);
+            float thumbH = Math.max(20.0f, scrollbarTrackH * thumbRatio);
+            float thumbY = scrollbarTrackY + (float) (displayedGridScroll / gridMaxScroll) * (scrollbarTrackH - thumbH);
+            SmoothVectorGui.fillRoundedRect(graphics, scrollbarTrackX, scrollbarTrackY, 3.0f, scrollbarTrackH, 1.5f, EtherloomTheme.trackBg());
+            SmoothVectorGui.fillRoundedRect(graphics, scrollbarTrackX, thumbY, 3.0f, thumbH, 1.5f, EtherloomTheme.scrollThumb());
+        }
+    }
+
+    private void updateScrollbarFromMouse(double mouseY) {
+        float ratio = Mth.clamp((float) ((mouseY - scrollbarTrackY) / Math.max(1.0f, scrollbarTrackH)), 0.0f, 1.0f);
+        gridScroll = ratio * gridMaxScroll;
+        displayedGridScroll = gridScroll;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (gridMaxScroll > 0.5f && !closing
+                && mouseX >= panelX && mouseX <= panelX + PANEL_W
+                && mouseY >= gridViewTop - 4.0f && mouseY <= gridViewBottom + 4.0f) {
+            gridScroll = Mth.clamp(gridScroll - scrollY * 22.0, 0.0, gridMaxScroll);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0 && draggingScrollbar && gridMaxScroll > 0.5f) {
+            updateScrollbarFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        draggingScrollbar = false;
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if ((button != 0 && button != 1) || closing) {
             return super.mouseClicked(mouseX, mouseY, button);
+        }
+        if (button == 0 && gridMaxScroll > 0.5f
+                && mouseX >= scrollbarTrackX - 4.0f && mouseX <= scrollbarTrackX + 7.0f
+                && mouseY >= scrollbarTrackY && mouseY <= scrollbarTrackY + scrollbarTrackH) {
+            draggingScrollbar = true;
+            updateScrollbarFromMouse(mouseY);
+            return true;
         }
         for (int i = regions.size() - 1; i >= 0; i--) {
             InteractiveRegion r = regions.get(i);

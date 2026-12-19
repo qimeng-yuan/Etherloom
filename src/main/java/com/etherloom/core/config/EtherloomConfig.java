@@ -80,7 +80,7 @@ public final class EtherloomConfig {
 
         builder.push("weaving_vision");
         WEAVE_VISION_ENABLED = builder.define("goggles_enabled", true);
-        WEAVE_VISION_MASK = builder.define("visible_traits_mask", 4095, EtherloomConfig::isValidVisionMask);
+        WEAVE_VISION_MASK = builder.define("visible_traits_mask", 65535, EtherloomConfig::isValidVisionMask);
         builder.pop();
 
         builder.push("weaving_veil");
@@ -330,7 +330,7 @@ public final class EtherloomConfig {
     }
 
     public static int getWeaveVisionMask() {
-        return SPEC.isLoaded() ? Math.max(0, WEAVE_VISION_MASK.get()) : 4095;
+        return SPEC.isLoaded() ? Math.max(0, WEAVE_VISION_MASK.get()) : 65535;
     }
 
     public static void setWeaveVisionMask(int mask) {
