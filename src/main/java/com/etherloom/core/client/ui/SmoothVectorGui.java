@@ -45,6 +45,13 @@ public final class SmoothVectorGui {
     private static final float[] SCRATCH_NX = new float[MAX_PERIMETER_PTS];
     private static final float[] SCRATCH_NY = new float[MAX_PERIMETER_PTS];
 
+    // Smooth animated tooltip state (shared across screens, resets cleanly when idle)
+    private static float tooltipVisAnim = 0.0f;
+    private static float tooltipCurX = 0.0f;
+    private static float tooltipCurY = 0.0f;
+    private static boolean tooltipPositioned = false;
+    private static long tooltipLastFrameMs = 0L;
+
     static {
         double[] starts = {-Math.PI * 0.5, 0.0, Math.PI * 0.5, Math.PI};
         for (int c = 0; c < 4; c++) {
@@ -565,7 +572,20 @@ public final class SmoothVectorGui {
     }
 
     /**
-     * Shared theme-aware smooth frosted floating tooltip for all Etherloom screens.
+     * Decays tooltip animation smoothly when no element is hovered.
+     */
+    public static void decayTooltipAnim(float dt) {
+        if (tooltipVisAnim > 0.0f) {
+            tooltipVisAnim = Math.max(0.0f, tooltipVisAnim - Mth.clamp(dt, 0.001f, 0.08f) * 14.0f);
+            if (tooltipVisAnim <= 0.01f) {
+                tooltipVisAnim = 0.0f;
+                tooltipPositioned = false;
+            }
+        }
+    }
+
+    /**
+     * Shared theme-aware smooth frosted floating tooltip with pop-in scale and position glide.
      */
     public static void drawSmoothTooltip(
             GuiGraphics graphics,
@@ -575,6 +595,27 @@ public final class SmoothVectorGui {
             int screenW,
             int screenH
     ) {
+        drawSmoothTooltip(graphics, rawLines, mouseX, mouseY, screenW, screenH, 0.016f);
+    }
+
+    public static void drawSmoothTooltip(
+            GuiGraphics graphics,
+            List<Component> rawLines,
+            int mouseX,
+            int mouseY,
+            int screenW,
+            int screenH,
+            float dt
+    ) {
+        long now = System.currentTimeMillis();
+        if (now - tooltipLastFrameMs > 180L) {
+            tooltipVisAnim = 0.0f;
+            tooltipPositioned = false;
+        }
+        tooltipLastFrameMs = now;
+        tooltipVisAnim = Math.min(1.0f, tooltipVisAnim + Mth.clamp(dt, 0.001f, 0.08f) * 11.5f);
+        float eased = UiMotion.easeOutCubic(tooltipVisAnim);
+
         float fontSize = 7.3f;
         List<String> wrapped = new ArrayList<>();
         List<Boolean> primaryFlags = new ArrayList<>();
@@ -597,25 +638,45 @@ public final class SmoothVectorGui {
         float tipW = maxW + padX * 2.0f;
         float tipH = wrapped.size() * lh + padY * 2.0f - 1.5f;
 
-        float tx = mouseX + 10.0f;
-        float ty = mouseY - tipH * 0.5f;
-        if (tx + tipW > screenW - 6.0f) {
-            tx = mouseX - tipW - 10.0f;
+        float targetX = mouseX + 10.0f;
+        float targetY = mouseY - tipH * 0.5f;
+        if (targetX + tipW > screenW - 6.0f) {
+            targetX = mouseX - tipW - 10.0f;
         }
-        tx = Mth.clamp(tx, 6.0f, Math.max(6.0f, screenW - tipW - 6.0f));
-        ty = Mth.clamp(ty, 6.0f, Math.max(6.0f, screenH - tipH - 6.0f));
+        targetX = Mth.clamp(targetX, 6.0f, Math.max(6.0f, screenW - tipW - 6.0f));
+        targetY = Mth.clamp(targetY, 6.0f, Math.max(6.0f, screenH - tipH - 6.0f));
+
+        if (!tooltipPositioned) {
+            tooltipCurX = targetX;
+            tooltipCurY = targetY;
+            tooltipPositioned = true;
+        } else {
+            tooltipCurX = UiMotion.expLerp(tooltipCurX, targetX, 24.0f, dt);
+            tooltipCurY = UiMotion.expLerp(tooltipCurY, targetY, 24.0f, dt);
+        }
+
+        float tx = tooltipCurX;
+        float ty = tooltipCurY + (1.0f - eased) * 3.5f;
+        float popScale = Mth.lerp(eased, 0.94f, 1.0f);
+        float pivotX = tx + tipW * 0.5f;
+        float pivotY = ty + tipH * 0.5f;
+
+        int fillCol = scaleAlpha(EtherloomTheme.tooltipFill(), eased);
+        int borderCol = scaleAlpha(EtherloomTheme.tooltipBorder(), eased);
+        int colPrimary = scaleAlpha(EtherloomTheme.textPrimary(), eased);
+        int colSecondary = scaleAlpha(EtherloomTheme.textSecondary(), eased);
+        int shadowAlpha = Math.round((EtherloomTheme.windowShadowAlpha() * 0.5f) * eased);
 
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0f, 0.0f, 400.0f);
+        graphics.pose().translate(pivotX, pivotY, 400.0f);
+        graphics.pose().scale(popScale, popScale, 1.0f);
+        graphics.pose().translate(-pivotX, -pivotY, 0.0f);
         RenderSystem.disableDepthTest();
         drawSoftShadow(graphics, tx, ty, tipW, tipH, 7.5f, 4.8f, 1.8f,
-                EtherloomTheme.shadowRgb(), EtherloomTheme.windowShadowAlpha() / 2);
-        drawRoundedCard(graphics, tx, ty, tipW, tipH, 7.5f,
-                EtherloomTheme.tooltipFill(), EtherloomTheme.tooltipBorder());
+                EtherloomTheme.shadowRgb(), shadowAlpha);
+        drawRoundedCard(graphics, tx, ty, tipW, tipH, 7.5f, fillCol, borderCol);
 
         float ly = ty + padY;
-        int colPrimary = EtherloomTheme.textPrimary();
-        int colSecondary = EtherloomTheme.textSecondary();
         for (int i = 0; i < wrapped.size(); i++) {
             boolean primary = primaryFlags.get(i);
             SmoothTextRenderer.drawString(graphics, wrapped.get(i), tx + padX, ly, fontSize,
@@ -624,6 +685,11 @@ public final class SmoothVectorGui {
         }
         RenderSystem.enableDepthTest();
         graphics.pose().popPose();
+    }
+
+    private static int scaleAlpha(int argb, float factor) {
+        int a = Math.round(((argb >>> 24) & 0xFF) * Mth.clamp(factor, 0.0f, 1.0f));
+        return (Mth.clamp(a, 0, 255) << 24) | (argb & 0x00FFFFFF);
     }
 
     // ==================== BATCHABLE GEOMETRY APPENDERS ====================

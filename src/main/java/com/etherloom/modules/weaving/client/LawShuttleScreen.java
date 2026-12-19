@@ -4,6 +4,7 @@ import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
+import com.etherloom.core.client.ui.UiMotion;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.weaving.LawShuttleItem;
@@ -22,7 +23,9 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Standalone, 60 FPS Frosted Acrylic Glass (Style 3) + Modular Bento Dashboard (Style 4)
@@ -54,6 +57,11 @@ public class LawShuttleScreen extends ThrottledScreen {
     private float overlaySwitchAnim;
     private float hudSwitchAnim;
     private boolean closing = false;
+    private final UiMotion.SlidingPill modePill = new UiMotion.SlidingPill();
+    private final Map<String, Float> tileAnims = new HashMap<>();
+    private float modeHintAnim = 1.0f;
+    private int currentModeGradStart = 0xFF2F76F6;
+    private int currentModeGradEnd = 0xFF60A5FA;
 
     private float panelX;
     private float panelY;
@@ -88,6 +96,24 @@ public class LawShuttleScreen extends ThrottledScreen {
         this.brushSwitchAnim = areaBrush3x3 ? 1.0f : 0.0f;
         this.overlaySwitchAnim = showOverlay ? 1.0f : 0.0f;
         this.hudSwitchAnim = EtherloomConfig.isWeaveHudEnabled() ? 1.0f : 0.0f;
+        this.currentModeGradStart = modeGradStartColor(this.mode);
+        this.currentModeGradEnd = modeGradEndColor(this.mode);
+    }
+
+    private static int modeGradStartColor(int modeId) {
+        return switch (modeId) {
+            case ShuttleConfig.MODE_EXTRACT -> 0xFF7C3AED;
+            case ShuttleConfig.MODE_STRIP -> 0xFFE11D48;
+            default -> 0xFF2F76F6;
+        };
+    }
+
+    private static int modeGradEndColor(int modeId) {
+        return switch (modeId) {
+            case ShuttleConfig.MODE_EXTRACT -> 0xFFA855F7;
+            case ShuttleConfig.MODE_STRIP -> 0xFFFB7185;
+            default -> 0xFF60A5FA;
+        };
     }
 
     @Override
@@ -161,38 +187,61 @@ public class LawShuttleScreen extends ThrottledScreen {
         EtherloomTheme.tick(dt);
 
         if (closing) {
-            openAnim = Math.max(0.0f, openAnim - dt * 8.2f);
+            openAnim = Math.max(0.0f, openAnim - dt * 7.8f);
             if (openAnim <= 0.01f) {
                 super.onClose();
                 return;
             }
         } else {
-            openAnim = Math.min(1.0f, openAnim + dt * 6.4f);
+            openAnim = Math.min(1.0f, openAnim + dt * 5.6f);
         }
 
-        float eased = 1.0f - (float) Math.pow(1.0f - openAnim, 3.0);
+        modeHintAnim = Math.min(1.0f, modeHintAnim + dt * 7.0f);
+        float colorLerp = 1.0f - (float) Math.exp(-16.0 * Mth.clamp(dt, 0.001f, 0.08f));
+        currentModeGradStart = EtherloomTheme.blendArgb(currentModeGradStart, modeGradStartColor(this.mode), colorLerp);
+        currentModeGradEnd = EtherloomTheme.blendArgb(currentModeGradEnd, modeGradEndColor(this.mode), colorLerp);
+
+        float eased = UiMotion.easeOutCubic(openAnim);
+        float headerEase = closing ? eased : UiMotion.stagger(openAnim, 0, 0.0f, 0.82f);
+        float bodyEase = closing ? eased : UiMotion.stagger(openAnim, 1, 0.12f, 0.88f);
         SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, EtherloomTheme.scrimColor(eased));
 
         regions.clear();
         deferredTooltips.clear();
 
-        float scale = Mth.lerp(eased, 0.94f, 1.0f);
-        float liftY = (1.0f - eased) * 8.0f;
-        float cx = panelX + PANEL_W * 0.5f;
-        float cy = panelY + TOTAL_H * 0.5f;
+        Player player = Minecraft.getInstance().player;
+
+        // 1. Floating Header Island (gentle top-down staggered arrival)
+        float headerScale = Mth.lerp(headerEase, 0.96f, 1.0f);
+        float headerLiftY = -(1.0f - headerEase) * 7.0f;
+        float hCx = panelX + PANEL_W * 0.5f;
+        float hCy = panelY + HEADER_H * 0.5f;
 
         graphics.pose().pushPose();
-        graphics.pose().translate(cx, cy + liftY, 0.0f);
-        graphics.pose().scale(scale, scale, 1.0f);
-        graphics.pose().translate(-cx, -cy, 0.0f);
+        graphics.pose().translate(hCx, hCy + headerLiftY, 0.0f);
+        graphics.pose().scale(headerScale, headerScale, 1.0f);
+        graphics.pose().translate(-hCx, -hCy, 0.0f);
 
-        // Style-3 Floating Dual-Island Frosted Acrylic Glass Shells
         SmoothVectorGui.drawFrostedGlassPanel(
                 graphics, panelX, panelY, PANEL_W, HEADER_H, 13.0f,
                 EtherloomTheme.glassHeaderTop(), EtherloomTheme.glassHeaderBottom(),
                 EtherloomTheme.glassBorder(), EtherloomTheme.shadowRgb(),
                 EtherloomTheme.windowShadowAlpha(), EtherloomTheme.glassInnerGlowLeft()
         );
+        renderFloatingHeader(graphics, mouseX, mouseY, player);
+        graphics.pose().popPose();
+
+        // 2. Main Frosted Bento Body Island (gentle bottom-up staggered arrival)
+        float bodyScale = Mth.lerp(bodyEase, 0.945f, 1.0f);
+        float bodyLiftY = (1.0f - bodyEase) * 11.0f;
+        float bCx = panelX + PANEL_W * 0.5f;
+        float bCy = bodyY + BODY_H * 0.5f;
+
+        graphics.pose().pushPose();
+        graphics.pose().translate(bCx, bCy + bodyLiftY, 0.0f);
+        graphics.pose().scale(bodyScale, bodyScale, 1.0f);
+        graphics.pose().translate(-bCx, -bCy, 0.0f);
+
         SmoothVectorGui.drawFrostedGlassPanel(
                 graphics, panelX, bodyY, PANEL_W, BODY_H, 14.0f,
                 EtherloomTheme.glassShellTop(), EtherloomTheme.glassShellBottom(),
@@ -200,16 +249,12 @@ public class LawShuttleScreen extends ThrottledScreen {
                 EtherloomTheme.windowShadowAlpha(), EtherloomTheme.glassInnerGlowRight()
         );
 
-        Player player = Minecraft.getInstance().player;
-
-        renderFloatingHeader(graphics, mouseX, mouseY, player);
-
         float contentX = panelX + 10.0f;
         float contentW = PANEL_W - 20.0f;
 
         float modeY = bodyY + 8.0f;
         float modeH = 40.0f;
-        renderModeCard(graphics, mouseX, mouseY, contentX, modeY, contentW, modeH);
+        renderModeCard(graphics, mouseX, mouseY, dt, contentX, modeY, contentW, modeH);
 
         float toggleY = modeY + modeH + 6.0f;
         float toggleH = 29.0f;
@@ -219,12 +264,14 @@ public class LawShuttleScreen extends ThrottledScreen {
         renderTraitGridHeader(graphics, mouseX, mouseY, contentX, gridHeaderY, contentW);
 
         float gridY = gridHeaderY + 13.0f;
-        renderTraitGrid(graphics, mouseX, mouseY, player, contentX, gridY, contentW);
+        renderTraitGrid(graphics, mouseX, mouseY, dt, player, contentX, gridY, contentW);
 
         graphics.pose().popPose();
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+        } else {
+            SmoothVectorGui.decayTooltipAnim(dt);
         }
     }
 
@@ -270,6 +317,7 @@ public class LawShuttleScreen extends ThrottledScreen {
         }
         regions.add(new InteractiveRegion(themeX, themeY, themeD, themeD, () -> {
             EtherloomConfig.cycleGuiThemeMode();
+            EtherloomTheme.triggerThemeSwitchAnim();
             playUiClick(1.14f);
             invalidateGuiCache();
         }, null));
@@ -299,7 +347,7 @@ public class LawShuttleScreen extends ThrottledScreen {
 
     // ==================== BENTO MODE SELECTOR CARD ====================
 
-    private void renderModeCard(GuiGraphics graphics, int mouseX, int mouseY, float x, float y, float w, float h) {
+    private void renderModeCard(GuiGraphics graphics, int mouseX, int mouseY, float dt, float x, float y, float w, float h) {
         SmoothVectorGui.drawBentoCard(graphics, x, y, w, h, 9.5f,
                 EtherloomTheme.cardFill(), EtherloomTheme.cardBorder());
 
@@ -317,39 +365,58 @@ public class LawShuttleScreen extends ThrottledScreen {
                 "gui.etherloom.weaving.mode.extract",
                 "gui.etherloom.weaving.mode.strip"
         };
-        int[] modeGradStart = {0xFF2F76F6, 0xFF7C3AED, 0xFFE11D48};
-        int[] modeGradEnd = {0xFF60A5FA, 0xFFA855F7, 0xFFFB7185};
+
+        float ty = segY + 2.0f;
+        float th = segH - 4.0f;
+        float activeTargetX = segX + 2.0f;
+        for (int i = 0; i < 3; i++) {
+            if (this.mode == modeIds[i]) {
+                activeTargetX = segX + 2.0f + i * tabW;
+            }
+        }
+        modePill.update(activeTargetX, tabW, dt);
+
+        // Hover pills underneath the gliding gradient capsule
+        for (int i = 0; i < 3; i++) {
+            float tx = segX + 2.0f + i * tabW;
+            boolean active = (this.mode == modeIds[i]);
+            boolean hover = !active && isHover(mouseX, mouseY, tx, ty, tabW, th);
+            float hovAnim = UiMotion.animateKey(tileAnims, "mode_hov_" + i, hover ? 1.0f : 0.0f, 18.0f, dt);
+            if (!active && hovAnim > 0.02f) {
+                int baseHov = EtherloomTheme.softBtnHover();
+                int a = Math.round(((baseHov >>> 24) & 0xFF) * hovAnim);
+                SmoothVectorGui.fillRoundedRect(graphics, tx, ty, tabW, th, 7.0f, EtherloomTheme.withAlpha(baseHov, a));
+            }
+        }
+
+        // Gliding gradient mode pill (color smoothly morphs Blue <-> Violet <-> Rose)
+        SmoothVectorGui.fillGradientRoundedRect(graphics, modePill.x(), ty, modePill.w(), th, 7.0f,
+                currentModeGradStart, currentModeGradEnd, true);
 
         for (int i = 0; i < 3; i++) {
             float tx = segX + 2.0f + i * tabW;
-            float ty = segY + 2.0f;
-            float tw = tabW;
-            float th = segH - 4.0f;
             boolean active = (this.mode == modeIds[i]);
-            boolean hover = isHover(mouseX, mouseY, tx, ty, tw, th);
-
-            if (active) {
-                SmoothVectorGui.fillGradientRoundedRect(graphics, tx, ty, tw, th, 7.0f,
-                        modeGradStart[i], modeGradEnd[i], true);
-            } else if (hover) {
-                SmoothVectorGui.fillRoundedRect(graphics, tx, ty, tw, th, 7.0f, EtherloomTheme.softBtnHover());
-            }
+            float activeAnim = UiMotion.animateKey(tileAnims, "mode_act_" + i, active ? 1.0f : 0.0f, 18.0f, dt);
+            float hovAnim = tileAnims.getOrDefault("mode_hov_" + i, 0.0f);
+            int baseTxt = EtherloomTheme.blendArgb(EtherloomTheme.textSecondary(), EtherloomTheme.textPrimary(), hovAnim);
+            int fg = EtherloomTheme.blendArgb(baseTxt, 0xFFFFFFFF, activeAnim);
 
             String label = Component.translatable(modeKeys[i]).getString();
             SmoothTextRenderer.drawCenteredString(
                     graphics,
                     label,
-                    tx + tw * 0.5f,
+                    tx + tabW * 0.5f,
                     ty + (th - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f,
                     FONT_SMALL,
                     active,
-                    active ? 0xFFFFFFFF : (hover ? EtherloomTheme.textPrimary() : EtherloomTheme.textSecondary())
+                    fg
             );
 
             final int targetMode = modeIds[i];
-            regions.add(new InteractiveRegion(tx, ty, tw, th, () -> {
+            regions.add(new InteractiveRegion(tx, ty, tabW, th, () -> {
                 if (this.mode != targetMode) {
                     this.mode = targetMode;
+                    this.modeHintAnim = 0.0f;
                     playUiClick(1.06f);
                     syncConfigToServer();
                 }
@@ -361,15 +428,18 @@ public class LawShuttleScreen extends ThrottledScreen {
             case ShuttleConfig.MODE_STRIP -> "gui.etherloom.weaving.hint.strip";
             default -> "gui.etherloom.weaving.hint.weave";
         };
+        float hintEase = UiMotion.easeOutCubic(modeHintAnim);
+        float hintSlideY = (1.0f - hintEase) * 3.2f;
+        int hintCol = EtherloomTheme.withAlpha(EtherloomTheme.textSecondary(), Math.round(hintEase * 255.0f));
         String hintText = Component.translatable(hintKey).getString();
         SmoothTextRenderer.drawCenteredString(
                 graphics,
                 SmoothTextRenderer.trimToWidth(hintText, w - 16.0f, FONT_TINY, false),
                 x + w * 0.5f,
-                y + 27.6f,
+                y + 27.6f + hintSlideY,
                 FONT_TINY,
                 false,
-                EtherloomTheme.textSecondary()
+                hintCol
         );
     }
 
@@ -418,11 +488,11 @@ public class LawShuttleScreen extends ThrottledScreen {
 
         // Card 3: Pointer HUD toggle + Drag Editor button
         float hx = x + brushW + overlayW + gap * 2.0f;
-        boolean hudEnabled = EtherloomConfig.isWeaveHudEnabled();
         boolean hudHover = isHover(mouseX, mouseY, hx, y, hudCardW, h);
+        float hudHovAmt = UiMotion.animateKey(tileAnims, "ctrl_hud_hov", hudHover ? 1.0f : 0.0f, 16.0f, dt);
         SmoothVectorGui.drawBentoCard(graphics, hx, y, hudCardW, h, 8.5f,
-                EtherloomTheme.bentoTileFill(0x8B5CF6, hudEnabled, false, hudHover),
-                EtherloomTheme.bentoTileBorder(0x8B5CF6, hudEnabled, false, hudHover));
+                EtherloomTheme.bentoTileFillSmooth(0x8B5CF6, hudSwitchAnim, 0.0f, hudHovAmt),
+                EtherloomTheme.bentoTileBorderSmooth(0x8B5CF6, hudSwitchAnim, 0.0f, hudHovAmt));
 
         String editLabel = Component.translatable("gui.etherloom.weaving.btn.hud_layout").getString();
         float editW = Math.max(40.0f, SmoothTextRenderer.measureWidth(editLabel, FONT_TINY, true) + 12.0f);
@@ -481,9 +551,10 @@ public class LawShuttleScreen extends ThrottledScreen {
             Component label, Component tip, float anim, Runnable onToggle
     ) {
         boolean hover = isHover(mouseX, mouseY, x, y, w, h);
+        float hovAmt = UiMotion.animateKey(tileAnims, "ctrl_" + accentRgb, hover ? 1.0f : 0.0f, 16.0f, 0.016f);
         SmoothVectorGui.drawBentoCard(graphics, x, y, w, h, 8.5f,
-                EtherloomTheme.bentoTileFill(accentRgb, enabled, false, hover),
-                EtherloomTheme.bentoTileBorder(accentRgb, enabled, false, hover));
+                EtherloomTheme.bentoTileFillSmooth(accentRgb, anim, 0.0f, hovAmt),
+                EtherloomTheme.bentoTileBorderSmooth(accentRgb, anim, 0.0f, hovAmt));
 
         float swW = 24.0f;
         float swH = 13.0f;
@@ -553,7 +624,7 @@ public class LawShuttleScreen extends ThrottledScreen {
                 FONT_TINY, false, EtherloomTheme.textMuted());
     }
 
-    private void renderTraitGrid(GuiGraphics graphics, int mouseX, int mouseY, Player player, float x, float y, float w) {
+    private void renderTraitGrid(GuiGraphics graphics, int mouseX, int mouseY, float dt, Player player, float x, float y, float w) {
         LawTrait[] traits = LawTrait.values();
         int cols = 4;
         float gapX = 5.0f;
@@ -568,20 +639,26 @@ public class LawShuttleScreen extends ThrottledScreen {
             int col = i % cols;
             int row = i / cols;
             float cx = x + col * (cardW + gapX);
-            float cy = y + row * (cardH + gapY);
+            float baseCy = y + row * (cardH + gapY);
 
             boolean selected = trait.id().equals(this.selectedTraitId);
             boolean pinned = (this.quickSelectMask & trait.bitMask()) != 0;
-            boolean hover = isHover(mouseX, mouseY, cx, cy, cardW, cardH);
+            boolean hover = isHover(mouseX, mouseY, cx, baseCy, cardW, cardH);
+
+            float hoverAmt = UiMotion.animateKey(tileAnims, "law_hov_" + i, hover ? 1.0f : 0.0f, 16.0f, dt);
+            float selectAmt = UiMotion.animateKey(tileAnims, "law_sel_" + i, selected ? 1.0f : 0.0f, 16.0f, dt);
+            float cascadeY = closing ? 0.0f : (1.0f - UiMotion.stagger(openAnim, i, 0.024f, 0.68f)) * 7.5f;
+            float cy = baseCy + cascadeY - hoverAmt * 0.95f;
 
             int rgb = trait.colorRgb();
             int accentArgb = 0xFF000000 | rgb;
-            int tileFill = EtherloomTheme.bentoTileFill(rgb, true, selected, hover);
-            int tileBorder = EtherloomTheme.bentoTileBorder(rgb, true, selected, hover);
+            int tileFill = EtherloomTheme.bentoTileFillSmooth(rgb, 1.0f, selectAmt, hoverAmt);
+            int tileBorder = EtherloomTheme.bentoTileBorderSmooth(rgb, 1.0f, selectAmt, hoverAmt);
 
             SmoothVectorGui.drawBentoCard(graphics, cx, cy, cardW, cardH, 9.0f, tileFill, tileBorder);
-            if (selected) {
-                SmoothVectorGui.drawRoundedStroke(graphics, cx, cy, cardW, cardH, 9.0f, 1.25f, accentArgb);
+            if (selectAmt > 0.02f) {
+                SmoothVectorGui.drawRoundedStroke(graphics, cx, cy, cardW, cardH, 9.0f, 1.25f,
+                        EtherloomTheme.withAlpha(accentArgb, Math.round(selectAmt * 255.0f)));
             }
 
             // Color-coded Bento Icon Plate
@@ -680,11 +757,12 @@ public class LawShuttleScreen extends ThrottledScreen {
             }
 
             // Card click: Left selects trait, Right toggles quick-select pin
-            regions.add(new InteractiveRegion(cx, cy, cardW, cardH, () -> {
+            regions.add(new InteractiveRegion(cx, baseCy, cardW, cardH, () -> {
                 boolean changed = !trait.id().equals(this.selectedTraitId);
                 this.selectedTraitId = trait.id();
                 if (this.mode == ShuttleConfig.MODE_STRIP) {
                     this.mode = ShuttleConfig.MODE_WEAVE;
+                    this.modeHintAnim = 0.0f;
                     changed = true;
                 }
                 if (changed) {

@@ -4,6 +4,7 @@ import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
+import com.etherloom.core.client.ui.UiMotion;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.registry.EtherloomSounds;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,16 @@ public class WeaveHudPositionScreen extends ThrottledScreen {
     private float dragOffsetX = 0.0f;
     private float dragOffsetY = 0.0f;
 
+    private float openAnim = 0.0f;
+    private boolean closing = false;
+    private float barYAnim = -1.0f;
+    private float displayHudX = -1.0f;
+    private float displayHudY = -1.0f;
+    private float displayScale = -1.0f;
+    private float guideXAlpha = 0.0f;
+    private float guideYAlpha = 0.0f;
+    private float hudRingAnim = 0.0f;
+
     public WeaveHudPositionScreen(Screen parent) {
         super(Component.translatable("gui.etherloom.weaving.hud_editor_title"));
         this.parent = parent;
@@ -46,40 +57,79 @@ public class WeaveHudPositionScreen extends ThrottledScreen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        if (!closing) {
+            closing = true;
+            dragging = false;
+        }
     }
 
     @Override
     protected void renderThrottled(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
         EtherloomTheme.tick(dt);
-        SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, EtherloomTheme.scrimColor(0.55f));
+
+        if (closing) {
+            openAnim = Math.max(0.0f, openAnim - dt * 8.2f);
+            if (openAnim <= 0.01f) {
+                Minecraft.getInstance().setScreen(parent);
+                return;
+            }
+        } else {
+            openAnim = Math.min(1.0f, openAnim + dt * 6.0f);
+        }
+
+        float eased = UiMotion.easeOutCubic(openAnim);
+        SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, EtherloomTheme.scrimColor(0.55f * eased));
 
         int posX = EtherloomConfig.getWeaveHudX();
         int posY = EtherloomConfig.getWeaveHudY();
         int scalePct = EtherloomConfig.getWeaveHudScale();
-        float scale = scalePct / 100.0f;
-        float hudW = LawWeaveHudOverlay.scaledRefWidth(scale);
-        float hudH = LawWeaveHudOverlay.scaledRefHeight(scale);
-        float hudX = LawWeaveHudOverlay.computeX(this.width, posX, scale);
-        float hudY = LawWeaveHudOverlay.computeY(this.height, posY, scale);
+        float targetScale = scalePct / 100.0f;
+        displayScale = displayScale < 0.0f ? targetScale : UiMotion.expLerp(displayScale, targetScale, 20.0f, dt);
 
-        // Center alignment guides
+        float hudW = LawWeaveHudOverlay.scaledRefWidth(displayScale);
+        float hudH = LawWeaveHudOverlay.scaledRefHeight(displayScale);
+        float targetHudX = LawWeaveHudOverlay.computeX(this.width, posX, displayScale);
+        float targetHudY = LawWeaveHudOverlay.computeY(this.height, posY, displayScale);
+        if (displayHudX < 0.0f || dragging) {
+            displayHudX = targetHudX;
+            displayHudY = targetHudY;
+        } else {
+            displayHudX = UiMotion.expLerp(displayHudX, targetHudX, 20.0f, dt);
+            displayHudY = UiMotion.expLerp(displayHudY, targetHudY, 20.0f, dt);
+        }
+
+        // Smooth fading center alignment guides
+        guideXAlpha = UiMotion.expLerp(guideXAlpha, Math.abs(posX - 50) <= 2 ? 1.0f : 0.0f, 16.0f, dt);
+        guideYAlpha = UiMotion.expLerp(guideYAlpha, Math.abs(posY - 50) <= 2 ? 1.0f : 0.0f, 16.0f, dt);
         float hair = Math.max(0.55f, SmoothVectorGui.pixelUnit());
-        int guideCol = EtherloomTheme.withAlpha(EtherloomTheme.accentPrimary(), 145);
-        if (Math.abs(posX - 50) <= 2) {
-            SmoothVectorGui.fillRect(graphics, this.width * 0.5f, 0, hair, this.height, guideCol);
+        if (guideXAlpha > 0.02f) {
+            SmoothVectorGui.fillRect(graphics, this.width * 0.5f, 0, hair, this.height,
+                    EtherloomTheme.withAlpha(EtherloomTheme.accentPrimary(), Math.round(145.0f * guideXAlpha * eased)));
         }
-        if (Math.abs(posY - 50) <= 2) {
-            SmoothVectorGui.fillRect(graphics, 0, this.height * 0.5f, this.width, hair, guideCol);
+        if (guideYAlpha > 0.02f) {
+            SmoothVectorGui.fillRect(graphics, 0, this.height * 0.5f, this.width, hair,
+                    EtherloomTheme.withAlpha(EtherloomTheme.accentPrimary(), Math.round(145.0f * guideYAlpha * eased)));
         }
 
-        // Floating frosted control bar
+        // Floating frosted control bar with smooth auto-dodge flip
         buttons.clear();
         List<Component> hoveredTip = null;
         float barW = 372.0f;
         float barH = 54.0f;
         float barX = (this.width - barW) * 0.5f;
-        float barY = posY < 26 ? (this.height - barH - 14.0f) : 14.0f;
+        boolean bottomMode = posY < 26;
+        float targetBarY = bottomMode ? (this.height - barH - 14.0f) : 14.0f;
+        barYAnim = barYAnim < 0.0f ? targetBarY : UiMotion.expLerp(barYAnim, targetBarY, 13.0f, dt);
+        float slideSign = bottomMode ? 1.0f : -1.0f;
+        float barY = barYAnim + (1.0f - eased) * 14.0f * slideSign;
+
+        float barScale = Mth.lerp(eased, 0.96f, 1.0f);
+        float barCx = barX + barW * 0.5f;
+        float barCy = barY + barH * 0.5f;
+        graphics.pose().pushPose();
+        graphics.pose().translate(barCx, barCy, 0.0f);
+        graphics.pose().scale(barScale, barScale, 1.0f);
+        graphics.pose().translate(-barCx, -barCy, 0.0f);
 
         SmoothVectorGui.drawFrostedGlassPanel(
                 graphics, barX, barY, barW, barH, 12.0f,
@@ -102,6 +152,7 @@ public class WeaveHudPositionScreen extends ThrottledScreen {
         }
         buttons.add(new ButtonHit(themeX, themeY, themeD, themeD, () -> {
             EtherloomConfig.cycleGuiThemeMode();
+            EtherloomTheme.triggerThemeSwitchAnim();
             Minecraft.getInstance().getSoundManager().play(
                     SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), 1.14f, 0.42f));
             invalidateGuiCache();
@@ -133,20 +184,25 @@ public class WeaveHudPositionScreen extends ThrottledScreen {
 
         drawPresetBtn(graphics, mouseX, mouseY, barX + barW - 68.0f, py, 58.0f, ph,
                 Component.translatable("gui.etherloom.sky.hud_done"), true, this::onClose);
+        graphics.pose().popPose();
 
-        // Draggable live scaled preview card
-        boolean hoverHud = isHover(mouseX, mouseY, hudX, hudY, hudW, hudH);
-        LawWeaveHudOverlay.renderPreviewCard(graphics, hudX, hudY, scale);
-        if (dragging || hoverHud) {
+        // Draggable live scaled preview card with smooth highlight ring
+        boolean hoverHud = isHover(mouseX, mouseY, displayHudX, displayHudY, hudW, hudH);
+        hudRingAnim = UiMotion.expLerp(hudRingAnim, (dragging || hoverHud) ? 1.0f : 0.0f, 18.0f, dt);
+        LawWeaveHudOverlay.renderPreviewCard(graphics, displayHudX, displayHudY, displayScale);
+        if (hudRingAnim > 0.02f) {
             SmoothVectorGui.drawRoundedStroke(
-                    graphics, hudX - 1.5f, hudY - 1.5f,
+                    graphics, displayHudX - 1.5f, displayHudY - 1.5f,
                     hudW + 3.0f, hudH + 3.0f,
-                    9.0f * scale + 1.5f, dragging ? 1.4f : 1.0f, EtherloomTheme.accentPrimary()
+                    9.0f * displayScale + 1.5f, Mth.lerp(hudRingAnim, 0.8f, dragging ? 1.45f : 1.1f),
+                    EtherloomTheme.withAlpha(EtherloomTheme.accentPrimary(), Math.round(255.0f * hudRingAnim))
             );
         }
 
-        if (hoveredTip != null) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, hoveredTip, mouseX, mouseY, this.width, this.height);
+        if (hoveredTip != null && !closing) {
+            SmoothVectorGui.drawSmoothTooltip(graphics, hoveredTip, mouseX, mouseY, this.width, this.height, dt);
+        } else {
+            SmoothVectorGui.decayTooltipAnim(dt);
         }
     }
 

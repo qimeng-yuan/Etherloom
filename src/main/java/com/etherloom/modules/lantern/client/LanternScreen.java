@@ -4,6 +4,7 @@ import com.etherloom.core.client.ui.EtherloomTheme;
 import com.etherloom.core.client.ui.SmoothTextRenderer;
 import com.etherloom.core.client.ui.SmoothVectorGui;
 import com.etherloom.core.client.ui.ThrottledScreen;
+import com.etherloom.core.client.ui.UiMotion;
 import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.component.LanternFuelComponent;
@@ -84,10 +85,21 @@ public class LanternScreen extends ThrottledScreen {
     private boolean closing = false;
     private float displayedFuelRatio = 0.0f;
     private final Map<String, Float> switchAnims = new HashMap<>();
+    private final Map<String, Float> hoverAnims = new HashMap<>();
+    private final Map<String, Float> sliderAnims = new HashMap<>();
+    private final UiMotion.SlidingPill topTabPill = new UiMotion.SlidingPill();
+    private final UiMotion.SlidingPill tuneDomainPill = new UiMotion.SlidingPill();
+    private float pageSlideAnim = 0.0f;
+    private float pageSlideDir = 1.0f;
+    private float tuneSubSlideAnim = 1.0f;
+    private float tuneSubSlideDir = 1.0f;
+    private float quickTuneAnim = 1.0f;
+    private float frameDt = 0.016f;
     private long lastPollMs = 0L;
 
     // Scroll & interactive state
     private double contentScroll = 0.0;
+    private double displayedScroll = 0.0;
     private float contentMaxScroll = 0.0f;
     private boolean draggingScrollbar = false;
     private float scrollbarTrackY = 0.0f;
@@ -170,6 +182,9 @@ public class LanternScreen extends ThrottledScreen {
         if (!isTabValidForCurrentLantern(this.activeTab)) {
             this.activeTab = TAB_BENTO;
             this.contentScroll = 0.0;
+            this.displayedScroll = 0.0;
+            this.topTabPill.reset();
+            this.tuneDomainPill.reset();
             this.searchFocused = false;
             this.editingOreColorKey = "";
         }
@@ -275,11 +290,18 @@ public class LanternScreen extends ThrottledScreen {
             return;
         }
         if (this.activeTab != targetTab) {
+            this.pageSlideDir = targetTab > this.activeTab ? 1.0f : -1.0f;
+            this.pageSlideAnim = 0.0f;
             this.activeTab = targetTab;
             this.contentScroll = 0.0;
+            this.displayedScroll = 0.0;
             this.searchFocused = false;
             this.draggingColorChannel = -1;
             this.activeSliderId = -1;
+            if (targetTab == TAB_TUNE) {
+                this.tuneDomainPill.reset();
+                this.tuneSubSlideAnim = 1.0f;
+            }
             ensureValidTuneDomain();
             playUiClick(1.06f);
         }
@@ -288,9 +310,20 @@ public class LanternScreen extends ThrottledScreen {
     private void openTuneDomain(String domainId) {
         List<String> avail = availableTuneDomains();
         if (avail.contains(domainId)) {
+            if (this.activeTab != TAB_TUNE) {
+                this.pageSlideDir = TAB_TUNE > this.activeTab ? 1.0f : -1.0f;
+                this.pageSlideAnim = 0.0f;
+                this.tuneDomainPill.reset();
+            } else if (!domainId.equals(this.activeTuneDomain)) {
+                int oldIdx = avail.indexOf(this.activeTuneDomain);
+                int newIdx = avail.indexOf(domainId);
+                this.tuneSubSlideDir = newIdx >= oldIdx ? 1.0f : -1.0f;
+                this.tuneSubSlideAnim = 0.0f;
+            }
             this.activeTuneDomain = domainId;
             this.activeTab = TAB_TUNE;
             this.contentScroll = 0.0;
+            this.displayedScroll = 0.0;
             this.searchFocused = false;
             this.draggingColorChannel = -1;
             this.activeSliderId = -1;
@@ -319,17 +352,23 @@ public class LanternScreen extends ThrottledScreen {
 
     @Override
     protected void renderThrottled(GuiGraphics graphics, int mouseX, int mouseY, float dt) {
+        this.frameDt = dt;
         EtherloomTheme.tick(dt);
 
         if (closing) {
-            openAnim = Math.max(0.0f, openAnim - dt * 8.2f);
+            openAnim = Math.max(0.0f, openAnim - dt * 7.8f);
             if (openAnim <= 0.01f) {
                 super.onClose();
                 return;
             }
         } else {
-            openAnim = Math.min(1.0f, openAnim + dt * 6.4f);
+            openAnim = Math.min(1.0f, openAnim + dt * 5.6f);
         }
+
+        pageSlideAnim = Math.min(1.0f, pageSlideAnim + dt * 5.8f);
+        tuneSubSlideAnim = Math.min(1.0f, tuneSubSlideAnim + dt * 6.8f);
+        quickTuneAnim = Math.min(1.0f, quickTuneAnim + dt * 7.2f);
+        displayedScroll = UiMotion.expLerp(displayedScroll, contentScroll, 18.0f, dt);
 
         long nowMs = System.currentTimeMillis();
         if (!closing && nowMs - lastPollMs > 700L) {
@@ -353,7 +392,9 @@ public class LanternScreen extends ThrottledScreen {
             displayedFuelRatio = targetRatio;
         }
 
-        float eased = 1.0f - (float) Math.pow(1.0f - openAnim, 3.0);
+        float eased = UiMotion.easeOutCubic(openAnim);
+        float headerEase = closing ? eased : UiMotion.stagger(openAnim, 0, 0.0f, 0.82f);
+        float bodyEase = closing ? eased : UiMotion.stagger(openAnim, 1, 0.12f, 0.88f);
 
         // Airy frosted backdrop veil (blurred live Minecraft world shows cleanly behind!)
         SmoothVectorGui.fillRect(graphics, 0, 0, this.width, this.height, EtherloomTheme.scrimColor(eased));
@@ -362,23 +403,37 @@ public class LanternScreen extends ThrottledScreen {
         sliderTracks.clear();
         deferredTooltips.clear();
 
-        float scale = Mth.lerp(eased, 0.94f, 1.0f);
-        float liftY = (1.0f - eased) * 8.0f;
-        float cx = panelX + PANEL_W * 0.5f;
-        float cy = panelY + TOTAL_H * 0.5f;
+        // 1. Floating Header Island (gentle top-down staggered arrival)
+        float headerScale = Mth.lerp(headerEase, 0.96f, 1.0f);
+        float headerLiftY = -(1.0f - headerEase) * 7.0f;
+        float hCx = panelX + PANEL_W * 0.5f;
+        float hCy = panelY + HEADER_H * 0.5f;
 
         graphics.pose().pushPose();
-        graphics.pose().translate(cx, cy + liftY, 0.0f);
-        graphics.pose().scale(scale, scale, 1.0f);
-        graphics.pose().translate(-cx, -cy, 0.0f);
+        graphics.pose().translate(hCx, hCy + headerLiftY, 0.0f);
+        graphics.pose().scale(headerScale, headerScale, 1.0f);
+        graphics.pose().translate(-hCx, -hCy, 0.0f);
 
-        // Style-3 Floating Dual-Island Frosted Glass Shells
         SmoothVectorGui.drawFrostedGlassPanel(
                 graphics, panelX, panelY, PANEL_W, HEADER_H, 13.0f,
                 EtherloomTheme.glassHeaderTop(), EtherloomTheme.glassHeaderBottom(),
                 EtherloomTheme.glassBorder(), EtherloomTheme.shadowRgb(),
                 EtherloomTheme.windowShadowAlpha(), EtherloomTheme.glassInnerGlowLeft()
         );
+        renderFloatingHeader(graphics, mouseX, mouseY, dt, lantern, fuelData);
+        graphics.pose().popPose();
+
+        // 2. Main Frosted Bento Body Island (gentle bottom-up staggered arrival)
+        float bodyScale = Mth.lerp(bodyEase, 0.945f, 1.0f);
+        float bodyLiftY = (1.0f - bodyEase) * 11.0f;
+        float bCx = panelX + PANEL_W * 0.5f;
+        float bCy = bodyY + BODY_H * 0.5f;
+
+        graphics.pose().pushPose();
+        graphics.pose().translate(bCx, bCy + bodyLiftY, 0.0f);
+        graphics.pose().scale(bodyScale, bodyScale, 1.0f);
+        graphics.pose().translate(-bCx, -bCy, 0.0f);
+
         SmoothVectorGui.drawFrostedGlassPanel(
                 graphics, panelX, bodyY, PANEL_W, BODY_H, 14.0f,
                 EtherloomTheme.glassShellTop(), EtherloomTheme.glassShellBottom(),
@@ -386,18 +441,30 @@ public class LanternScreen extends ThrottledScreen {
                 EtherloomTheme.windowShadowAlpha(), EtherloomTheme.glassInnerGlowRight()
         );
 
-        renderFloatingHeader(graphics, mouseX, mouseY, lantern, fuelData);
-
+        float pageSlidePx = (1.0f - UiMotion.easeOutCubic(pageSlideAnim)) * 16.0f * pageSlideDir;
         if (activeTab == TAB_BENTO) {
             contentMaxScroll = 0.0f;
             contentScroll = 0.0;
+            displayedScroll = 0.0;
+            boolean sliding = Math.abs(pageSlidePx) > 0.2f;
+            if (sliding) {
+                graphics.enableScissor(
+                        Math.round(panelX + 4.0f), Math.round(bodyY + 4.0f),
+                        Math.round(panelX + PANEL_W - 4.0f), Math.round(bodyY + BODY_H - 4.0f)
+                );
+                graphics.pose().pushPose();
+                graphics.pose().translate(pageSlidePx, 0.0f, 0.0f);
+            }
             renderBentoDashboard(graphics, mouseX, mouseY, dt, lantern, fuelData, upgrades, fuelOpt);
+            if (sliding) {
+                graphics.pose().popPose();
+                graphics.disableScissor();
+            }
         } else {
-            renderScrollableSubPage(graphics, mouseX, mouseY, dt, lantern, fuelData, upgrades, fuelOpt);
+            renderScrollableSubPage(graphics, mouseX, mouseY, dt, pageSlidePx, lantern, fuelData, upgrades, fuelOpt);
         }
 
         renderFeedbackToast(graphics, nowMs);
-
         graphics.pose().popPose();
 
         // Live full-screen Flight HUD preview while editing Sky HUD on Tune tab
@@ -406,7 +473,9 @@ public class LanternScreen extends ThrottledScreen {
         }
 
         if (!deferredTooltips.isEmpty() && !closing) {
-            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height);
+            SmoothVectorGui.drawSmoothTooltip(graphics, deferredTooltips.getLast().lines(), mouseX, mouseY, this.width, this.height, dt);
+        } else {
+            SmoothVectorGui.decayTooltipAnim(dt);
         }
     }
 
@@ -416,6 +485,7 @@ public class LanternScreen extends ThrottledScreen {
             GuiGraphics graphics,
             int mouseX,
             int mouseY,
+            float dt,
             ItemStack lantern,
             LanternFuelComponent fuelData
     ) {
@@ -456,6 +526,11 @@ public class LanternScreen extends ThrottledScreen {
                 this.selectedPotionInvSlot = -1;
                 this.editingOreColorKey = "";
                 this.contentScroll = 0.0;
+                this.displayedScroll = 0.0;
+                this.pageSlideDir = 1.0f;
+                this.pageSlideAnim = 0.0f;
+                this.topTabPill.reset();
+                this.tuneDomainPill.reset();
                 if (!isTabValidForCurrentLantern(this.activeTab)) {
                     this.activeTab = TAB_BENTO;
                 }
@@ -486,6 +561,7 @@ public class LanternScreen extends ThrottledScreen {
         }
         regions.add(new InteractiveRegion(themeX, themeY, themeD, themeD, () -> {
             EtherloomConfig.cycleGuiThemeMode();
+            EtherloomTheme.triggerThemeSwitchAnim();
             playUiClick(1.14f);
             invalidateGuiCache();
         }));
@@ -515,7 +591,7 @@ public class LanternScreen extends ThrottledScreen {
         SmoothVectorGui.fillCircle(graphics, badgeX + 6.0f, badgeY + 7.5f, 2.2f, dotCol);
         SmoothTextRenderer.drawString(graphics, badgeStr, badgeX + 10.5f, badgeY + 3.6f, FONT_TINY, true, txtCol);
 
-        // Center: Style-4 Segmented Pill Tabs
+        // Center: Style-4 Liquid Sliding Segmented Pill Tabs
         List<TabDef> tabs = new ArrayList<>();
         tabs.add(new TabDef(TAB_BENTO, Component.translatable("gui.etherloom.lantern.nav.overview")));
         tabs.add(new TabDef(TAB_FUEL, Component.translatable("gui.etherloom.lantern.bento.tab_fuel")));
@@ -527,13 +603,13 @@ public class LanternScreen extends ThrottledScreen {
         float pillGap = 2.0f;
         float totalTabsW = 4.0f;
         float[] tabWidths = new float[tabs.size()];
+        float[] tabXs = new float[tabs.size()];
         for (int i = 0; i < tabs.size(); i++) {
             float tw = Math.max(34.0f, SmoothTextRenderer.measureWidth(tabs.get(i).label.getString(), FONT_SMALL, true) + 14.0f);
             tabWidths[i] = tw;
             totalTabsW += tw + (i + 1 < tabs.size() ? pillGap : 0.0f);
         }
         float segX = panelX + (PANEL_W - totalTabsW) * 0.5f;
-        // Avoid colliding with left title or right status pill
         float minSegX = panelX + 132.0f;
         float maxSegX = badgeX - 6.0f - totalTabsW;
         segX = Mth.clamp(segX, Math.min(minSegX, maxSegX), Math.max(minSegX, maxSegX));
@@ -544,27 +620,54 @@ public class LanternScreen extends ThrottledScreen {
                 EtherloomTheme.segmentTrack(), EtherloomTheme.cardBorder());
 
         float tx = segX + 2.0f;
+        float activeTargetX = tx;
+        float activeTargetW = tabWidths[0];
+        for (int i = 0; i < tabs.size(); i++) {
+            tabXs[i] = tx;
+            if (this.activeTab == tabs.get(i).id) {
+                activeTargetX = tx;
+                activeTargetW = tabWidths[i];
+            }
+            tx += tabWidths[i] + pillGap;
+        }
+        topTabPill.update(activeTargetX, activeTargetW, dt);
+
+        float ty = segY + 2.0f;
+        float th = segH - 4.0f;
+
+        // Subtle hover highlight pills underneath the active liquid slider
         for (int i = 0; i < tabs.size(); i++) {
             TabDef tab = tabs.get(i);
-            float tw = tabWidths[i];
-            float ty = segY + 2.0f;
-            float th = segH - 4.0f;
             boolean sel = (this.activeTab == tab.id);
-            boolean hov = !sel && isHover(mouseX, mouseY, tx, ty, tw, th);
-
-            if (sel) {
-                SmoothVectorGui.drawRoundedCard(graphics, tx, ty, tw, th, 7.5f,
-                        EtherloomTheme.segmentActiveFill(), EtherloomTheme.cardBorder());
-            } else if (hov) {
-                SmoothVectorGui.fillRoundedRect(graphics, tx, ty, tw, th, 7.5f, EtherloomTheme.softBtnHover());
+            boolean hov = !sel && isHover(mouseX, mouseY, tabXs[i], ty, tabWidths[i], th);
+            float hovAnim = UiMotion.animateKey(hoverAnims, "top_tab_" + tab.id, hov ? 1.0f : 0.0f, 18.0f, dt);
+            if (!sel && hovAnim > 0.02f) {
+                int baseHov = EtherloomTheme.softBtnHover();
+                int a = Math.round(((baseHov >>> 24) & 0xFF) * hovAnim);
+                SmoothVectorGui.fillRoundedRect(graphics, tabXs[i], ty, tabWidths[i], th, 7.5f,
+                        EtherloomTheme.withAlpha(baseHov, a));
             }
-            SmoothTextRenderer.drawCenteredString(graphics, tab.label, tx + tw * 0.5f,
-                    ty + (th - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f, FONT_SMALL, sel,
-                    sel ? EtherloomTheme.textPrimary() : (hov ? EtherloomTheme.textPrimary() : EtherloomTheme.textSecondary()));
+        }
 
+        // Gliding active tab capsule pill
+        SmoothVectorGui.drawRoundedCard(graphics, topTabPill.x(), ty, topTabPill.w(), th, 7.5f,
+                EtherloomTheme.segmentActiveFill(), EtherloomTheme.cardBorder());
+
+        // Crisp tab labels drawn above the gliding pill
+        for (int i = 0; i < tabs.size(); i++) {
+            TabDef tab = tabs.get(i);
+            boolean sel = (this.activeTab == tab.id);
+            float selAnim = UiMotion.animateKey(hoverAnims, "top_tab_sel_" + tab.id, sel ? 1.0f : 0.0f, 18.0f, dt);
+            float hovAnim = hoverAnims.getOrDefault("top_tab_" + tab.id, 0.0f);
+            int tabTxtCol = EtherloomTheme.blendArgb(
+                    EtherloomTheme.textSecondary(),
+                    EtherloomTheme.textPrimary(),
+                    Math.max(selAnim, hovAnim * 0.8f)
+            );
+            SmoothTextRenderer.drawCenteredString(graphics, tab.label, tabXs[i] + tabWidths[i] * 0.5f,
+                    ty + (th - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f, FONT_SMALL, sel, tabTxtCol);
             final int tid = tab.id;
-            regions.add(new InteractiveRegion(tx, ty, tw, th, () -> switchTab(tid)));
-            tx += tw + pillGap;
+            regions.add(new InteractiveRegion(tabXs[i], ty, tabWidths[i], th, () -> switchTab(tid)));
         }
     }
 
@@ -813,8 +916,10 @@ public class LanternScreen extends ThrottledScreen {
             float tileW = (w - gap * (rowCols - 1)) / rowCols;
             float tx = x + colIdx * (tileW + gap);
             float ty = isTopRow ? y : (y + tileH + gap);
+            float staggerP = UiMotion.stagger(pageSlideAnim, i, 0.055f, 0.70f);
+            float cascadeY = (1.0f - staggerP) * 7.5f;
 
-            renderDomainBentoTile(graphics, mouseX, mouseY, dt, tx, ty, tileW, tileH, dom, lantern, upgrades);
+            renderDomainBentoTile(graphics, mouseX, mouseY, dt, tx, ty + cascadeY, tileW, tileH, dom, lantern, upgrades);
         }
     }
 
@@ -841,30 +946,36 @@ public class LanternScreen extends ThrottledScreen {
         boolean hover = isHover(mouseX, mouseY, x, y, w, h);
 
         int accentRgb = EtherloomTheme.domainAccentRgb(id);
-        int fill = EtherloomTheme.bentoTileFill(accentRgb, enabled, selected, hover);
-        int border = EtherloomTheme.bentoTileBorder(accentRgb, enabled, selected, hover);
-        SmoothVectorGui.drawBentoCard(graphics, x, y, w, h, 10.0f, fill, border);
-        if (selected && enabled) {
-            SmoothVectorGui.drawRoundedStroke(graphics, x, y, w, h, 10.0f, 1.25f, 0xFF000000 | accentRgb);
+        float hoverAmt = UiMotion.animateKey(hoverAnims, "tile_hov_" + id, hover ? 1.0f : 0.0f, 16.0f, dt);
+        float selectAmt = UiMotion.animateKey(hoverAnims, "tile_sel_" + id, selected ? 1.0f : 0.0f, 16.0f, dt);
+        float swAnim = animateSwitch("bento_tile_" + id, enabled, dt);
+
+        float drawY = y - hoverAmt * 0.9f;
+        int fill = EtherloomTheme.bentoTileFillSmooth(accentRgb, swAnim, selectAmt, hoverAmt);
+        int border = EtherloomTheme.bentoTileBorderSmooth(accentRgb, swAnim, selectAmt, hoverAmt);
+        SmoothVectorGui.drawBentoCard(graphics, x, drawY, w, h, 10.0f, fill, border);
+        float ringFactor = selectAmt * swAnim;
+        if (ringFactor > 0.02f) {
+            SmoothVectorGui.drawRoundedStroke(graphics, x, drawY, w, h, 10.0f, 1.25f,
+                    EtherloomTheme.withAlpha(0xFF000000 | accentRgb, Math.round(ringFactor * 255.0f)));
         }
 
         // Top-left tinted icon badge
         float iconBox = 18.0f;
-        SmoothVectorGui.fillRoundedRect(graphics, x + 7.5f, y + 7.5f, iconBox, iconBox, 5.5f,
+        SmoothVectorGui.fillRoundedRect(graphics, x + 7.5f, drawY + 7.5f, iconBox, iconBox, 5.5f,
                 EtherloomTheme.bentoBadgeFill(accentRgb, enabled));
         ItemStack iconStack = domainIcons.getOrDefault(id, ItemStack.EMPTY);
         if (!iconStack.isEmpty()) {
-            drawScaledItem(graphics, iconStack, x + 9.8f, y + 9.8f, 0.84f);
+            drawScaledItem(graphics, iconStack, x + 9.8f, drawY + 9.8f, 0.84f);
         } else {
-            SmoothVectorGui.fillCircle(graphics, x + 16.5f, y + 16.5f, 4.0f, 0xFF000000 | accentRgb);
+            SmoothVectorGui.fillCircle(graphics, x + 16.5f, drawY + 16.5f, 4.0f, 0xFF000000 | accentRgb);
         }
 
         // Top-right compact inline ON/OFF toggle pill
         float swW = w < 70.0f ? 22.0f : 26.0f;
         float swH = 12.5f;
         float swX = x + w - 6.5f - swW;
-        float swY = y + 9.5f;
-        float swAnim = animateSwitch("bento_tile_" + id, enabled, dt);
+        float swY = drawY + 9.5f;
         int swTrack = EtherloomTheme.blendArgb(EtherloomTheme.switchOff(), 0xFF000000 | accentRgb, swAnim);
         SmoothVectorGui.fillRoundedRect(graphics, swX, swY, swW, swH, swH * 0.5f, swTrack);
         float kR = 4.6f;
@@ -874,22 +985,22 @@ public class LanternScreen extends ThrottledScreen {
         // Domain title
         String name = domain.shortName().getString();
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(name, w - 14.0f, FONT_BODY, true),
-                x + 7.5f, y + 32.0f, FONT_BODY, true,
-                enabled ? EtherloomTheme.textPrimary() : EtherloomTheme.textMuted());
+                x + 7.5f, drawY + 32.0f, FONT_BODY, true,
+                EtherloomTheme.blendArgb(EtherloomTheme.textMuted(), EtherloomTheme.textPrimary(), swAnim));
 
         // Compact stat badge pill at bottom
         String statText = enabled
                 ? buildCompactBentoStat(domain, true, upgrades)
                 : Component.translatable("gui.etherloom.lantern.effect_disabled").getString();
         float badgeH = 14.5f;
-        float badgeY = y + h - 7.5f - badgeH;
+        float badgeY = drawY + h - 7.5f - badgeH;
         float badgeW = w - 15.0f;
         SmoothVectorGui.fillRoundedRect(graphics, x + 7.5f, badgeY, badgeW, badgeH, 5.5f,
                 EtherloomTheme.bentoBadgeFill(accentRgb, enabled));
         SmoothTextRenderer.drawCenteredString(graphics,
                 SmoothTextRenderer.trimToWidth(statText, badgeW - 6.0f, FONT_TINY, true),
                 x + w * 0.5f, badgeY + 3.4f, FONT_TINY, true,
-                enabled ? EtherloomTheme.bentoAccentText(accentRgb) : EtherloomTheme.textMuted());
+                EtherloomTheme.blendArgb(EtherloomTheme.textMuted(), EtherloomTheme.bentoAccentText(accentRgb), swAnim));
 
         if (hover) {
             List<Component> tip = new ArrayList<>();
@@ -905,6 +1016,7 @@ public class LanternScreen extends ThrottledScreen {
         regions.add(new InteractiveRegion(x, y, w, h, () -> {
             if (!id.equals(this.selectedBentoDomain)) {
                 this.selectedBentoDomain = id;
+                this.quickTuneAnim = 0.0f;
                 playUiClick(1.06f);
             } else if (availableTuneDomains().contains(id)) {
                 openTuneDomain(id);
@@ -1080,6 +1192,8 @@ public class LanternScreen extends ThrottledScreen {
             Optional<LanternFuelType> fuelOpt
     ) {
         SmoothVectorGui.drawBentoCard(graphics, x, y, w, h, 10.0f, EtherloomTheme.cardFill(), EtherloomTheme.cardBorder());
+        float qtOffsetY = (1.0f - UiMotion.easeOutCubic(quickTuneAnim)) * 4.5f;
+        float animY = y + qtOffsetY;
 
         boolean isOmni = isSelectedLanternOmni();
         String focus = isOmni ? selectedBentoDomain : fuelOpt.map(LanternFuelType::id).orElse("");
@@ -1093,7 +1207,7 @@ public class LanternScreen extends ThrottledScreen {
             String tuneStr = Component.translatable("gui.etherloom.lantern.bento.open_tune").getString();
             float tuneW = Math.max(46.0f, SmoothTextRenderer.measureWidth(tuneStr, FONT_TINY, true) + 14.0f);
             float tuneX = rightCursor - tuneW;
-            renderActionPill(graphics, mouseX, mouseY, bodyY, bodyY + BODY_H, tuneX, y + 7.5f, tuneW, 19.0f,
+            renderActionPill(graphics, mouseX, mouseY, bodyY, bodyY + BODY_H, tuneX, animY + 7.5f, tuneW, 19.0f,
                     Component.literal(tuneStr), null, PillStyle.SOFT_BLUE, () -> openTuneDomain(focus));
             rightCursor = tuneX - 5.0f;
 
@@ -1106,13 +1220,13 @@ public class LanternScreen extends ThrottledScreen {
                     : ("Lv." + lvl + "/" + maxLvl);
             float lvlW = SmoothTextRenderer.measureWidth(lvlStr, FONT_TINY, true) + 12.0f;
             float lvlX = rightCursor - lvlW;
-            boolean lvlHover = isHover(mouseX, mouseY, lvlX, y + 7.5f, lvlW, 19.0f);
-            SmoothVectorGui.drawRoundedCard(graphics, lvlX, y + 7.5f, lvlW, 19.0f, 7.0f,
+            boolean lvlHover = isHover(mouseX, mouseY, lvlX, animY + 7.5f, lvlW, 19.0f);
+            SmoothVectorGui.drawRoundedCard(graphics, lvlX, animY + 7.5f, lvlW, 19.0f, 7.0f,
                     maxed ? EtherloomTheme.amberSoftFill() : (lvlHover ? EtherloomTheme.accentSoftFill() : EtherloomTheme.softBtnFill()),
                     maxed ? EtherloomTheme.amberSoftBorder() : (lvlHover ? EtherloomTheme.accentSoftBorder() : EtherloomTheme.cardBorder()));
-            SmoothTextRenderer.drawCenteredString(graphics, lvlStr, lvlX + lvlW * 0.5f, y + 13.0f, FONT_TINY, true,
+            SmoothTextRenderer.drawCenteredString(graphics, lvlStr, lvlX + lvlW * 0.5f, animY + 13.0f, FONT_TINY, true,
                     maxed ? EtherloomTheme.amberText() : EtherloomTheme.textPrimary());
-            regions.add(new InteractiveRegion(lvlX, y + 7.5f, lvlW, 19.0f, () -> switchTab(TAB_UPGRADES)));
+            regions.add(new InteractiveRegion(lvlX, animY + 7.5f, lvlW, 19.0f, () -> switchTab(TAB_UPGRADES)));
             rightCursor = lvlX - 8.0f;
         }
 
@@ -1146,7 +1260,7 @@ public class LanternScreen extends ThrottledScreen {
                         + " · " + Component.translatable("gui.etherloom.lantern.radius", curV).getString();
                 onChange = val -> sendControl(LanternGuiController.Action.SET_SOUL_RADIUS, val, "");
             }
-            renderInlineBarSlider(graphics, x + 10.0f, y, rightCursor, h, accentRgb, label, sliderId, minV, maxV, curV, onChange);
+            renderInlineBarSlider(graphics, mouseX, mouseY, x + 10.0f, animY, rightCursor, h, accentRgb, label, sliderId, minV, maxV, curV, onChange);
             return;
         }
 
@@ -1155,13 +1269,13 @@ public class LanternScreen extends ThrottledScreen {
             int maxV = LanternVerdantComponent.maxRadius(verd.level());
             String label = Component.translatable("gui.etherloom.verdant.ctrl_radius").getString()
                     + " · " + Component.translatable("gui.etherloom.lantern.radius", verd.radius()).getString();
-            renderInlineBarSlider(graphics, x + 10.0f, y, rightCursor, h, accentRgb, label, 104, 4, maxV, verd.radius(),
+            renderInlineBarSlider(graphics, mouseX, mouseY, x + 10.0f, animY, rightCursor, h, accentRgb, label, 104, 4, maxV, verd.radius(),
                     val -> sendControl(LanternGuiController.Action.SET_VERDANT_RADIUS, val, ""));
             return;
         }
 
         // Fallback quick info bar (Sky, Potion, Nightvision, Basic)
-        SmoothVectorGui.fillCircle(graphics, x + 14.0f, y + h * 0.5f, 3.2f, 0xFF000000 | accentRgb);
+        SmoothVectorGui.fillCircle(graphics, x + 14.0f, animY + h * 0.5f, 3.2f, 0xFF000000 | accentRgb);
         String msg;
         if ("sky".equals(focus) && hasSelectedSkyModule()) {
             msg = Component.translatable("gui.etherloom.sky.charge_title").getString() + " · "
@@ -1178,17 +1292,19 @@ public class LanternScreen extends ThrottledScreen {
                     + Component.translatable(fuelData.ambientParticles() ? "gui.etherloom.lantern.btn.on" : "gui.etherloom.lantern.btn.off").getString();
         }
         SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(msg, rightCursor - (x + 24.0f), FONT_BODY, true),
-                x + 22.0f, y + (h - SmoothTextRenderer.lineHeight(FONT_BODY)) * 0.5f, FONT_BODY, true, EtherloomTheme.textPrimary());
+                x + 22.0f, animY + (h - SmoothTextRenderer.lineHeight(FONT_BODY)) * 0.5f, FONT_BODY, true, EtherloomTheme.textPrimary());
 
         if (!canTune) {
             renderIosSwitch(graphics, dt, bodyY, bodyY + BODY_H, "bar_ambient",
-                    x + w - 39.0f, y + (h - 16.0f) * 0.5f, fuelData.ambientParticles(),
+                    x + w - 39.0f, animY + (h - 16.0f) * 0.5f, fuelData.ambientParticles(),
                     () -> sendControl(LanternGuiController.Action.TOGGLE_AMBIENT_PARTICLES));
         }
     }
 
     private void renderInlineBarSlider(
             GuiGraphics graphics,
+            int mouseX,
+            int mouseY,
             float leftX,
             float barY,
             float rightLimit,
@@ -1211,16 +1327,23 @@ public class LanternScreen extends ThrottledScreen {
         float trackW = Math.max(40.0f, rightLimit - trackX);
         float trackY = barY + (barH - 5.0f) * 0.5f;
         SmoothVectorGui.fillRoundedRect(graphics, trackX, trackY, trackW, 5.0f, 2.5f, EtherloomTheme.trackBg());
-        float ratio = maxVal > minVal ? (curVal - minVal) / (float) (maxVal - minVal) : 1.0f;
-        float fillW = trackW * Mth.clamp(ratio, 0.0f, 1.0f);
+
+        float targetRatio = maxVal > minVal ? Mth.clamp((curVal - minVal) / (float) (maxVal - minVal), 0.0f, 1.0f) : 1.0f;
+        float animRatio = UiMotion.animateKey(sliderAnims, "sl_" + sliderId, targetRatio, 22.0f, frameDt);
+        float fillW = trackW * animRatio;
         if (fillW > 1.0f) {
             SmoothVectorGui.fillGradientRoundedRect(graphics, trackX, trackY, Math.max(5.0f, fillW), 5.0f, 2.5f,
                     0xFF000000 | accentRgb, 0xFF000000 | EtherloomTheme.blendRgb(accentRgb, 0xFFFFFF, 0.25f), true);
         }
+        boolean active = (activeSliderId == sliderId) || isHover(mouseX, mouseY, trackX - 4.0f, barY + 4.0f, trackW + 8.0f, barH - 8.0f);
+        float knobBoost = UiMotion.animateKey(hoverAnims, "sl_knob_" + sliderId, active ? 1.0f : 0.0f, 18.0f, frameDt);
+        float outerR = Mth.lerp(knobBoost, 5.2f, 6.2f);
+        float innerR = Mth.lerp(knobBoost, 3.2f, 3.8f);
+
         float knobCx = trackX + Mth.clamp(fillW, 5.0f, trackW - 5.0f);
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 3.2f, 5.5f, 0x28000000);
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, 5.2f, 0xFF000000 | accentRgb);
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, 3.2f, 0xFFFFFFFF);
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 3.2f, outerR + 0.4f, 0x28000000);
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, outerR, 0xFF000000 | accentRgb);
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, innerR, 0xFFFFFFFF);
         if (maxVal > minVal) {
             sliderTracks.add(new SliderTrack(sliderId, trackX, barY + 6.0f, trackW, barH - 12.0f, minVal, maxVal, onChange));
         }
@@ -1233,6 +1356,7 @@ public class LanternScreen extends ThrottledScreen {
             int mouseX,
             int mouseY,
             float dt,
+            float pageSlidePx,
             ItemStack lantern,
             LanternFuelComponent fuelData,
             LanternUpgradeComponent upgrades,
@@ -1245,7 +1369,7 @@ public class LanternScreen extends ThrottledScreen {
         // If on TAB_TUNE, render clean horizontal domain sub-pill bar (plus Amethyst Search Pill)
         if (activeTab == TAB_TUNE) {
             ensureValidTuneDomain();
-            renderTuneDomainBar(graphics, mouseX, mouseY, viewX, bodyY + 9.0f, viewW);
+            renderTuneDomainBar(graphics, mouseX, mouseY, dt, viewX, bodyY + 9.0f, viewW);
             topOffset = 34.0f;
         }
 
@@ -1253,14 +1377,23 @@ public class LanternScreen extends ThrottledScreen {
         float viewH = BODY_H - topOffset - 9.0f;
         float viewBottom = viewTop + viewH;
 
+        float subSlidePx = (activeTab == TAB_TUNE)
+                ? (1.0f - UiMotion.easeOutCubic(tuneSubSlideAnim)) * 12.0f * tuneSubSlideDir
+                : 0.0f;
+        float totalSlideX = pageSlidePx + subSlidePx;
+
         graphics.enableScissor(
                 Math.round(panelX + 4.0f),
                 Math.round(viewTop),
                 Math.round(panelX + PANEL_W - 4.0f),
                 Math.round(viewBottom)
         );
+        if (Math.abs(totalSlideX) > 0.15f) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(totalSlideX, 0.0f, 0.0f);
+        }
 
-        float startY = viewTop - (float) contentScroll;
+        float startY = viewTop - (float) displayedScroll;
         float endY = switch (activeTab) {
             case TAB_FUEL -> renderFuelStudioPage(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewTop, viewBottom, lantern, fuelData, upgrades, fuelOpt);
             case TAB_TUNE -> renderActiveTuneDomain(graphics, mouseX, mouseY, dt, viewX, startY, viewW, viewTop, viewBottom, lantern, fuelData, upgrades);
@@ -1268,11 +1401,15 @@ public class LanternScreen extends ThrottledScreen {
             default -> startY;
         };
 
+        if (Math.abs(totalSlideX) > 0.15f) {
+            graphics.pose().popPose();
+        }
         graphics.disableScissor();
 
         float totalH = Math.max(0.0f, endY - startY);
         contentMaxScroll = Math.max(0.0f, totalH - viewH);
         contentScroll = Mth.clamp(contentScroll, 0.0, contentMaxScroll);
+        displayedScroll = Mth.clamp(displayedScroll, 0.0, contentMaxScroll);
 
         scrollbarTrackY = viewTop + 4.0f;
         scrollbarTrackH = Math.max(1.0f, viewH - 8.0f);
@@ -1280,41 +1417,87 @@ public class LanternScreen extends ThrottledScreen {
             float sbX = panelX + PANEL_W - 8.5f;
             float thumbRatio = Mth.clamp(viewH / Math.max(1.0f, totalH), 0.14f, 1.0f);
             float thumbH = Math.max(20.0f, scrollbarTrackH * thumbRatio);
-            float thumbY = scrollbarTrackY + (float) (contentScroll / contentMaxScroll) * (scrollbarTrackH - thumbH);
+            float thumbY = scrollbarTrackY + (float) (displayedScroll / contentMaxScroll) * (scrollbarTrackH - thumbH);
             SmoothVectorGui.fillRoundedRect(graphics, sbX, scrollbarTrackY, 3.0f, scrollbarTrackH, 1.5f, EtherloomTheme.trackBg());
             SmoothVectorGui.fillRoundedRect(graphics, sbX, thumbY, 3.0f, thumbH, 1.5f, EtherloomTheme.scrollThumb());
         }
     }
 
-    private void renderTuneDomainBar(GuiGraphics graphics, int mouseX, int mouseY, float x, float y, float w) {
+    private void renderTuneDomainBar(GuiGraphics graphics, int mouseX, int mouseY, float dt, float x, float y, float w) {
         List<String> avail = availableTuneDomains();
-        float curX = x;
+        if (avail.isEmpty()) {
+            return;
+        }
         float pillH = 19.0f;
-        for (String id : avail) {
+        float[] xs = new float[avail.size()];
+        float[] ws = new float[avail.size()];
+        float curX = x;
+        float selX = x;
+        float selW = 40.0f;
+        int activeAccentRgb = EtherloomTheme.domainAccentRgb(activeTuneDomain);
+
+        for (int i = 0; i < avail.size(); i++) {
+            String id = avail.get(i);
             String name = LanternFuelRegistry.findById(id)
                     .map(ft -> ft.shortName().getString())
                     .orElse(id);
             float pw = Math.max(38.0f, SmoothTextRenderer.measureWidth(name, FONT_SMALL, true) + 20.0f);
+            xs[i] = curX;
+            ws[i] = pw;
+            if (id.equals(activeTuneDomain)) {
+                selX = curX;
+                selW = pw;
+            }
+            curX += pw + 4.5f;
+        }
+        tuneDomainPill.update(selX, selW, dt);
+
+        // Background inactive pills first
+        for (int i = 0; i < avail.size(); i++) {
+            String id = avail.get(i);
             boolean sel = id.equals(activeTuneDomain);
-            boolean hov = !sel && isHover(mouseX, mouseY, curX, y, pw, pillH);
+            boolean hov = !sel && isHover(mouseX, mouseY, xs[i], y, ws[i], pillH);
+            float hovAnim = UiMotion.animateKey(hoverAnims, "tune_tab_" + id, hov ? 1.0f : 0.0f, 16.0f, dt);
             int rgb = EtherloomTheme.domainAccentRgb(id);
-            SmoothVectorGui.drawRoundedCard(graphics, curX, y, pw, pillH, 9.5f,
-                    EtherloomTheme.bentoTileFill(rgb, sel || hov, sel, hov),
-                    EtherloomTheme.bentoTileBorder(rgb, sel || hov, sel, hov));
-            SmoothVectorGui.fillCircle(graphics, curX + 8.0f, y + pillH * 0.5f, 2.4f, 0xFF000000 | rgb);
-            SmoothTextRenderer.drawString(graphics, name, curX + 13.0f,
+            if (!sel) {
+                SmoothVectorGui.drawRoundedCard(graphics, xs[i], y, ws[i], pillH, 9.5f,
+                        EtherloomTheme.bentoTileFillSmooth(rgb, hovAnim * 0.7f, 0.0f, hovAnim),
+                        EtherloomTheme.bentoTileBorderSmooth(rgb, hovAnim * 0.7f, 0.0f, hovAnim));
+            }
+        }
+
+        // Gliding active domain pill
+        SmoothVectorGui.drawRoundedCard(graphics, tuneDomainPill.x(), y, tuneDomainPill.w(), pillH, 9.5f,
+                EtherloomTheme.bentoTileFill(activeAccentRgb, true, true, false),
+                EtherloomTheme.bentoTileBorder(activeAccentRgb, true, true, false));
+
+        // Labels + dots above gliding pill
+        for (int i = 0; i < avail.size(); i++) {
+            String id = avail.get(i);
+            String name = LanternFuelRegistry.findById(id)
+                    .map(ft -> ft.shortName().getString())
+                    .orElse(id);
+            boolean sel = id.equals(activeTuneDomain);
+            int rgb = EtherloomTheme.domainAccentRgb(id);
+            SmoothVectorGui.fillCircle(graphics, xs[i] + 8.0f, y + pillH * 0.5f, 2.4f, 0xFF000000 | rgb);
+            SmoothTextRenderer.drawString(graphics, name, xs[i] + 13.0f,
                     y + (pillH - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f, FONT_SMALL, sel,
                     sel ? EtherloomTheme.textPrimary() : EtherloomTheme.textSecondary());
-            regions.add(new InteractiveRegion(curX, y, pw, pillH, () -> {
+
+            final int clickedIdx = i;
+            regions.add(new InteractiveRegion(xs[i], y, ws[i], pillH, () -> {
                 if (!id.equals(this.activeTuneDomain)) {
+                    int oldIdx = avail.indexOf(this.activeTuneDomain);
+                    this.tuneSubSlideDir = clickedIdx >= oldIdx ? 1.0f : -1.0f;
+                    this.tuneSubSlideAnim = 0.0f;
                     this.activeTuneDomain = id;
                     this.contentScroll = 0.0;
+                    this.displayedScroll = 0.0;
                     this.searchFocused = false;
                     this.draggingColorChannel = -1;
                     playUiClick(1.08f);
                 }
             }));
-            curX += pw + 4.5f;
         }
 
         // Inline Ore Search Pill on right when Amethyst is active
@@ -2654,15 +2837,21 @@ public class LanternScreen extends ThrottledScreen {
 
         float trackY = rowY + 5.5f;
         SmoothVectorGui.fillRoundedRect(graphics, trackX, trackY, trackW, 5.0f, 2.5f, EtherloomTheme.trackBg());
-        float ratio = maxVal > minVal ? (currentVal - minVal) / (float) (maxVal - minVal) : 1.0f;
-        float fillW = trackW * ratio;
+        float targetRatio = maxVal > minVal ? Mth.clamp((currentVal - minVal) / (float) (maxVal - minVal), 0.0f, 1.0f) : 1.0f;
+        float animRatio = UiMotion.animateKey(sliderAnims, "sl_row_" + sliderId, targetRatio, 22.0f, frameDt);
+        float fillW = trackW * animRatio;
         if (fillW > 1.0f) {
-            SmoothVectorGui.fillRoundedRect(graphics, trackX, trackY, Math.max(5.0f, fillW), 5.0f, 2.5f, EtherloomTheme.accentPrimary());
+            SmoothVectorGui.fillGradientRoundedRect(graphics, trackX, trackY, Math.max(5.0f, fillW), 5.0f, 2.5f,
+                    EtherloomTheme.accentPrimary(), 0xFF60A5FA, true);
         }
+        boolean sliderHover = inView && (activeSliderId == sliderId || isHover(mouseX, mouseY, trackX - 4.0f, rowY, trackW + 8.0f, 16.0f));
+        float knobBoost = UiMotion.animateKey(hoverAnims, "sl_row_k_" + sliderId, sliderHover ? 1.0f : 0.0f, 18.0f, frameDt);
+        float outerR = Mth.lerp(knobBoost, 5.4f, 6.4f);
+        float innerR = Mth.lerp(knobBoost, 3.4f, 4.0f);
         float knobCx = trackX + Mth.clamp(fillW, 5.0f, trackW - 5.0f);
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 3.2f, 5.6f, 0x26000000);
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, 5.4f, EtherloomTheme.accentPrimary());
-        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, 3.4f, 0xFFFFFFFF);
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 3.2f, outerR + 0.35f, 0x26000000);
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, outerR, EtherloomTheme.accentPrimary());
+        SmoothVectorGui.fillCircle(graphics, knobCx, trackY + 2.5f, innerR, 0xFFFFFFFF);
 
         if (inView && maxVal > minVal) {
             sliderTracks.add(new SliderTrack(sliderId, trackX, rowY, trackW, 16.0f, minVal, maxVal, onValueChange));
@@ -2895,7 +3084,7 @@ public class LanternScreen extends ThrottledScreen {
             feedbackKey = "";
             return;
         }
-        float alpha = age > 2200L ? 1.0f - (age - 2200L) / 600.0f : 1.0f;
+        float alpha = UiMotion.toastAlpha(age, 2800L);
         int a = Mth.clamp((int) (alpha * 242.0f), 0, 242);
         if (a <= 10) {
             return;
@@ -2905,7 +3094,7 @@ public class LanternScreen extends ThrottledScreen {
         float tw = SmoothTextRenderer.measureWidth(msg, FONT_SMALL, false) + 22.0f;
         float th = 19.0f;
         float tx = panelX + (PANEL_W - tw) * 0.5f;
-        float ty = bodyY + BODY_H - th - 8.0f;
+        float ty = bodyY + BODY_H - th - 8.0f + UiMotion.toastSlideY(age, 2800L);
 
         SmoothVectorGui.drawSoftShadow(graphics, tx, ty, tw, th, th * 0.5f, 3.5f, 1.2f, EtherloomTheme.shadowRgb(), a / 5);
         SmoothVectorGui.fillRoundedRect(graphics, tx, ty, tw, th, th * 0.5f, EtherloomTheme.toastFill(a));
@@ -3089,6 +3278,7 @@ public class LanternScreen extends ThrottledScreen {
     private void updateScrollbarFromMouse(double mouseY) {
         float ratio = Mth.clamp((float) ((mouseY - scrollbarTrackY) / Math.max(1.0f, scrollbarTrackH)), 0.0f, 1.0f);
         contentScroll = ratio * contentMaxScroll;
+        displayedScroll = contentScroll;
     }
 
     private void applySliderTrack(SliderTrack track, double mouseX) {

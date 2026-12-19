@@ -19,20 +19,41 @@ import java.util.List;
 public final class EtherloomTheme {
 
     private static float currentDarkness = -1.0f;
+    private static float themeSwitchPulse = 0.0f;
+    private static float themeIconSpin = 0.0f;
+    private static float themeBtnHover = 0.0f;
 
     private EtherloomTheme() {
     }
 
     /**
-     * Advances the smooth day/night darkness interpolation factor toward the active target.
+     * Triggers the tactile icon spin &amp; expanding glow ring when cycling Day/Night/Auto themes.
+     */
+    public static void triggerThemeSwitchAnim() {
+        themeSwitchPulse = 1.0f;
+        themeIconSpin = -110.0f;
+    }
+
+    /**
+     * Advances the smooth day/night darkness interpolation factor and theme button micro-motion.
      */
     public static void tick(float dt) {
+        float clampedDt = Mth.clamp(dt, 0.001f, 0.08f);
+        if (themeSwitchPulse > 0.0f) {
+            themeSwitchPulse = Math.max(0.0f, themeSwitchPulse - clampedDt * 2.8f);
+        }
+        if (Math.abs(themeIconSpin) > 0.25f) {
+            themeIconSpin = UiMotion.expLerp(themeIconSpin, 0.0f, 14.0f, clampedDt);
+        } else {
+            themeIconSpin = 0.0f;
+        }
+
         float target = computeTargetDarkness();
         if (currentDarkness < 0.0f) {
             currentDarkness = target;
             return;
         }
-        float speed = 1.0f - (float) Math.exp(-9.5 * Mth.clamp(dt, 0.001f, 0.08f));
+        float speed = 1.0f - (float) Math.exp(-8.5 * clampedDt);
         currentDarkness = Mth.lerp(speed, currentDarkness, target);
         if (Math.abs(currentDarkness - target) < 0.002f) {
             currentDarkness = target;
@@ -321,40 +342,50 @@ public final class EtherloomTheme {
     // ==================== COLOR-CODED BENTO DOMAIN TILES (STYLE 4) ====================
 
     public static int bentoTileFill(int accentRgb, boolean enabled, boolean selected, boolean hover) {
+        return bentoTileFillSmooth(accentRgb, enabled ? 1.0f : 0.0f, selected ? 1.0f : 0.0f, hover ? 1.0f : 0.0f);
+    }
+
+    public static int bentoTileFillSmooth(int accentRgb, float enabledAmt, float selectAmt, float hoverAmt) {
         int accent = 0xFF000000 | (accentRgb & 0xFFFFFF);
         float d = darkness();
-        int dayBase = 0xEEFFFFFF;
-        int nightBase = 0xDF161F32;
-        if (!enabled) {
-            return blendArgb(
-                    hover ? 0xE6F5F7FB : 0xD4EFF3F9,
-                    hover ? 0xE01C263B : 0xCC131B2B,
-                    d
-            );
-        }
-        float dayMix = selected ? 0.17f : (hover ? 0.13f : 0.09f);
-        float nightMix = selected ? 0.24f : (hover ? 0.19f : 0.13f);
-        int dayTint = blendArgb(dayBase, (0xEE << 24) | (accent & 0xFFFFFF), dayMix);
-        int nightTint = blendArgb(nightBase, (0xE6 << 24) | (accent & 0xFFFFFF), nightMix);
-        return blendArgb(dayTint, nightTint, d);
+        float en = Mth.clamp(enabledAmt, 0.0f, 1.0f);
+        float sel = Mth.clamp(selectAmt, 0.0f, 1.0f);
+        float hov = Mth.clamp(hoverAmt, 0.0f, 1.0f);
+
+        int dayOff = blendArgb(0xD4EFF3F9, 0xE6F5F7FB, hov);
+        int nightOff = blendArgb(0xCC131B2B, 0xE01C263B, hov);
+        int offCol = blendArgb(dayOff, nightOff, d);
+
+        float dayMix = Mth.lerp(Math.max(sel, hov * 0.55f), 0.09f, 0.18f);
+        float nightMix = Mth.lerp(Math.max(sel, hov * 0.55f), 0.13f, 0.26f);
+        int dayOn = blendArgb(0xEEFFFFFF, (0xEE << 24) | (accent & 0xFFFFFF), dayMix);
+        int nightOn = blendArgb(0xDF161F32, (0xE6 << 24) | (accent & 0xFFFFFF), nightMix);
+        int onCol = blendArgb(dayOn, nightOn, d);
+
+        return blendArgb(offCol, onCol, en);
     }
 
     public static int bentoTileBorder(int accentRgb, boolean enabled, boolean selected, boolean hover) {
+        return bentoTileBorderSmooth(accentRgb, enabled ? 1.0f : 0.0f, selected ? 1.0f : 0.0f, hover ? 1.0f : 0.0f);
+    }
+
+    public static int bentoTileBorderSmooth(int accentRgb, float enabledAmt, float selectAmt, float hoverAmt) {
         int accent = 0xFF000000 | (accentRgb & 0xFFFFFF);
         float d = darkness();
-        if (!enabled) {
-            return selected
-                    ? blendArgb(0xFF94A3B8, 0xFF64748B, d)
-                    : cardBorder();
-        }
-        if (selected) {
-            return accent;
-        }
-        float dayMix = hover ? 0.68f : 0.42f;
-        float nightMix = hover ? 0.78f : 0.48f;
-        int dayCol = blendArgb(0xFFDCE5F2, accent, dayMix);
-        int nightCol = blendArgb(0xAA2B3B58, accent, nightMix);
-        return blendArgb(dayCol, nightCol, d);
+        float en = Mth.clamp(enabledAmt, 0.0f, 1.0f);
+        float sel = Mth.clamp(selectAmt, 0.0f, 1.0f);
+        float hov = Mth.clamp(hoverAmt, 0.0f, 1.0f);
+
+        int offSel = blendArgb(0xFF94A3B8, 0xFF64748B, d);
+        int offCol = blendArgb(cardBorder(), offSel, Math.max(sel, hov * 0.45f));
+
+        float dayMix = Mth.clamp(0.42f + hov * 0.28f + sel * 0.58f, 0.0f, 1.0f);
+        float nightMix = Mth.clamp(0.48f + hov * 0.30f + sel * 0.52f, 0.0f, 1.0f);
+        int dayOn = blendArgb(0xFFDCE5F2, accent, dayMix);
+        int nightOn = blendArgb(0xAA2B3B58, accent, nightMix);
+        int onCol = blendArgb(dayOn, nightOn, d);
+
+        return blendArgb(offCol, onCol, en);
     }
 
     public static int bentoBadgeFill(int accentRgb, boolean enabled) {
@@ -414,7 +445,7 @@ public final class EtherloomTheme {
 
     /**
      * Renders the crisp circular Sun / Moon / Auto Day-Night toggle button used in the top-right
-     * header of all Etherloom screens.
+     * header of all Etherloom screens, with smooth hover illumination, icon rotation, and ripple pulse.
      */
     public static void drawThemeToggleButton(
             GuiGraphics graphics,
@@ -423,23 +454,40 @@ public final class EtherloomTheme {
             float size,
             boolean hover
     ) {
+        themeBtnHover = UiMotion.expLerp(themeBtnHover, hover ? 1.0f : 0.0f, 16.0f, 0.016f);
         float cx = x + size * 0.5f;
         float cy = y + size * 0.5f;
-        int bg = hover ? accentSoftFill() : softBtnFill();
-        int border = hover ? accentSoftBorder() : cardBorder();
+        int bg = blendArgb(softBtnFill(), accentSoftFill(), Math.max(themeBtnHover, themeSwitchPulse * 0.65f));
+        int border = blendArgb(cardBorder(), accentSoftBorder(), Math.max(themeBtnHover, themeSwitchPulse));
+
+        if (themeSwitchPulse > 0.02f) {
+            float rippleR = size * (0.52f + (1.0f - themeSwitchPulse) * 0.36f);
+            int rippleA = Math.round(themeSwitchPulse * 145.0f);
+            SmoothVectorGui.strokeCircle(graphics, cx, cy, rippleR, 1.15f, withAlpha(accentPrimary(), rippleA));
+        }
+
         SmoothVectorGui.drawRoundedCard(graphics, x, y, size, size, size * 0.5f, bg, border);
+
+        float popScale = 1.0f + 0.14f * (float) Math.sin(Math.PI * themeSwitchPulse) + 0.05f * themeBtnHover;
+        graphics.pose().pushPose();
+        graphics.pose().translate(cx, cy, 0.0f);
+        if (Math.abs(themeIconSpin) > 0.1f) {
+            graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(themeIconSpin));
+        }
+        graphics.pose().scale(popScale, popScale, 1.0f);
 
         String mode = EtherloomConfig.getGuiThemeMode();
         if (EtherloomConfig.GUI_THEME_DAY.equals(mode)) {
-            int fg = hover ? 0xFFF59E0B : blendArgb(0xFFD97706, 0xFFFBBF24, darkness());
-            SmoothVectorGui.drawSunIcon(graphics, cx, cy, size * 0.28f, fg);
+            int fg = blendArgb(blendArgb(0xFFD97706, 0xFFFBBF24, darkness()), 0xFFF59E0B, themeBtnHover);
+            SmoothVectorGui.drawSunIcon(graphics, 0.0f, 0.0f, size * 0.28f, fg);
         } else if (EtherloomConfig.GUI_THEME_NIGHT.equals(mode)) {
-            int fg = hover ? 0xFF60A5FA : blendArgb(0xFF4F46E5, 0xFF93C5FD, darkness());
-            SmoothVectorGui.drawMoonIcon(graphics, cx, cy, size * 0.27f, fg);
+            int fg = blendArgb(blendArgb(0xFF4F46E5, 0xFF93C5FD, darkness()), 0xFF60A5FA, themeBtnHover);
+            SmoothVectorGui.drawMoonIcon(graphics, 0.0f, 0.0f, size * 0.27f, fg);
         } else {
-            int fg = hover ? accentPrimary() : textSecondary();
-            SmoothVectorGui.drawAutoThemeIcon(graphics, cx, cy, size * 0.28f, fg);
+            int fg = blendArgb(textSecondary(), accentPrimary(), themeBtnHover);
+            SmoothVectorGui.drawAutoThemeIcon(graphics, 0.0f, 0.0f, size * 0.28f, fg);
         }
+        graphics.pose().popPose();
     }
 
     public static List<Component> themeToggleTooltip() {
