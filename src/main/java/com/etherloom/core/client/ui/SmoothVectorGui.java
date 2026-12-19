@@ -169,29 +169,6 @@ public final class SmoothVectorGui {
         endColorMesh(buf);
     }
 
-    /**
-     * Floating card with ambient shadow, fill, and hairline border emitted in a SINGLE draw call.
-     */
-    public static void drawFloatingCard(
-            GuiGraphics graphics,
-            float x, float y, float w, float h,
-            float radius,
-            int fillArgb,
-            int borderArgb
-    ) {
-        if (w <= 0.0f || h <= 0.0f) {
-            return;
-        }
-        beginColorMesh(graphics);
-        Matrix4f mat = graphics.pose().last().pose();
-        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        appendSoftShadow(buf, mat, x + 0.5f, y + 0.5f, w - 1.0f, h - 1.0f, radius, 2.8f, 1.0f,
-                EtherloomTheme.shadowRgb(), EtherloomTheme.cardShadowAlpha());
-        appendRoundedFill(buf, mat, x, y, w, h, radius, radius, radius, radius, fillArgb);
-        appendRoundedStroke(buf, mat, x, y, w, h, radius, radius, radius, radius, Math.max(0.55f, pixelUnit()), borderArgb);
-        endColorMesh(buf);
-    }
-
     public static void fillCircle(GuiGraphics graphics, float cx, float cy, float radius, int argb) {
         int a = (argb >>> 24) & 0xFF;
         if (a == 0 || radius <= 0.0f) {

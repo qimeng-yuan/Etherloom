@@ -139,11 +139,103 @@ neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // Keep file names and exact line numbers for crash stack traces; omit unused local variable tables
+    options.debugOptions.debugLevel = 'source,lines'
+}
+
+tasks.named('processResources').configure {
+    doLast {
+        // Minify JSON whitespace strictly inside build output (keeps src/main/resources pretty-formatted)
+        fileTree(destinationDir).matching { include '**/*.json' }.each { File f ->
+            String src = f.getText('UTF-8')
+            StringBuilder out = new StringBuilder(src.length())
+            boolean inString = false
+            boolean escaped = false
+            for (int i = 0; i < src.length(); i++) {
+                char c = src.charAt(i)
+                if (inString) {
+                    out.append(c)
+                    if (escaped) {
+                        escaped = false
+                    } else if (c == ('\\' as char)) {
+                        escaped = true
+                    } else if (c == ('"' as char)) {
+                        inString = false
+                    }
+                } else if (c == ('"' as char)) {
+                    inString = true
+                    out.append(c)
+                } else if (c != (' ' as char) && c != ('\t' as char) && c != ('\r' as char) && c != ('\n' as char)) {
+                    out.append(c)
+                }
+            }
+            f.setText(out.toString(), 'UTF-8')
+        }
+    }
 }
 
 jar {
     from("LICENSE") {
         rename { "${it}_${project.base.archivesName.get()}" }
+    }
+    doLast {
+        // Recompress built mod JAR with DEFLATE Level 9 (and STORED for pre-compressed PNGs when smaller)
+        File jarFile = archiveFile.get().asFile
+        File tmpFile = new File(jarFile.parentFile, jarFile.name + '.opt.tmp')
+        java.util.zip.ZipFile srcZip = new java.util.zip.ZipFile(jarFile)
+        try {
+            java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new FileOutputStream(tmpFile))
+            zos.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
+            try {
+                Enumeration<? extends java.util.zip.ZipEntry> entries = srcZip.entries()
+                while (entries.hasMoreElements()) {
+                    java.util.zip.ZipEntry entry = entries.nextElement()
+                    if (entry.isDirectory()) {
+                        java.util.zip.ZipEntry dirEntry = new java.util.zip.ZipEntry(entry.name)
+                        dirEntry.setTime(entry.getTime())
+                        zos.putNextEntry(dirEntry)
+                        zos.closeEntry()
+                        continue
+                    }
+                    byte[] raw = srcZip.getInputStream(entry).withCloseable { it.readAllBytes() }
+                    java.util.zip.ZipEntry outEntry = new java.util.zip.ZipEntry(entry.name)
+                    outEntry.setTime(entry.getTime())
+                    if (entry.name.endsWith('.png') && raw.length > 0) {
+                        java.util.zip.Deflater trial = new java.util.zip.Deflater(java.util.zip.Deflater.BEST_COMPRESSION, true)
+                        trial.setInput(raw)
+                        trial.finish()
+                        byte[] buf = new byte[Math.max(256, raw.length + 64)]
+                        int defLen = 0
+                        while (!trial.finished()) {
+                            int n = trial.deflate(buf)
+                            defLen += n
+                            if (defLen >= raw.length) break
+                        }
+                        trial.end()
+                        if (defLen >= raw.length) {
+                            outEntry.setMethod(java.util.zip.ZipEntry.STORED)
+                            outEntry.setSize(raw.length)
+                            outEntry.setCompressedSize(raw.length)
+                            java.util.zip.CRC32 crc = new java.util.zip.CRC32()
+                            crc.update(raw)
+                            outEntry.setCrc(crc.getValue())
+                        }
+                    }
+                    zos.putNextEntry(outEntry)
+                    zos.write(raw)
+                    zos.closeEntry()
+                }
+            } finally {
+                zos.close()
+            }
+        } finally {
+            srcZip.close()
+        }
+        java.nio.file.Files.move(
+                tmpFile.toPath(),
+                jarFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
     }
 }
 

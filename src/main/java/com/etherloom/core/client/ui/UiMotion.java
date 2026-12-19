@@ -51,12 +51,6 @@ public final class UiMotion {
         return 1.0f - inv * inv * inv;
     }
 
-    public static float easeOutQuint(float t) {
-        float c = Mth.clamp(t, 0.0f, 1.0f);
-        float inv = 1.0f - c;
-        return 1.0f - inv * inv * inv * inv * inv;
-    }
-
     /**
      * Gentle ease-out with tiny tactile overshoot (~3.5%) suited for micro pop-ins.
      */
@@ -141,10 +135,6 @@ public final class UiMotion {
 
         public float w() {
             return w;
-        }
-
-        public boolean isInitialized() {
-            return initialized;
         }
     }
 }
