@@ -218,13 +218,17 @@ public class LawShuttleItem extends Item {
         int blocksStripped = 0;
 
         for (BlockPos targetPos : targets) {
-            List<LawTrait> removed = LawWeaveManager.clearAllTraits(level, targetPos);
+            LawWeaveManager.ClearResult cleared = LawWeaveManager.clearAllWithVeil(level, targetPos);
+            List<LawTrait> removed = cleared.traits();
             if (!removed.isEmpty()) {
                 blocksStripped++;
                 totalThreads += removed.size();
                 if (!player.isCreative()) {
                     for (LawTrait t : removed) {
                         giveThreadBack(player, new ItemStack(t.threadItem()), cfg.backpackLinked());
+                    }
+                    if (cleared.hadVeil()) {
+                        giveThreadBack(player, new ItemStack(WeavingItems.WEAVE_VEIL.get()), cfg.backpackLinked());
                     }
                 }
                 level.sendParticles(

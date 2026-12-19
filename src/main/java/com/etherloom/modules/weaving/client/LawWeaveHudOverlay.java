@@ -133,7 +133,7 @@ public final class LawWeaveHudOverlay {
                 int extractTraitOrd = -1;
                 if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
                     BlockPos pos = hit.getBlockPos();
-                    lookedMask = LawWeaveManager.getMask(mc.level, pos);
+                    lookedMask = LawWeaveManager.getClientInspectableMask(mc.level, pos);
                     if (holdingShuttle) {
                         ShuttleConfig cfg = LawShuttleItem.getConfig(shuttle);
                         if (cfg.mode() == ShuttleConfig.MODE_EXTRACT) {

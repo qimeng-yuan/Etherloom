@@ -26,6 +26,7 @@ public final class EtherloomConfig {
     private static final ModConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
 
     private static final ModConfigSpec.BooleanValue WEAVE_VISION_ENABLED;
+    private static final ModConfigSpec.BooleanValue WEAVE_VEIL_AFFECTS_OPS;
     private static final ModConfigSpec.BooleanValue WEAVE_HUD_ENABLED;
     private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_X;
     private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_Y;
@@ -67,6 +68,10 @@ public final class EtherloomConfig {
 
         builder.push("weaving_vision");
         WEAVE_VISION_ENABLED = builder.define("goggles_enabled", true);
+        builder.pop();
+
+        builder.push("weaving_veil");
+        WEAVE_VEIL_AFFECTS_OPS = builder.define("affects_ops", false);
         builder.pop();
 
         builder.push("weaving_hud");
@@ -223,6 +228,10 @@ public final class EtherloomConfig {
             WEAVE_VISION_ENABLED.set(enabled);
             SPEC.save();
         }
+    }
+
+    public static boolean isWeaveVeilAffectsOps() {
+        return SPEC.isLoaded() && WEAVE_VEIL_AFFECTS_OPS.get();
     }
 
     public static boolean isWeaveHudEnabled() {

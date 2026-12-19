@@ -19,6 +19,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import javax.annotation.Nullable;
+import java.util.UUID;
+
 /**
  * Transfers woven Block Laws onto {@link FallingBlockEntity} when a gravity block starts falling,
  * re-attaches them at the landing coordinate (even if Concrete Powder hydrates), or refunds threads
@@ -31,10 +34,17 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
     private static final String ETHERLOOM$NBT_KEY = "EtherloomLawMask";
 
     @Unique
-    private static final ThreadLocal<Integer> ETHERLOOM$CAPTURED_FALL_MASK = new ThreadLocal<>();
+    private static final String ETHERLOOM$NBT_VEIL_KEY = "EtherloomVeilOwner";
+
+    @Unique
+    private static final ThreadLocal<LawWeaveManager.DetachedLaw> ETHERLOOM$CAPTURED_FALL_LAW = new ThreadLocal<>();
 
     @Unique
     private int etherloom$lawMask;
+
+    @Unique
+    @Nullable
+    private UUID etherloom$veilOwner;
 
     @Shadow
     public boolean dropItem;
@@ -56,6 +66,17 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
         this.etherloom$lawMask = mask;
     }
 
+    @Override
+    @Nullable
+    public UUID etherloom$getVeilOwner() {
+        return this.etherloom$veilOwner;
+    }
+
+    @Override
+    public void etherloom$setVeilOwner(@Nullable UUID veilOwner) {
+        this.etherloom$veilOwner = veilOwner;
+    }
+
     @Inject(method = "fall", at = @At("HEAD"))
     private static void etherloom$detachBeforeFall(
             Level level,
@@ -64,9 +85,9 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
             CallbackInfoReturnable<FallingBlockEntity> cir
     ) {
         if (level instanceof ServerLevel serverLevel) {
-            int mask = LawWeaveManager.detachMask(serverLevel, pos);
-            if (mask != 0) {
-                ETHERLOOM$CAPTURED_FALL_MASK.set(mask);
+            LawWeaveManager.DetachedLaw detached = LawWeaveManager.detachLaw(serverLevel, pos);
+            if (!detached.isEmpty()) {
+                ETHERLOOM$CAPTURED_FALL_LAW.set(detached);
             }
         }
     }
@@ -78,10 +99,11 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
             BlockState state,
             CallbackInfoReturnable<FallingBlockEntity> cir
     ) {
-        Integer mask = ETHERLOOM$CAPTURED_FALL_MASK.get();
-        ETHERLOOM$CAPTURED_FALL_MASK.remove();
-        if (mask != null && mask != 0 && cir.getReturnValue() instanceof FallingBlockLawCarrier carrier) {
-            carrier.etherloom$setLawMask(mask);
+        LawWeaveManager.DetachedLaw detached = ETHERLOOM$CAPTURED_FALL_LAW.get();
+        ETHERLOOM$CAPTURED_FALL_LAW.remove();
+        if (detached != null && !detached.isEmpty() && cir.getReturnValue() instanceof FallingBlockLawCarrier carrier) {
+            carrier.etherloom$setLawMask(detached.mask());
+            carrier.etherloom$setVeilOwner(detached.veilOwner());
         }
     }
 
@@ -96,9 +118,11 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
         boolean placed = level.setBlock(pos, state, flags);
         if (placed && this.etherloom$lawMask != 0 && level instanceof ServerLevel serverLevel) {
             int mask = this.etherloom$lawMask;
+            UUID veil = this.etherloom$veilOwner;
             this.etherloom$lawMask = 0;
-            if (!LawWeaveManager.attachMask(serverLevel, pos, mask) && this.dropItem && !this.cancelDrop) {
-                LawWeaveManager.popTraitThreads(serverLevel, pos, mask);
+            this.etherloom$veilOwner = null;
+            if (!LawWeaveManager.attachLaw(serverLevel, pos, mask, veil) && this.dropItem && !this.cancelDrop) {
+                LawWeaveManager.popDetachedResources(serverLevel, pos, mask, veil);
             }
         }
         return placed;
@@ -108,9 +132,11 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
     private void etherloom$refundLawIfShattered(CallbackInfo ci) {
         if (this.etherloom$lawMask != 0 && this.isRemoved() && this.level() instanceof ServerLevel serverLevel) {
             int mask = this.etherloom$lawMask;
+            UUID veil = this.etherloom$veilOwner;
             this.etherloom$lawMask = 0;
+            this.etherloom$veilOwner = null;
             if (this.dropItem && !this.cancelDrop) {
-                LawWeaveManager.popTraitThreads(serverLevel, this.blockPosition(), mask);
+                LawWeaveManager.popDetachedResources(serverLevel, this.blockPosition(), mask, veil);
             }
         }
     }
@@ -119,11 +145,15 @@ public abstract class LawWeaveFallingBlockEntityMixin extends Entity implements 
     private void etherloom$saveFallingLawMask(CompoundTag tag, CallbackInfo ci) {
         if (this.etherloom$lawMask != 0) {
             tag.putInt(ETHERLOOM$NBT_KEY, this.etherloom$lawMask);
+            if (this.etherloom$veilOwner != null) {
+                tag.putUUID(ETHERLOOM$NBT_VEIL_KEY, this.etherloom$veilOwner);
+            }
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void etherloom$loadFallingLawMask(CompoundTag tag, CallbackInfo ci) {
         this.etherloom$lawMask = tag.contains(ETHERLOOM$NBT_KEY) ? tag.getInt(ETHERLOOM$NBT_KEY) : 0;
+        this.etherloom$veilOwner = tag.hasUUID(ETHERLOOM$NBT_VEIL_KEY) ? tag.getUUID(ETHERLOOM$NBT_VEIL_KEY) : null;
     }
 }

@@ -1,6 +1,7 @@
 package com.etherloom.modules.weaving;
 
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
+import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.modules.weaving.compat.create.CreateWeavingCompat;
 import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
@@ -10,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
@@ -34,21 +37,35 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Central fast-lookup hub and lifecycle manager for world-space woven Block Laws.
+ * Central fast-lookup hub and lifecycle manager for world-space woven Block Laws and
+ * per-block Weave Veil concealment ownership.
  * <p>
  * Maintains lock-free O(1) mirrors of non-empty chunks on both server and client backed by
  * persistent {@link ChunkLawWeaveData} chunk attachments, with instant light-engine refresh,
- * explosion/griefing protection, survival thread refund on block break, and zero overhead for
+ * explosion/griefing protection, survival thread &amp; veil refund on block break, per-player
+ * server-filtered concealment syncing (with live OP/config updates), and zero overhead for
  * untouched chunks.
  */
 public final class LawWeaveManager {
 
+    public static final byte VEIL_NONE = 0;
+    public static final byte VEIL_VISIBLE = 1;
+    public static final byte VEIL_HIDDEN = 2;
+
+    private static final int CONFIG_ONLY_MASK_SENTINEL = -1;
+
     private static final Map<ResourceKey<Level>, Map<Long, Integer>> SERVER_CACHE = new ConcurrentHashMap<>();
+    private static final Map<ResourceKey<Level>, Map<Long, UUID>> SERVER_VEIL_CACHE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> LAST_PLAYER_VISIBILITY_STATE = new ConcurrentHashMap<>();
+
     private static final Map<Long, Integer> CLIENT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Long, Byte> CLIENT_VEIL_CACHE = new ConcurrentHashMap<>();
     private static volatile ResourceKey<Level> clientDimension = null;
+    private static volatile boolean clientVeilAffectsOps = false;
 
     private LawWeaveManager() {
     }
@@ -61,14 +78,32 @@ public final class LawWeaveManager {
         gameEventBus.addListener(EventPriority.NORMAL, BlockEvent.BreakEvent.class, LawWeaveManager::onBlockBreak);
         gameEventBus.addListener(EventPriority.NORMAL, EntityMobGriefingEvent.class, LawWeaveManager::onEndermanGrief);
         gameEventBus.addListener(PlayerTickEvent.Post.class, LawWeaveManager::onPlayerTick);
-        gameEventBus.addListener(ServerStoppingEvent.class, event -> SERVER_CACHE.clear());
+        gameEventBus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            if (event.getEntity() != null) {
+                LAST_PLAYER_VISIBILITY_STATE.remove(event.getEntity().getUUID());
+            }
+        });
+        gameEventBus.addListener(ServerStoppingEvent.class, event -> {
+            SERVER_CACHE.clear();
+            SERVER_VEIL_CACHE.clear();
+            LAST_PLAYER_VISIBILITY_STATE.clear();
+        });
     }
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!SophisticatedBackpackCompat.isLoaded()) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || (player.tickCount % 20) != 0) {
             return;
         }
-        if (!(event.getEntity() instanceof ServerPlayer player) || (player.tickCount % 20) != 0) {
+        // Live resync whenever OP permissions or weaving_veil.affects_ops config changes
+        boolean affectsOps = EtherloomConfig.isWeaveVeilAffectsOps();
+        boolean canOpBypass = !affectsOps && player.hasPermissions(2);
+        int stateCode = (canOpBypass ? 1 : 0) | (affectsOps ? 2 : 0);
+        Integer prev = LAST_PLAYER_VISIBILITY_STATE.put(player.getUUID(), stateCode);
+        if (prev == null || prev != stateCode) {
+            resyncVeilsForPlayer(player, affectsOps);
+        }
+
+        if (!SophisticatedBackpackCompat.isLoaded()) {
             return;
         }
         ItemStack main = player.getMainHandItem();
@@ -78,6 +113,127 @@ public final class LawWeaveManager {
         if (linkedHeld) {
             LawShuttleBackpackSyncPayload.sendTo(player);
         }
+    }
+
+    private static void resyncVeilsForPlayer(ServerPlayer player, boolean affectsOps) {
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        // Always update the client's server-synced affectsOps flag (used by Create contraption overlays)
+        PacketDistributor.sendToPlayer(
+                player,
+                new LawWeaveBlockSyncPayload(BlockPos.ZERO, CONFIG_ONLY_MASK_SENTINEL, VEIL_NONE, affectsOps)
+        );
+        Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.get(serverLevel.dimension());
+        Map<Long, Integer> maskMap = SERVER_CACHE.get(serverLevel.dimension());
+        if (veilMap == null || veilMap.isEmpty() || maskMap == null || maskMap.isEmpty()) {
+            return;
+        }
+        int viewChunks = Math.max(8, serverLevel.getServer().getPlayerList().getViewDistance() + 2);
+        int maxDist = viewChunks * 16;
+        int maxDistSq = maxDist * maxDist;
+        int px = player.blockPosition().getX();
+        int pz = player.blockPosition().getZ();
+        for (Map.Entry<Long, UUID> entry : veilMap.entrySet()) {
+            long packed = entry.getKey();
+            int bx = BlockPos.getX(packed);
+            int bz = BlockPos.getZ(packed);
+            int dx = bx - px;
+            int dz = bz - pz;
+            if (dx * dx + dz * dz > maxDistSq) {
+                continue;
+            }
+            int mask = maskMap.getOrDefault(packed, 0);
+            if (mask == 0) {
+                continue;
+            }
+            byte veilState = computeVeilStateFor(player, entry.getValue());
+            PacketDistributor.sendToPlayer(
+                    player,
+                    new LawWeaveBlockSyncPayload(BlockPos.of(packed), mask, veilState, affectsOps)
+            );
+        }
+    }
+
+    // ==================== VEIL VISIBILITY PREDICATES ====================
+
+    /**
+     * Server-authoritative check for whether a veiled block owned by {@code veilOwner}
+     * is hidden from inspection (Jade, Weave Goggles, Law Shuttle Vision, Pointer HUD) by {@code viewer}.
+     */
+    public static boolean isConcealedFrom(@Nullable Player viewer, @Nullable UUID veilOwner) {
+        if (veilOwner == null) {
+            return false;
+        }
+        if (viewer == null) {
+            return true;
+        }
+        if (veilOwner.equals(viewer.getUUID())) {
+            return false;
+        }
+        if (!EtherloomConfig.isWeaveVeilAffectsOps() && viewer.hasPermissions(2)) {
+            return false;
+        }
+        return true;
+    }
+
+    public static byte computeVeilStateFor(@Nullable ServerPlayer viewer, @Nullable UUID veilOwner) {
+        if (veilOwner == null) {
+            return VEIL_NONE;
+        }
+        return isConcealedFrom(viewer, veilOwner) ? VEIL_HIDDEN : VEIL_VISIBLE;
+    }
+
+    /**
+     * Client-side check for Create contraption blocks synced via contraption entity NBT.
+     * Uses the server-synchronized {@code clientVeilAffectsOps} flag.
+     */
+    public static boolean isClientContraptionHidden(@Nullable Player localPlayer, @Nullable UUID veilOwner) {
+        if (veilOwner == null) {
+            return false;
+        }
+        if (localPlayer == null) {
+            return true;
+        }
+        if (veilOwner.equals(localPlayer.getUUID())) {
+            return false;
+        }
+        if (!clientVeilAffectsOps && localPlayer.hasPermissions(2)) {
+            return false;
+        }
+        return true;
+    }
+
+    public static boolean isClientHidden(long packedPos) {
+        return CLIENT_VEIL_CACHE.getOrDefault(packedPos, VEIL_NONE) == VEIL_HIDDEN;
+    }
+
+    public static boolean isClientHidden(@Nullable BlockPos pos) {
+        return pos != null && isClientHidden(pos.asLong());
+    }
+
+    public static boolean isClientVeiledVisible(long packedPos) {
+        return CLIENT_VEIL_CACHE.getOrDefault(packedPos, VEIL_NONE) == VEIL_VISIBLE;
+    }
+
+    public static boolean isClientVeiledVisible(@Nullable BlockPos pos) {
+        return pos != null && isClientVeiledVisible(pos.asLong());
+    }
+
+    /**
+     * Client-side inspection query used by Jade, Weave Goggles, Shuttle Vision, and Pointer HUD.
+     * Returns {@code 0} for blocks concealed from the local player while leaving {@link #getMask}
+     * intact for client physics &amp; lighting prediction.
+     */
+    public static int getClientInspectableMask(@Nullable BlockGetter getter, @Nullable BlockPos pos) {
+        if (pos == null || isClientHidden(pos)) {
+            return 0;
+        }
+        return getMask(getter, pos);
+    }
+
+    public static List<LawTrait> getClientInspectableTraits(@Nullable BlockGetter getter, @Nullable BlockPos pos) {
+        return LawTrait.fromMask(getClientInspectableMask(getter, pos));
     }
 
     // ==================== FAST QUERIES (CALLED BY MIXINS) ====================
@@ -142,7 +298,9 @@ public final class LawWeaveManager {
 
     public static void clearClientCache() {
         CLIENT_CACHE.clear();
+        CLIENT_VEIL_CACHE.clear();
         clientDimension = null;
+        clientVeilAffectsOps = false;
     }
 
     // ==================== SERVER MUTATIONS ====================
@@ -167,29 +325,63 @@ public final class LawWeaveManager {
         }
 
         int newMask = curMask | trait.bitMask();
-        applyServerMask(level, chunk, pos, curMask, newMask);
+        UUID curVeil = data.getVeilOwner(packed);
+        applyServerState(level, chunk, pos, curMask, newMask, curVeil);
         return WeaveResult.SUCCESS;
     }
 
     /**
-     * Removes ALL woven traits from {@code pos}, returning the list of removed traits for refund.
+     * Applies or removes a Weave Veil on a woven block at {@code pos} and syncs per-player visibility.
      */
-    public static List<LawTrait> clearAllTraits(ServerLevel level, BlockPos pos) {
+    public static boolean setVeilOwner(ServerLevel level, BlockPos pos, @Nullable UUID owner) {
         if (!level.isLoaded(pos)) {
-            return List.of();
+            return false;
         }
         LevelChunk chunk = level.getChunkAt(pos);
         if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
-            return List.of();
+            return false;
+        }
+        ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
+        long packed = pos.asLong();
+        int curMask = data.getMask(packed);
+        if (curMask == 0) {
+            return false;
+        }
+        applyServerState(level, chunk, pos, curMask, curMask, owner);
+        return true;
+    }
+
+    @Nullable
+    public static UUID getServerVeilOwner(ServerLevel level, BlockPos pos) {
+        Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.get(level.dimension());
+        return veilMap == null ? null : veilMap.get(pos.asLong());
+    }
+
+    /**
+     * Removes ALL woven traits (and any Weave Veil) from {@code pos}, returning both removed traits
+     * and whether a veil was present for survival refund.
+     */
+    public static ClearResult clearAllWithVeil(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return ClearResult.EMPTY;
+        }
+        LevelChunk chunk = level.getChunkAt(pos);
+        if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
+            return ClearResult.EMPTY;
         }
         ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         long packed = pos.asLong();
         int oldMask = data.getMask(packed);
         if (oldMask == 0) {
-            return List.of();
+            return ClearResult.EMPTY;
         }
-        applyServerMask(level, chunk, pos, oldMask, 0);
-        return LawTrait.fromMask(oldMask);
+        boolean hadVeil = data.getVeilOwner(packed) != null;
+        applyServerState(level, chunk, pos, oldMask, 0, null);
+        return new ClearResult(LawTrait.fromMask(oldMask), hadVeil);
+    }
+
+    public static List<LawTrait> clearAllTraits(ServerLevel level, BlockPos pos) {
+        return clearAllWithVeil(level, pos).traits();
     }
 
     /**
@@ -201,59 +393,75 @@ public final class LawWeaveManager {
     }
 
     /**
-     * Atomically detaches and clears the woven trait bitmask from {@code pos} (e.g., when a block
-     * is picked up by a piston, falling block, or Create contraption). Returns the detached mask.
+     * Atomically detaches and clears the woven trait bitmask AND any Weave Veil owner from {@code pos}
+     * (e.g., when a block is picked up by a piston, falling block, or Create contraption).
      */
-    public static int detachMask(ServerLevel level, BlockPos pos) {
+    public static DetachedLaw detachLaw(ServerLevel level, BlockPos pos) {
         if (!level.isLoaded(pos)) {
-            return 0;
+            return DetachedLaw.EMPTY;
         }
         LevelChunk chunk = level.getChunkAt(pos);
         if (!chunk.hasData(WeavingComponents.CHUNK_LAW_WEAVE)) {
-            return 0;
+            return DetachedLaw.EMPTY;
         }
         ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         long packed = pos.asLong();
         int oldMask = data.getMask(packed);
         if (oldMask == 0) {
-            return 0;
+            return DetachedLaw.EMPTY;
         }
-        applyServerMask(level, chunk, pos, oldMask, 0);
-        return oldMask;
+        UUID oldVeil = data.getVeilOwner(packed);
+        applyServerState(level, chunk, pos, oldMask, 0, null);
+        return new DetachedLaw(oldMask, oldVeil);
+    }
+
+    public static int detachMask(ServerLevel level, BlockPos pos) {
+        return detachLaw(level, pos).mask();
     }
 
     /**
-     * Attaches a carried woven trait bitmask onto the block now occupying {@code pos}.
-     *
-     * @return {@code true} if the mask was attached to a valid non-air block, {@code false} otherwise.
+     * Attaches a carried woven trait bitmask and optional Weave Veil owner onto the block now occupying {@code pos}.
      */
-    public static boolean attachMask(ServerLevel level, BlockPos pos, int mask) {
+    public static boolean attachLaw(ServerLevel level, BlockPos pos, int mask, @Nullable UUID veilOwner) {
         if (mask == 0 || !level.isLoaded(pos) || level.getBlockState(pos).isAir()) {
             return false;
         }
         LevelChunk chunk = level.getChunkAt(pos);
         ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         int oldMask = data.getMask(pos.asLong());
-        applyServerMask(level, chunk, pos, oldMask, mask);
+        applyServerState(level, chunk, pos, oldMask, mask, veilOwner);
         return true;
+    }
+
+    public static boolean attachMask(ServerLevel level, BlockPos pos, int mask) {
+        return attachLaw(level, pos, mask, null);
     }
 
     /**
      * Drops all Law Threads corresponding to {@code mask} into the world at {@code pos}.
      */
     public static void popTraitThreads(ServerLevel level, BlockPos pos, int mask) {
-        if (mask == 0) {
-            return;
+        popDetachedResources(level, pos, mask, null);
+    }
+
+    /**
+     * Drops all Law Threads corresponding to {@code mask} plus a Weave Veil if {@code veilOwner != null}.
+     */
+    public static void popDetachedResources(ServerLevel level, BlockPos pos, int mask, @Nullable UUID veilOwner) {
+        if (mask != 0) {
+            for (LawTrait trait : LawTrait.fromMask(mask)) {
+                Block.popResource(level, pos, new ItemStack(trait.threadItem()));
+            }
         }
-        for (LawTrait trait : LawTrait.fromMask(mask)) {
-            Block.popResource(level, pos, new ItemStack(trait.threadItem()));
+        if (veilOwner != null) {
+            Block.popResource(level, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
         }
     }
 
     /**
      * Called whenever a block state changes in a {@link LevelChunk} on the server.
-     * Preserves traits when only block properties change on the same block type, and cleans up
-     * (refunding threads when broken into air/fluid) if an external source breaks or replaces the block.
+     * Preserves traits &amp; veil when only block properties change on the same block type, and cleans up
+     * (refunding threads &amp; veil when broken into air/fluid) if an external source breaks or replaces the block.
      */
     public static void onBlockStateReplaced(
             ServerLevel level,
@@ -269,23 +477,39 @@ public final class LawWeaveManager {
         if (oldState.is(newState.getBlock())) {
             return;
         }
-        int removed = detachMask(level, pos);
-        if (removed != 0 && !isMoving && (newState.isAir() || !newState.getFluidState().isEmpty())) {
-            popTraitThreads(level, pos, removed);
+        DetachedLaw removed = detachLaw(level, pos);
+        if (!removed.isEmpty() && !isMoving && (newState.isAir() || !newState.getFluidState().isEmpty())) {
+            popDetachedResources(level, pos, removed.mask(), removed.veilOwner());
         }
     }
 
-    private static void applyServerMask(ServerLevel level, LevelChunk chunk, BlockPos pos, int oldMask, int newMask) {
+    private static void applyServerState(
+            ServerLevel level,
+            LevelChunk chunk,
+            BlockPos pos,
+            int oldMask,
+            int newMask,
+            @Nullable UUID newVeilOwner
+    ) {
         long packed = pos.asLong();
+        UUID effectiveVeil = newMask == 0 ? null : newVeilOwner;
         ChunkLawWeaveData data = chunk.getData(WeavingComponents.CHUNK_LAW_WEAVE);
         data.setMask(packed, newMask);
+        data.setVeilOwner(packed, effectiveVeil);
         chunk.setUnsaved(true);
 
         Map<Long, Integer> dimMap = SERVER_CACHE.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
+        Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
         if (newMask == 0) {
             dimMap.remove(packed);
+            veilMap.remove(packed);
         } else {
             dimMap.put(packed, newMask);
+            if (effectiveVeil == null) {
+                veilMap.remove(packed);
+            } else {
+                veilMap.put(packed, effectiveVeil);
+            }
         }
 
         boolean lightChanged = ((oldMask ^ newMask) & LawTrait.GLOWING.bitMask()) != 0;
@@ -293,18 +517,42 @@ public final class LawWeaveManager {
             level.getChunkSource().getLightEngine().checkBlock(pos);
         }
 
-        PacketDistributor.sendToPlayersTrackingChunk(
-                level,
-                chunk.getPos(),
-                new LawWeaveBlockSyncPayload(pos, newMask)
-        );
+        syncSingleBlockToTrackers(level, chunk.getPos(), pos, newMask, effectiveVeil);
+    }
+
+    private static void syncSingleBlockToTrackers(
+            ServerLevel level,
+            ChunkPos chunkPos,
+            BlockPos pos,
+            int mask,
+            @Nullable UUID veilOwner
+    ) {
+        boolean affectsOps = EtherloomConfig.isWeaveVeilAffectsOps();
+        for (ServerPlayer tracker : level.getChunkSource().chunkMap.getPlayers(chunkPos, false)) {
+            byte veilState = computeVeilStateFor(tracker, veilOwner);
+            PacketDistributor.sendToPlayer(
+                    tracker,
+                    new LawWeaveBlockSyncPayload(pos, mask, veilState, affectsOps)
+            );
+        }
     }
 
     // ==================== CLIENT SYNC HANDLERS ====================
 
-    public static void applyClientSingleUpdate(Level clientLevel, BlockPos pos, int newMask) {
+    public static void applyClientSingleUpdate(
+            Level clientLevel,
+            BlockPos pos,
+            int newMask,
+            byte veilState,
+            boolean veilAffectsOps
+    ) {
+        clientVeilAffectsOps = veilAffectsOps;
+        if (newMask == CONFIG_ONLY_MASK_SENTINEL) {
+            return;
+        }
         if (clientDimension != null && !clientDimension.equals(clientLevel.dimension())) {
             CLIENT_CACHE.clear();
+            CLIENT_VEIL_CACHE.clear();
         }
         clientDimension = clientLevel.dimension();
 
@@ -312,8 +560,14 @@ public final class LawWeaveManager {
         int oldMask = CLIENT_CACHE.getOrDefault(packed, 0);
         if (newMask == 0) {
             CLIENT_CACHE.remove(packed);
+            CLIENT_VEIL_CACHE.remove(packed);
         } else {
             CLIENT_CACHE.put(packed, newMask);
+            if (veilState == VEIL_NONE) {
+                CLIENT_VEIL_CACHE.remove(packed);
+            } else {
+                CLIENT_VEIL_CACHE.put(packed, veilState);
+            }
         }
 
         boolean lightChanged = ((oldMask ^ newMask) & LawTrait.GLOWING.bitMask()) != 0;
@@ -322,19 +576,31 @@ public final class LawWeaveManager {
         }
     }
 
-    public static void applyClientChunkSync(Level clientLevel, int chunkX, int chunkZ, List<ChunkLawWeaveData.Entry> entries) {
+    public static void applyClientChunkSync(
+            Level clientLevel,
+            int chunkX,
+            int chunkZ,
+            List<LawWeaveChunkSyncPayload.SyncEntry> entries,
+            boolean veilAffectsOps
+    ) {
+        clientVeilAffectsOps = veilAffectsOps;
         if (clientDimension != null && !clientDimension.equals(clientLevel.dimension())) {
             CLIENT_CACHE.clear();
+            CLIENT_VEIL_CACHE.clear();
         }
         clientDimension = clientLevel.dimension();
 
         // Remove stale entries inside this chunk first
         purgeChunkFromMap(CLIENT_CACHE, chunkX, chunkZ);
+        purgeChunkFromMap(CLIENT_VEIL_CACHE, chunkX, chunkZ);
 
         BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
-        for (ChunkLawWeaveData.Entry e : entries) {
+        for (LawWeaveChunkSyncPayload.SyncEntry e : entries) {
             if (e.traitMask() != 0) {
                 CLIENT_CACHE.put(e.packedPos(), e.traitMask());
+                if (e.veilState() != VEIL_NONE) {
+                    CLIENT_VEIL_CACHE.put(e.packedPos(), e.veilState());
+                }
                 if ((e.traitMask() & LawTrait.GLOWING.bitMask()) != 0) {
                     mutable.set(e.packedPos());
                     clientLevel.getChunkSource().getLightEngine().checkBlock(mutable.immutable());
@@ -360,6 +626,7 @@ public final class LawWeaveManager {
             return;
         }
         Map<Long, Integer> dimMap = SERVER_CACHE.computeIfAbsent(serverLevel.dimension(), k -> new ConcurrentHashMap<>());
+        Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.computeIfAbsent(serverLevel.dimension(), k -> new ConcurrentHashMap<>());
         List<BlockPos> glowingToRefresh = new ArrayList<>();
         List<Long> stale = new ArrayList<>();
 
@@ -369,6 +636,7 @@ public final class LawWeaveManager {
                 stale.add(e.packedPos());
             } else {
                 dimMap.put(e.packedPos(), e.traitMask());
+                e.veilOwner().ifPresent(uuid -> veilMap.put(e.packedPos(), uuid));
                 if ((e.traitMask() & LawTrait.GLOWING.bitMask()) != 0) {
                     glowingToRefresh.add(pos);
                 }
@@ -395,9 +663,16 @@ public final class LawWeaveManager {
             if (dimMap != null && !dimMap.isEmpty()) {
                 purgeChunkFromMap(dimMap, cp.x, cp.z);
             }
+            Map<Long, UUID> veilMap = SERVER_VEIL_CACHE.get(serverLevel.dimension());
+            if (veilMap != null && !veilMap.isEmpty()) {
+                purgeChunkFromMap(veilMap, cp.x, cp.z);
+            }
         } else if (event.getLevel().isClientSide()) {
             if (!CLIENT_CACHE.isEmpty()) {
                 purgeChunkFromMap(CLIENT_CACHE, cp.x, cp.z);
+            }
+            if (!CLIENT_VEIL_CACHE.isEmpty()) {
+                purgeChunkFromMap(CLIENT_VEIL_CACHE, cp.x, cp.z);
             }
         }
     }
@@ -411,10 +686,17 @@ public final class LawWeaveManager {
         if (data.isEmpty()) {
             return;
         }
+        ServerPlayer player = event.getPlayer();
+        List<ChunkLawWeaveData.Entry> raw = data.toEntries();
+        List<LawWeaveChunkSyncPayload.SyncEntry> syncEntries = new ArrayList<>(raw.size());
+        for (ChunkLawWeaveData.Entry e : raw) {
+            byte veilState = computeVeilStateFor(player, e.veilOwner().orElse(null));
+            syncEntries.add(new LawWeaveChunkSyncPayload.SyncEntry(e.packedPos(), e.traitMask(), veilState));
+        }
         ChunkPos cp = chunk.getPos();
         PacketDistributor.sendToPlayer(
-                event.getPlayer(),
-                new LawWeaveChunkSyncPayload(cp.x, cp.z, data.toEntries())
+                player,
+                new LawWeaveChunkSyncPayload(cp.x, cp.z, syncEntries, EtherloomConfig.isWeaveVeilAffectsOps())
         );
     }
 
@@ -434,10 +716,13 @@ public final class LawWeaveManager {
             if ((mask & LawTrait.BLASTPROOF.bitMask()) != 0) {
                 it.remove();
             } else if (mask != 0) {
-                // Non-blastproof woven block will be destroyed: clear & drop its threads cleanly
-                List<LawTrait> removed = clearAllTraits(serverLevel, pos);
-                for (LawTrait t : removed) {
+                // Non-blastproof woven block will be destroyed: clear & drop its threads + veil cleanly
+                ClearResult cleared = clearAllWithVeil(serverLevel, pos);
+                for (LawTrait t : cleared.traits()) {
                     Block.popResource(serverLevel, pos, new ItemStack(t.threadItem()));
+                }
+                if (cleared.hadVeil()) {
+                    Block.popResource(serverLevel, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
                 }
             }
         }
@@ -448,14 +733,17 @@ public final class LawWeaveManager {
             return;
         }
         BlockPos pos = event.getPos();
-        List<LawTrait> removed = clearAllTraits(serverLevel, pos);
-        if (removed.isEmpty()) {
+        ClearResult cleared = clearAllWithVeil(serverLevel, pos);
+        if (cleared.traits().isEmpty() && !cleared.hadVeil()) {
             return;
         }
         boolean creative = event.getPlayer() != null && event.getPlayer().isCreative();
         if (!creative) {
-            for (LawTrait trait : removed) {
+            for (LawTrait trait : cleared.traits()) {
                 Block.popResource(serverLevel, pos, new ItemStack(trait.threadItem()));
+            }
+            if (cleared.hadVeil()) {
+                Block.popResource(serverLevel, pos, new ItemStack(WeavingItems.WEAVE_VEIL.get()));
             }
         }
     }
@@ -485,12 +773,24 @@ public final class LawWeaveManager {
         }
     }
 
-    private static void purgeChunkFromMap(Map<Long, Integer> map, int chunkX, int chunkZ) {
+    private static void purgeChunkFromMap(Map<Long, ?> map, int chunkX, int chunkZ) {
         map.keySet().removeIf(packed -> {
             int bx = BlockPos.getX(packed);
             int bz = BlockPos.getZ(packed);
             return (bx >> 4) == chunkX && (bz >> 4) == chunkZ;
         });
+    }
+
+    public record DetachedLaw(int mask, @Nullable UUID veilOwner) {
+        public static final DetachedLaw EMPTY = new DetachedLaw(0, null);
+
+        public boolean isEmpty() {
+            return mask == 0;
+        }
+    }
+
+    public record ClearResult(List<LawTrait> traits, boolean hadVeil) {
+        public static final ClearResult EMPTY = new ClearResult(List.of(), false);
     }
 
     public enum WeaveResult {

@@ -24,9 +24,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import javax.annotation.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Binds woven Block Laws to Create {@link Contraption} blocks across assembly, NBT save/load,
@@ -52,6 +54,9 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
     private final Map<BlockPos, Integer> etherloom$wovenMasks = new HashMap<>();
 
     @Unique
+    private final Map<BlockPos, UUID> etherloom$veilOwners = new HashMap<>();
+
+    @Unique
     private int etherloom$aggregateMask = 0;
 
     @Unique
@@ -72,12 +77,35 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
         }
         BlockPos key = localPos.immutable();
         if (mask == 0) {
+            this.etherloom$veilOwners.remove(key);
             if (this.etherloom$wovenMasks.remove(key) != null) {
                 etherloom$recomputeAggregate();
             }
         } else {
             this.etherloom$wovenMasks.put(key, mask);
             this.etherloom$aggregateMask |= mask;
+        }
+    }
+
+    @Override
+    @Nullable
+    public UUID etherloom$getVeilOwner(BlockPos localPos) {
+        if (localPos == null || this.etherloom$veilOwners.isEmpty()) {
+            return null;
+        }
+        return this.etherloom$veilOwners.get(localPos);
+    }
+
+    @Override
+    public void etherloom$setVeilOwner(BlockPos localPos, @Nullable UUID veilOwner) {
+        if (localPos == null) {
+            return;
+        }
+        BlockPos key = localPos.immutable();
+        if (veilOwner == null || !this.etherloom$wovenMasks.containsKey(key)) {
+            this.etherloom$veilOwners.remove(key);
+        } else {
+            this.etherloom$veilOwners.put(key, veilOwner);
         }
     }
 
@@ -117,9 +145,12 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
         if (world instanceof ServerLevel serverLevel && this.anchor != null) {
             BlockPos localPos = worldPos.subtract(offset).subtract(this.anchor);
             if (this.blocks.containsKey(localPos)) {
-                int mask = LawWeaveManager.detachMask(serverLevel, worldPos);
-                if (mask != 0) {
-                    this.etherloom$setLawMask(localPos, mask);
+                LawWeaveManager.DetachedLaw detached = LawWeaveManager.detachLaw(serverLevel, worldPos);
+                if (!detached.isEmpty()) {
+                    this.etherloom$setLawMask(localPos, detached.mask());
+                    if (detached.veilOwner() != null) {
+                        this.etherloom$setVeilOwner(localPos, detached.veilOwner());
+                    }
                 }
             }
         }
@@ -147,10 +178,11 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
             BlockState expected = transform.apply(info.state());
             boolean placedMatches = !placed.isAir()
                     && (placed.is(expected.getBlock()) || expected.getBlock() instanceof ShaftBlock);
+            UUID veilOwner = this.etherloom$veilOwners.get(localPos);
             if (placedMatches) {
-                LawWeaveManager.attachMask(serverLevel, targetPos, mask);
+                LawWeaveManager.attachLaw(serverLevel, targetPos, mask, veilOwner);
             } else {
-                LawWeaveManager.popTraitThreads(serverLevel, targetPos, mask);
+                LawWeaveManager.popDetachedResources(serverLevel, targetPos, mask, veilOwner);
             }
         }
     }
@@ -177,6 +209,10 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
             CompoundTag item = new CompoundTag();
             item.putLong("P", entry.getKey().asLong());
             item.putInt("M", mask);
+            UUID veil = this.etherloom$veilOwners.get(entry.getKey());
+            if (veil != null) {
+                item.putUUID("V", veil);
+            }
             list.add(item);
         }
         if (!list.isEmpty()) {
@@ -187,6 +223,7 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
     @Inject(method = "readNBT", at = @At("TAIL"), remap = false)
     private void etherloom$readLawsFromNBT(Level world, CompoundTag nbt, boolean spawnData, CallbackInfo ci) {
         this.etherloom$wovenMasks.clear();
+        this.etherloom$veilOwners.clear();
         this.etherloom$aggregateMask = 0;
         this.etherloom$lawsRestored = false;
         if (nbt == null || !nbt.contains(ETHERLOOM$NBT_LAWS_KEY, Tag.TAG_LIST)) {
@@ -200,6 +237,9 @@ public abstract class CreateContraptionMixin implements ContraptionLawCarrier {
                 BlockPos pos = BlockPos.of(item.getLong("P"));
                 this.etherloom$wovenMasks.put(pos, mask);
                 this.etherloom$aggregateMask |= mask;
+                if (item.hasUUID("V")) {
+                    this.etherloom$veilOwners.put(pos, item.getUUID("V"));
+                }
             }
         }
         if (!this.etherloom$wovenMasks.isEmpty()) {

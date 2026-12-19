@@ -31,7 +31,7 @@ import java.util.Map;
 public abstract class LawWeavePistonBaseMixin {
 
     @Unique
-    private static final ThreadLocal<Map<BlockPos, Integer>> ETHERLOOM$PENDING_PUSH_MASKS = new ThreadLocal<>();
+    private static final ThreadLocal<Map<BlockPos, LawWeaveManager.DetachedLaw>> ETHERLOOM$PENDING_PUSH_LAWS = new ThreadLocal<>();
 
     @Redirect(
             method = "moveBlocks",
@@ -50,18 +50,18 @@ public abstract class LawWeavePistonBaseMixin {
         List<BlockPos> toPush = resolver.getToPush();
         if (level instanceof ServerLevel serverLevel && !toPush.isEmpty()) {
             Direction moveDir = extending ? facing : facing.getOpposite();
-            Map<BlockPos, Integer> destMasks = null;
+            Map<BlockPos, LawWeaveManager.DetachedLaw> destLaws = null;
             for (BlockPos srcPos : toPush) {
-                int mask = LawWeaveManager.detachMask(serverLevel, srcPos);
-                if (mask != 0) {
-                    if (destMasks == null) {
-                        destMasks = new HashMap<>();
+                LawWeaveManager.DetachedLaw detached = LawWeaveManager.detachLaw(serverLevel, srcPos);
+                if (!detached.isEmpty()) {
+                    if (destLaws == null) {
+                        destLaws = new HashMap<>();
                     }
-                    destMasks.put(srcPos.relative(moveDir).immutable(), mask);
+                    destLaws.put(srcPos.relative(moveDir).immutable(), detached);
                 }
             }
-            if (destMasks != null) {
-                ETHERLOOM$PENDING_PUSH_MASKS.set(destMasks);
+            if (destLaws != null) {
+                ETHERLOOM$PENDING_PUSH_LAWS.set(destLaws);
             }
         }
         return toPush;
@@ -84,9 +84,9 @@ public abstract class LawWeavePistonBaseMixin {
         List<BlockPos> toDestroy = resolver.getToDestroy();
         if (level instanceof ServerLevel serverLevel && !toDestroy.isEmpty()) {
             for (BlockPos crushPos : toDestroy) {
-                int mask = LawWeaveManager.detachMask(serverLevel, crushPos);
-                if (mask != 0) {
-                    LawWeaveManager.popTraitThreads(serverLevel, crushPos, mask);
+                LawWeaveManager.DetachedLaw detached = LawWeaveManager.detachLaw(serverLevel, crushPos);
+                if (!detached.isEmpty()) {
+                    LawWeaveManager.popDetachedResources(serverLevel, crushPos, detached.mask(), detached.veilOwner());
                 }
             }
         }
@@ -112,11 +112,12 @@ public abstract class LawWeavePistonBaseMixin {
                 destPos, movingPistonState, movedState, facing, extending, isSourcePiston
         );
         if (!isSourcePiston && be instanceof PistonLawCarrier carrier) {
-            Map<BlockPos, Integer> pending = ETHERLOOM$PENDING_PUSH_MASKS.get();
+            Map<BlockPos, LawWeaveManager.DetachedLaw> pending = ETHERLOOM$PENDING_PUSH_LAWS.get();
             if (pending != null) {
-                Integer mask = pending.remove(destPos);
-                if (mask != null && mask != 0) {
-                    carrier.etherloom$setLawMask(mask);
+                LawWeaveManager.DetachedLaw detached = pending.remove(destPos);
+                if (detached != null && !detached.isEmpty()) {
+                    carrier.etherloom$setLawMask(detached.mask());
+                    carrier.etherloom$setVeilOwner(detached.veilOwner());
                 }
             }
         }
@@ -131,11 +132,12 @@ public abstract class LawWeavePistonBaseMixin {
             boolean extending,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        Map<BlockPos, Integer> leftover = ETHERLOOM$PENDING_PUSH_MASKS.get();
-        ETHERLOOM$PENDING_PUSH_MASKS.remove();
+        Map<BlockPos, LawWeaveManager.DetachedLaw> leftover = ETHERLOOM$PENDING_PUSH_LAWS.get();
+        ETHERLOOM$PENDING_PUSH_LAWS.remove();
         if (leftover != null && !leftover.isEmpty() && level instanceof ServerLevel serverLevel) {
-            for (Map.Entry<BlockPos, Integer> entry : leftover.entrySet()) {
-                LawWeaveManager.popTraitThreads(serverLevel, entry.getKey(), entry.getValue());
+            for (Map.Entry<BlockPos, LawWeaveManager.DetachedLaw> entry : leftover.entrySet()) {
+                LawWeaveManager.DetachedLaw d = entry.getValue();
+                LawWeaveManager.popDetachedResources(serverLevel, entry.getKey(), d.mask(), d.veilOwner());
             }
         }
     }

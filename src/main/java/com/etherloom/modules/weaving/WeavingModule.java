@@ -36,6 +36,7 @@ public final class WeavingModule implements ModModule {
                 TAB_ID,
                 WeavingItems.LAW_SHUTTLE,
                 WeavingItems.WEAVE_GOGGLES,
+                WeavingItems.WEAVE_VEIL,
                 WeavingItems.BLANK_LAW_THREAD,
                 WeavingItems.BOUNCY_LAW_THREAD,
                 WeavingItems.SLIPPERY_LAW_THREAD,

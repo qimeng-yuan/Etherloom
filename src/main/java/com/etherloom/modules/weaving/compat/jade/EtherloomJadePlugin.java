@@ -47,17 +47,24 @@ public final class EtherloomJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-            List<LawTrait> traits = LawWeaveManager.getTraits(accessor.getLevel(), accessor.getPosition());
+            List<LawTrait> traits = LawWeaveManager.getClientInspectableTraits(accessor.getLevel(), accessor.getPosition());
             if (traits.isEmpty()) {
                 return;
             }
+            boolean veiledVisible = LawWeaveManager.isClientVeiledVisible(accessor.getPosition());
 
             if (accessor.showDetails()) {
-                tooltip.add(Component.translatable(
+                MutableComponent header = Component.translatable(
                         "jade.etherloom.weaving.header",
                         traits.size(),
                         LawTrait.MAX_TRAITS_PER_BLOCK
-                ).withStyle(ChatFormatting.AQUA));
+                ).withStyle(ChatFormatting.AQUA);
+                if (veiledVisible) {
+                    header.append(Component.literal("  "))
+                            .append(Component.translatable("jade.etherloom.weaving.veiled_badge")
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
+                tooltip.add(header);
                 for (LawTrait trait : traits) {
                     MutableComponent line = Component.literal("● ")
                             .withStyle(Style.EMPTY.withColor(trait.colorRgb()))
@@ -76,6 +83,11 @@ public final class EtherloomJadePlugin implements IWailaPlugin {
                     }
                     inline.append(Component.literal("● ").withStyle(Style.EMPTY.withColor(trait.colorRgb())));
                     inline.append(trait.displayName().copy().withStyle(Style.EMPTY.withColor(trait.colorRgb())));
+                }
+                if (veiledVisible) {
+                    inline.append(Component.literal("  "))
+                            .append(Component.translatable("jade.etherloom.weaving.veiled_badge")
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE));
                 }
                 tooltip.add(inline);
             }

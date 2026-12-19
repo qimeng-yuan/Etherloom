@@ -367,6 +367,7 @@ public final class EtherloomRecipeShowcase {
                 List.of(
                         new ItemStack(WeavingItems.LAW_SHUTTLE.get()),
                         new ItemStack(WeavingItems.WEAVE_GOGGLES.get()),
+                        new ItemStack(WeavingItems.WEAVE_VEIL.get()),
                         new ItemStack(WeavingItems.BLANK_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.BOUNCY_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.SLIPPERY_LAW_THREAD.get()),
@@ -385,7 +386,8 @@ public final class EtherloomRecipeShowcase {
                 List.of(
                         Component.translatable("rv.etherloom.info.law_weaving.line1"),
                         Component.translatable("rv.etherloom.info.law_weaving.line2"),
-                        Component.translatable("rv.etherloom.info.law_weaving.line3")
+                        Component.translatable("rv.etherloom.info.law_weaving.line3"),
+                        Component.translatable("rv.etherloom.info.law_weaving.line4")
                 )
         ));
         return list;

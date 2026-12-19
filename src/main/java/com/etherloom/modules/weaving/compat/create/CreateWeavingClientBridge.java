@@ -1,13 +1,16 @@
 package com.etherloom.modules.weaving.compat.create;
 
 import com.etherloom.modules.weaving.LawTrait;
+import com.etherloom.modules.weaving.LawWeaveManager;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ContraptionHandler;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -45,7 +48,13 @@ final class CreateWeavingClientBridge {
             }
             AABB bounds = ce.getBoundingBox();
             if (bounds != null && bounds.inflate(maxDist).contains(camPos)) {
-                return true;
+                Player viewer = Minecraft.getInstance().player;
+                for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
+                    if (entry.getValue() != 0
+                            && !LawWeaveManager.isClientContraptionHidden(viewer, carrier.etherloom$getVeilOwner(entry.getKey()))) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
@@ -81,17 +90,21 @@ final class CreateWeavingClientBridge {
                 continue;
             }
 
+            Player viewer = Minecraft.getInstance().player;
             Matrix4f mat = buildContraptionCameraMatrix(pose, ce, camPos, partialTicks);
             for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
                 int mask = entry.getValue();
                 if (mask == 0) {
                     continue;
                 }
+                BlockPos localPos = entry.getKey();
+                if (LawWeaveManager.isClientContraptionHidden(viewer, carrier.etherloom$getVeilOwner(localPos))) {
+                    continue;
+                }
                 List<LawTrait> traits = LawTrait.fromMask(mask);
                 if (traits.isEmpty()) {
                     continue;
                 }
-                BlockPos localPos = entry.getKey();
                 tmp.set(localPos.getX() + 0.5f, localPos.getY() + 0.5f, localPos.getZ() + 0.5f);
                 mat.transformPosition(tmp);
                 if ((double) tmp.x * tmp.x + (double) tmp.y * tmp.y + (double) tmp.z * tmp.z > maxDistSq) {
@@ -133,17 +146,22 @@ final class CreateWeavingClientBridge {
                 continue;
             }
 
+            Player viewer = Minecraft.getInstance().player;
             Matrix4f mat = buildContraptionCameraMatrix(pose, ce, camPos, partialTicks);
             for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
                 int mask = entry.getValue();
                 if (mask == 0) {
                     continue;
                 }
+                BlockPos localPos = entry.getKey();
+                java.util.UUID veilOwner = carrier.etherloom$getVeilOwner(localPos);
+                if (LawWeaveManager.isClientContraptionHidden(viewer, veilOwner)) {
+                    continue;
+                }
                 List<LawTrait> traits = LawTrait.fromMask(mask);
                 if (traits.isEmpty()) {
                     continue;
                 }
-                BlockPos localPos = entry.getKey();
                 tmp.set(localPos.getX() + 0.5f, localPos.getY() + 0.5f, localPos.getZ() + 0.5f);
                 mat.transformPosition(tmp);
                 if ((double) tmp.x * tmp.x + (double) tmp.y * tmp.y + (double) tmp.z * tmp.z > maxDistSq) {
@@ -152,6 +170,9 @@ final class CreateWeavingClientBridge {
                 for (int i = 0; i < traits.size(); i++) {
                     double inflate = 0.004 + i * 0.007;
                     emitTransformedAabbEdges(lineBuf, mat, new AABB(localPos).inflate(inflate), traits.get(i).colorRgb(), 215);
+                }
+                if (veilOwner != null) {
+                    emitTransformedAabbEdges(lineBuf, mat, new AABB(localPos).inflate(0.001), 0xA855F7, 195);
                 }
             }
         }

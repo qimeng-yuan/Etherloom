@@ -52,6 +52,7 @@ public final class LawWeaveOverlayRenderer {
 
     private static final double MAX_OVERLAY_DIST_SQ = 24.0 * 24.0;
     private static final int STRIP_PREVIEW_RGB = 0xF43F5E;
+    private static final int VEIL_FRAME_RGB = 0xA855F7;
 
     private LawWeaveOverlayRenderer() {
     }
@@ -89,7 +90,7 @@ public final class LawWeaveOverlayRenderer {
             if (!snapshot.isEmpty()) {
                 for (Map.Entry<Long, Integer> entry : snapshot.entrySet()) {
                     int mask = entry.getValue();
-                    if (mask == 0) {
+                    if (mask == 0 || LawWeaveManager.isClientHidden(entry.getKey())) {
                         continue;
                     }
                     BlockPos pos = BlockPos.of(entry.getKey());
@@ -101,7 +102,8 @@ public final class LawWeaveOverlayRenderer {
                     }
                     List<LawTrait> traits = LawTrait.fromMask(mask);
                     if (!traits.isEmpty()) {
-                        wovenVisuals.add(new WovenVisual(pos, traits));
+                        boolean veiledVisible = LawWeaveManager.isClientVeiledVisible(entry.getKey());
+                        wovenVisuals.add(new WovenVisual(pos, traits, veiledVisible));
                     }
                 }
             }
@@ -209,6 +211,9 @@ public final class LawWeaveOverlayRenderer {
                 for (int i = 0; i < wv.traits.size(); i++) {
                     double inflate = 0.004 + i * 0.007;
                     emitAabbEdges(lineBuf, new AABB(wv.pos).inflate(inflate), camPos, wv.traits.get(i).colorRgb(), 215);
+                }
+                if (wv.veiledVisible) {
+                    emitAabbEdges(lineBuf, new AABB(wv.pos).inflate(0.001), camPos, VEIL_FRAME_RGB, 195);
                 }
             }
             for (BlockPos target : previewTargets) {
@@ -341,6 +346,6 @@ public final class LawWeaveOverlayRenderer {
         buf.addVertex(x1, y1, z1).setColor(r, g, b, alpha).setNormal(nx, ny, nz);
     }
 
-    private record WovenVisual(BlockPos pos, List<LawTrait> traits) {
+    private record WovenVisual(BlockPos pos, List<LawTrait> traits, boolean veiledVisible) {
     }
 }

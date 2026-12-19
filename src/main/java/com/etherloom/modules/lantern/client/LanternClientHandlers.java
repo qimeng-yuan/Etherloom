@@ -76,14 +76,26 @@ public final class LanternClientHandlers {
     public static void handleLawWeaveBlockSync(LawWeaveBlockSyncPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
-            LawWeaveManager.applyClientSingleUpdate(mc.level, payload.pos(), payload.traitMask());
+            LawWeaveManager.applyClientSingleUpdate(
+                    mc.level,
+                    payload.pos(),
+                    payload.traitMask(),
+                    payload.veilState(),
+                    payload.veilAffectsOps()
+            );
         }
     }
 
     public static void handleLawWeaveChunkSync(LawWeaveChunkSyncPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
-            LawWeaveManager.applyClientChunkSync(mc.level, payload.chunkX(), payload.chunkZ(), payload.entries());
+            LawWeaveManager.applyClientChunkSync(
+                    mc.level,
+                    payload.chunkX(),
+                    payload.chunkZ(),
+                    payload.entries(),
+                    payload.veilAffectsOps()
+            );
         }
     }
 

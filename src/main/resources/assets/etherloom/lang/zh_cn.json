@@ -669,5 +669,16 @@
   "gui.etherloom.lantern.bento.tile_tip": "左键选中并在下方快调 · 右键或开关切换启用状态",
   "gui.etherloom.lantern.bento.open_tune": "详细调校",
   "gui.etherloom.lantern.bento.fuel_types_count": "背包可用燃料：%s 种",
-  "gui.etherloom.lantern.ores.search_placeholder": "搜索矿物名称或 ID..."
+  "gui.etherloom.lantern.ores.search_placeholder": "搜索矿物名称或 ID...",
+
+  "item.etherloom.weave_veil": "织隐纱",
+  "tooltip.etherloom.weave_veil.desc": "右键已织法方块可向其他玩家隐藏其 Jade 信息与饰品透视效果",
+  "tooltip.etherloom.weave_veil.owner_hint": "添加者本人始终可见，潜行右键已隐匿方块可揭除并返还织隐纱",
+  "tooltip.etherloom.weave_veil.op_hint": "可在配置文件中设置是否对 OP 生效",
+  "message.etherloom.weaving.veil_no_traits": "该方块没有织入法则，无法覆上织隐纱。",
+  "message.etherloom.weaving.veil_applied": "✦ 已覆上织隐纱，其他玩家将无法查看该方块织法效果",
+  "message.etherloom.weaving.veil_removed": "已揭除该方块的织隐纱。",
+  "message.etherloom.weaving.veil_already": "该方块已覆有织隐纱，潜行右键可揭除。",
+  "jade.etherloom.weaving.veiled_badge": "✦ 织隐纱",
+  "rv.etherloom.info.law_weaving.line4": "右键已织法方块覆上织隐纱，可对除添加者外的其他玩家隐藏 Jade 信息、饰品透视与指针 HUD；是否对 OP 生效可在配置文件调整，潜行右键可揭除并返还。"
 }

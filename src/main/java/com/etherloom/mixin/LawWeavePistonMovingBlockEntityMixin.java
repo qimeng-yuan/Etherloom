@@ -18,6 +18,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import javax.annotation.Nullable;
+import java.util.UUID;
+
 /**
  * Carries woven Block Laws inside {@link PistonMovingBlockEntity} (including NBT save/load)
  * and re-attaches them onto the moved block as soon as piston movement completes.
@@ -29,7 +32,14 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
     private static final String ETHERLOOM$NBT_KEY = "EtherloomLawMask";
 
     @Unique
+    private static final String ETHERLOOM$NBT_VEIL_KEY = "EtherloomVeilOwner";
+
+    @Unique
     private int etherloom$lawMask;
+
+    @Unique
+    @Nullable
+    private UUID etherloom$veilOwner;
 
     @Shadow
     private boolean isSourcePiston;
@@ -48,16 +58,29 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
         this.etherloom$lawMask = mask;
     }
 
+    @Override
+    @Nullable
+    public UUID etherloom$getVeilOwner() {
+        return this.etherloom$veilOwner;
+    }
+
+    @Override
+    public void etherloom$setVeilOwner(@Nullable UUID veilOwner) {
+        this.etherloom$veilOwner = veilOwner;
+    }
+
     @Inject(method = "finalTick", at = @At("TAIL"))
     private void etherloom$applyLawOnFinalTick(CallbackInfo ci) {
         if (this.etherloom$lawMask == 0 || !this.isRemoved() || !(this.level instanceof ServerLevel serverLevel)) {
             return;
         }
         int mask = this.etherloom$lawMask;
+        UUID veil = this.etherloom$veilOwner;
         this.etherloom$lawMask = 0;
+        this.etherloom$veilOwner = null;
         if (!this.isSourcePiston) {
-            if (!LawWeaveManager.attachMask(serverLevel, this.worldPosition, mask)) {
-                LawWeaveManager.popTraitThreads(serverLevel, this.worldPosition, mask);
+            if (!LawWeaveManager.attachLaw(serverLevel, this.worldPosition, mask, veil)) {
+                LawWeaveManager.popDetachedResources(serverLevel, this.worldPosition, mask, veil);
             }
         }
     }
@@ -80,10 +103,12 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
         if (mask == 0) {
             return;
         }
+        UUID veil = carrier.etherloom$getVeilOwner();
         carrier.etherloom$setLawMask(0);
+        carrier.etherloom$setVeilOwner(null);
         if (!blockEntity.isSourcePiston()) {
-            if (!LawWeaveManager.attachMask(serverLevel, pos, mask)) {
-                LawWeaveManager.popTraitThreads(serverLevel, pos, mask);
+            if (!LawWeaveManager.attachLaw(serverLevel, pos, mask, veil)) {
+                LawWeaveManager.popDetachedResources(serverLevel, pos, mask, veil);
             }
         }
     }
@@ -92,11 +117,15 @@ public abstract class LawWeavePistonMovingBlockEntityMixin extends BlockEntity i
     private void etherloom$saveLawMask(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (this.etherloom$lawMask != 0) {
             tag.putInt(ETHERLOOM$NBT_KEY, this.etherloom$lawMask);
+            if (this.etherloom$veilOwner != null) {
+                tag.putUUID(ETHERLOOM$NBT_VEIL_KEY, this.etherloom$veilOwner);
+            }
         }
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
     private void etherloom$loadLawMask(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         this.etherloom$lawMask = tag.contains(ETHERLOOM$NBT_KEY) ? tag.getInt(ETHERLOOM$NBT_KEY) : 0;
+        this.etherloom$veilOwner = tag.hasUUID(ETHERLOOM$NBT_VEIL_KEY) ? tag.getUUID(ETHERLOOM$NBT_VEIL_KEY) : null;
     }
 }
