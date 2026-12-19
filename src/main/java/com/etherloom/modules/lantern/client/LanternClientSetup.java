@@ -14,10 +14,12 @@ import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.ShuttleBackpackStockCache;
 import com.etherloom.modules.weaving.WeaveGogglesItem;
 import com.etherloom.modules.weaving.client.LawWeaveHudOverlay;
+import com.etherloom.modules.weaving.client.WeaveVisionFilterScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -115,6 +117,11 @@ public final class LanternClientSetup {
                         Component.translatable("message.etherloom.weaving.need_goggles").withStyle(ChatFormatting.GOLD),
                         true
                 );
+            } else if (Screen.hasShiftDown() || minecraft.player.isShiftKeyDown()) {
+                minecraft.getSoundManager().play(
+                        SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), 1.12f, 0.45f)
+                );
+                minecraft.setScreen(new WeaveVisionFilterScreen(null));
             } else {
                 boolean next = !EtherloomConfig.isWeaveVisionEnabled();
                 EtherloomConfig.setWeaveVisionEnabled(next);

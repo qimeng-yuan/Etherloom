@@ -5,6 +5,7 @@ import com.etherloom.modules.lantern.network.PedestalGuiSyncPayload;
 import com.etherloom.modules.lantern.network.SoulstoneCharmActivatePayload;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.client.LawShuttleScreen;
+import com.etherloom.modules.weaving.client.WeaveVisionFilterScreen;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
 import net.minecraft.client.Minecraft;
@@ -103,6 +104,13 @@ public final class LanternClientHandlers {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             mc.setScreen(new LawShuttleScreen(hand));
+        }
+    }
+
+    public static void openWeaveVisionScreen() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.setScreen(new WeaveVisionFilterScreen(null));
         }
     }
 }

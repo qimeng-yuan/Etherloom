@@ -26,6 +26,7 @@ public final class EtherloomConfig {
     private static final ModConfigSpec.ConfigValue<String> SKY_LAST_QUARTER_PRIORITY;
 
     private static final ModConfigSpec.BooleanValue WEAVE_VISION_ENABLED;
+    private static final ModConfigSpec.ConfigValue<Integer> WEAVE_VISION_MASK;
     private static final ModConfigSpec.BooleanValue WEAVE_VEIL_AFFECTS_OPS;
     private static final ModConfigSpec.BooleanValue WEAVE_HUD_ENABLED;
     private static final ModConfigSpec.ConfigValue<Integer> WEAVE_HUD_POS_X;
@@ -68,6 +69,7 @@ public final class EtherloomConfig {
 
         builder.push("weaving_vision");
         WEAVE_VISION_ENABLED = builder.define("goggles_enabled", true);
+        WEAVE_VISION_MASK = builder.define("visible_traits_mask", 4095, EtherloomConfig::isValidVisionMask);
         builder.pop();
 
         builder.push("weaving_veil");
@@ -101,6 +103,10 @@ public final class EtherloomConfig {
 
     private static boolean isValidScale(Object value) {
         return value instanceof Integer i && i >= 50 && i <= 200;
+    }
+
+    private static boolean isValidVisionMask(Object value) {
+        return value instanceof Integer i && i >= 0 && i <= 65535;
     }
 
     private static boolean isValidLastQuarterPriority(Object value) {
@@ -226,6 +232,18 @@ public final class EtherloomConfig {
     public static void setWeaveVisionEnabled(boolean enabled) {
         if (SPEC.isLoaded() && WEAVE_VISION_ENABLED.get() != enabled) {
             WEAVE_VISION_ENABLED.set(enabled);
+            SPEC.save();
+        }
+    }
+
+    public static int getWeaveVisionMask() {
+        return SPEC.isLoaded() ? Math.max(0, WEAVE_VISION_MASK.get()) : 4095;
+    }
+
+    public static void setWeaveVisionMask(int mask) {
+        int clamped = Math.max(0, mask & 65535);
+        if (SPEC.isLoaded() && WEAVE_VISION_MASK.get() != clamped) {
+            WEAVE_VISION_MASK.set(clamped);
             SPEC.save();
         }
     }

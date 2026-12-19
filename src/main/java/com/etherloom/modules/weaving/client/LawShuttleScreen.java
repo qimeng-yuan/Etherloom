@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public class LawShuttleScreen extends ThrottledScreen {
 
-    private static final float PANEL_W = 416.0f;
+    private static final float PANEL_W = 432.0f;
     private static final float HEADER_H = 30.0f;
     private static final float ISLAND_GAP = 6.0f;
     private static final float BODY_H = 278.0f;
@@ -447,8 +447,8 @@ public class LawShuttleScreen extends ThrottledScreen {
 
     private void renderControlsRow(GuiGraphics graphics, int mouseX, int mouseY, float dt, float x, float y, float w, float h) {
         float gap = 5.0f;
-        float brushW = 114.0f;
-        float overlayW = 114.0f;
+        float brushW = 94.0f;
+        float overlayW = 160.0f;
         float hudCardW = w - brushW - overlayW - gap * 2.0f;
 
         float lerp = 1.0f - (float) Math.exp(-15.0 * dt);
@@ -471,20 +471,67 @@ public class LawShuttleScreen extends ThrottledScreen {
                 }
         );
 
-        // Card 2: Weave Vision
-        renderCompactToggleCard(
-                graphics, mouseX, mouseY,
-                x + brushW + gap, y, overlayW, h,
-                0x06B6D4, showOverlay,
-                Component.translatable("gui.etherloom.weaving.toggle.overlay"),
-                Component.translatable("gui.etherloom.weaving.tip.overlay"),
-                overlaySwitchAnim,
-                () -> {
-                    showOverlay = !showOverlay;
-                    playUiClick(showOverlay ? 1.12f : 0.92f);
-                    syncConfigToServer();
-                }
-        );
+        // Card 2: Weave Vision toggle + Type Filter button
+        float ox = x + brushW + gap;
+        boolean ovHover = isHover(mouseX, mouseY, ox, y, overlayW, h);
+        float ovHovAmt = UiMotion.animateKey(tileAnims, "ctrl_ov_hov", ovHover ? 1.0f : 0.0f, 16.0f, dt);
+        SmoothVectorGui.drawBentoCard(graphics, ox, y, overlayW, h, 8.5f,
+                EtherloomTheme.bentoTileFillSmooth(0x06B6D4, overlaySwitchAnim, 0.0f, ovHovAmt),
+                EtherloomTheme.bentoTileBorderSmooth(0x06B6D4, overlaySwitchAnim, 0.0f, ovHovAmt));
+
+        int allMask = LawTrait.allTraitsBitMask();
+        int visCount = Integer.bitCount(EtherloomConfig.getWeaveVisionMask() & allMask);
+        int totalTraits = LawTrait.values().length;
+        String filterLbl = visCount < totalTraits
+                ? Component.translatable("gui.etherloom.weaving.btn.vision_filter_count", visCount, totalTraits).getString()
+                : Component.translatable("gui.etherloom.weaving.btn.vision_filter").getString();
+        float filterW = Math.max(40.0f, SmoothTextRenderer.measureWidth(filterLbl, FONT_TINY, true) + 12.0f);
+        float filterH = 16.5f;
+        float filterX = ox + overlayW - 6.0f - filterW;
+        float filterY = y + (h - filterH) * 0.5f;
+        boolean filterHover = isHover(mouseX, mouseY, filterX, filterY, filterW, filterH);
+        boolean isFiltered = visCount < totalTraits;
+        int fBg = filterHover ? 0xFF06B6D4
+                : (isFiltered ? EtherloomTheme.bentoBadgeFill(0x06B6D4, true) : EtherloomTheme.accentSoftFill());
+        int fBorder = filterHover ? 0xFF06B6D4 : EtherloomTheme.accentSoftBorder();
+        int fFg = filterHover ? 0xFFFFFFFF : EtherloomTheme.accentText();
+        SmoothVectorGui.drawRoundedCard(graphics, filterX, filterY, filterW, filterH, 8.25f, fBg, fBorder);
+        SmoothTextRenderer.drawCenteredString(graphics, filterLbl, filterX + filterW * 0.5f,
+                filterY + (filterH - SmoothTextRenderer.lineHeight(FONT_TINY)) * 0.5f,
+                FONT_TINY, true, fFg);
+        if (filterHover) {
+            queueTooltip(List.of(
+                    Component.translatable("gui.etherloom.weaving.vision_filter.title"),
+                    Component.translatable("gui.etherloom.weaving.tip.vision_filter")
+            ));
+        }
+        regions.add(new InteractiveRegion(filterX, filterY, filterW, filterH, () -> {
+            playUiClick(1.08f);
+            Minecraft.getInstance().setScreen(new WeaveVisionFilterScreen(this));
+        }, null));
+
+        float ovSwW = 24.0f;
+        float ovSwH = 13.0f;
+        float ovSwX = filterX - 5.0f - ovSwW;
+        float ovSwY = y + (h - ovSwH) * 0.5f;
+        drawIosSwitch(graphics, ovSwX, ovSwY, ovSwW, ovSwH, overlaySwitchAnim, 0xFF06B6D4);
+        regions.add(new InteractiveRegion(ovSwX - 2.0f, ovSwY - 2.0f, ovSwW + 4.0f, ovSwH + 4.0f, () -> {
+            showOverlay = !showOverlay;
+            playUiClick(showOverlay ? 1.12f : 0.92f);
+            syncConfigToServer();
+        }, null));
+
+        float ovTextW = Math.max(24.0f, ovSwX - (ox + 8.0f) - 4.0f);
+        String ovLbl = Component.translatable("gui.etherloom.weaving.toggle.overlay").getString();
+        SmoothTextRenderer.drawString(graphics, SmoothTextRenderer.trimToWidth(ovLbl, ovTextW, FONT_SMALL, true),
+                ox + 8.0f, y + (h - SmoothTextRenderer.lineHeight(FONT_SMALL)) * 0.5f,
+                FONT_SMALL, true, EtherloomTheme.textPrimary());
+        if (isHover(mouseX, mouseY, ox, y, ovSwX - ox, h)) {
+            queueTooltip(List.of(
+                    Component.translatable("gui.etherloom.weaving.toggle.overlay"),
+                    Component.translatable("gui.etherloom.weaving.tip.overlay")
+            ));
+        }
 
         // Card 3: Pointer HUD toggle + Drag Editor button
         float hx = x + brushW + overlayW + gap * 2.0f;
@@ -706,8 +753,27 @@ public class LawShuttleScreen extends ThrottledScreen {
                     starX + starD * 0.5f, starY + 2.2f, 6.8f, false,
                     pinned ? 0xFFF59E0B : (starHover ? EtherloomTheme.textSecondary() : EtherloomTheme.textMuted()));
 
+            // Clickable Vision Visibility Eye Badge beside Star Badge
+            int allVisionMask = LawTrait.allTraitsBitMask();
+            int curVisionMask = EtherloomConfig.getWeaveVisionMask() & allVisionMask;
+            boolean visShown = (curVisionMask & trait.bitMask()) != 0;
+            float eyeW = 14.0f;
+            float eyeH = 12.0f;
+            float eyeX = starX - 3.0f - eyeW;
+            float eyeY = starY;
+            boolean eyeHover = isHover(mouseX, mouseY, eyeX, eyeY, eyeW, eyeH);
+            int eyeBg = visShown
+                    ? EtherloomTheme.bentoBadgeFill(rgb, true)
+                    : (eyeHover ? EtherloomTheme.softBtnHover() : EtherloomTheme.softBtnFill());
+            int eyeBorder = visShown
+                    ? EtherloomTheme.bentoTileBorder(rgb, true, false, eyeHover)
+                    : EtherloomTheme.cardBorder();
+            SmoothVectorGui.drawRoundedCard(graphics, eyeX, eyeY, eyeW, eyeH, 4.5f, eyeBg, eyeBorder);
+            SmoothVectorGui.drawEyeIcon(graphics, eyeX + eyeW * 0.5f, eyeY + eyeH * 0.5f, 3.6f, visShown,
+                    visShown ? EtherloomTheme.bentoAccentText(rgb) : EtherloomTheme.textMuted());
+
             // Short summary on bottom-left
-            float shortMaxW = Math.max(24.0f, starX - (cx + 6.5f) - 3.0f);
+            float shortMaxW = Math.max(24.0f, eyeX - (cx + 6.5f) - 3.0f);
             SmoothTextRenderer.drawString(
                     graphics,
                     SmoothTextRenderer.trimToWidth(trait.shortName().getString(), shortMaxW, FONT_TINY, false),
@@ -739,7 +805,31 @@ public class LawShuttleScreen extends ThrottledScreen {
                 syncConfigToServer();
             };
 
-            if (starHover) {
+            Runnable toggleVision = () -> {
+                int bit = trait.bitMask();
+                int next = (EtherloomConfig.getWeaveVisionMask() & allVisionMask) ^ bit;
+                EtherloomConfig.setWeaveVisionMask(next);
+                playUiClick((next & bit) != 0 ? 1.15f : 0.88f);
+                invalidateGuiCache();
+            };
+
+            Runnable soloVision = () -> {
+                int bit = trait.bitMask();
+                int cur = EtherloomConfig.getWeaveVisionMask() & allVisionMask;
+                int next = (cur == bit) ? allVisionMask : bit;
+                EtherloomConfig.setWeaveVisionMask(next);
+                playUiClick(next == bit ? 1.24f : 1.02f);
+                invalidateGuiCache();
+            };
+
+            if (eyeHover) {
+                queueTooltip(List.of(
+                        Component.translatable(visShown
+                                ? "gui.etherloom.weaving.vision_filter.state_shown"
+                                : "gui.etherloom.weaving.vision_filter.state_hidden"),
+                        Component.translatable("gui.etherloom.weaving.vision_filter.card_actions")
+                ));
+            } else if (starHover) {
                 queueTooltip(List.of(
                         Component.translatable(pinned
                                 ? "gui.etherloom.weaving.tip.quick_pinned"
@@ -770,6 +860,9 @@ public class LawShuttleScreen extends ThrottledScreen {
                     syncConfigToServer();
                 }
             }, togglePin));
+
+            // Eye badge intercepts left-click (toggle visibility) & right-click (solo this law)
+            regions.add(new InteractiveRegion(eyeX, eyeY, eyeW, eyeH, toggleVision, soloVision));
 
             // Star badge overlay intercepts left-click directly to toggle pin
             regions.add(new InteractiveRegion(starX, starY, starD, starD, togglePin, togglePin));

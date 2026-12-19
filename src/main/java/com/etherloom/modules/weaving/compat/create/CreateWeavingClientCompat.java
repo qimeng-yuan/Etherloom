@@ -14,11 +14,11 @@ public final class CreateWeavingClientCompat {
     private CreateWeavingClientCompat() {
     }
 
-    public static boolean hasVisibleContraptionOverlays(Level level, Vec3 camPos, double maxDistSq) {
-        if (!CreateWeavingCompat.isLoaded() || level == null) {
+    public static boolean hasVisibleContraptionOverlays(Level level, Vec3 camPos, double maxDistSq, int visibleMask) {
+        if (!CreateWeavingCompat.isLoaded() || level == null || visibleMask == 0) {
             return false;
         }
-        return CreateWeavingClientBridge.hasVisibleContraptionOverlays(level, camPos, maxDistSq);
+        return CreateWeavingClientBridge.hasVisibleContraptionOverlays(level, camPos, maxDistSq, visibleMask);
     }
 
     public static boolean emitContraptionOverlayFaces(
@@ -26,12 +26,13 @@ public final class CreateWeavingClientCompat {
             BufferBuilder faceBuf,
             Vec3 camPos,
             float partialTicks,
-            double maxDistSq
+            double maxDistSq,
+            int visibleMask
     ) {
-        if (!CreateWeavingCompat.isLoaded() || level == null) {
+        if (!CreateWeavingCompat.isLoaded() || level == null || visibleMask == 0) {
             return false;
         }
-        return CreateWeavingClientBridge.emitContraptionOverlayFaces(level, faceBuf, camPos, partialTicks, maxDistSq);
+        return CreateWeavingClientBridge.emitContraptionOverlayFaces(level, faceBuf, camPos, partialTicks, maxDistSq, visibleMask);
     }
 
     public static void emitContraptionOverlayLines(
@@ -39,11 +40,12 @@ public final class CreateWeavingClientCompat {
             BufferBuilder lineBuf,
             Vec3 camPos,
             float partialTicks,
-            double maxDistSq
+            double maxDistSq,
+            int visibleMask
     ) {
-        if (!CreateWeavingCompat.isLoaded() || level == null) {
+        if (!CreateWeavingCompat.isLoaded() || level == null || visibleMask == 0) {
             return;
         }
-        CreateWeavingClientBridge.emitContraptionOverlayLines(level, lineBuf, camPos, partialTicks, maxDistSq);
+        CreateWeavingClientBridge.emitContraptionOverlayLines(level, lineBuf, camPos, partialTicks, maxDistSq, visibleMask);
     }
 }

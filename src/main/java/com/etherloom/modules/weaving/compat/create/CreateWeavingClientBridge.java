@@ -31,7 +31,10 @@ final class CreateWeavingClientBridge {
     private CreateWeavingClientBridge() {
     }
 
-    static boolean hasVisibleContraptionOverlays(Level level, Vec3 camPos, double maxDistSq) {
+    static boolean hasVisibleContraptionOverlays(Level level, Vec3 camPos, double maxDistSq, int visibleMask) {
+        if (visibleMask == 0) {
+            return false;
+        }
         Map<Integer, WeakReference<AbstractContraptionEntity>> loaded = ContraptionHandler.loadedContraptions.get(level);
         if (loaded == null || loaded.isEmpty()) {
             return false;
@@ -50,7 +53,7 @@ final class CreateWeavingClientBridge {
             if (bounds != null && bounds.inflate(maxDist).contains(camPos)) {
                 Player viewer = Minecraft.getInstance().player;
                 for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
-                    if (entry.getValue() != 0
+                    if ((entry.getValue() & visibleMask) != 0
                             && !LawWeaveManager.isClientContraptionHidden(viewer, carrier.etherloom$getVeilOwner(entry.getKey()))) {
                         return true;
                     }
@@ -65,8 +68,12 @@ final class CreateWeavingClientBridge {
             BufferBuilder faceBuf,
             Vec3 camPos,
             float partialTicks,
-            double maxDistSq
+            double maxDistSq,
+            int visibleMask
     ) {
+        if (visibleMask == 0) {
+            return false;
+        }
         Map<Integer, WeakReference<AbstractContraptionEntity>> loaded = ContraptionHandler.loadedContraptions.get(level);
         if (loaded == null || loaded.isEmpty()) {
             return false;
@@ -93,15 +100,15 @@ final class CreateWeavingClientBridge {
             Player viewer = Minecraft.getInstance().player;
             Matrix4f mat = buildContraptionCameraMatrix(pose, ce, camPos, partialTicks);
             for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
-                int mask = entry.getValue();
-                if (mask == 0) {
+                int filteredMask = entry.getValue() & visibleMask;
+                if (filteredMask == 0) {
                     continue;
                 }
                 BlockPos localPos = entry.getKey();
                 if (LawWeaveManager.isClientContraptionHidden(viewer, carrier.etherloom$getVeilOwner(localPos))) {
                     continue;
                 }
-                List<LawTrait> traits = LawTrait.fromMask(mask);
+                List<LawTrait> traits = LawTrait.fromMask(filteredMask);
                 if (traits.isEmpty()) {
                     continue;
                 }
@@ -122,8 +129,12 @@ final class CreateWeavingClientBridge {
             BufferBuilder lineBuf,
             Vec3 camPos,
             float partialTicks,
-            double maxDistSq
+            double maxDistSq,
+            int visibleMask
     ) {
+        if (visibleMask == 0) {
+            return;
+        }
         Map<Integer, WeakReference<AbstractContraptionEntity>> loaded = ContraptionHandler.loadedContraptions.get(level);
         if (loaded == null || loaded.isEmpty()) {
             return;
@@ -149,8 +160,8 @@ final class CreateWeavingClientBridge {
             Player viewer = Minecraft.getInstance().player;
             Matrix4f mat = buildContraptionCameraMatrix(pose, ce, camPos, partialTicks);
             for (Map.Entry<BlockPos, Integer> entry : carrier.etherloom$getLawMasks().entrySet()) {
-                int mask = entry.getValue();
-                if (mask == 0) {
+                int filteredMask = entry.getValue() & visibleMask;
+                if (filteredMask == 0) {
                     continue;
                 }
                 BlockPos localPos = entry.getKey();
@@ -158,7 +169,7 @@ final class CreateWeavingClientBridge {
                 if (LawWeaveManager.isClientContraptionHidden(viewer, veilOwner)) {
                     continue;
                 }
-                List<LawTrait> traits = LawTrait.fromMask(mask);
+                List<LawTrait> traits = LawTrait.fromMask(filteredMask);
                 if (traits.isEmpty()) {
                     continue;
                 }

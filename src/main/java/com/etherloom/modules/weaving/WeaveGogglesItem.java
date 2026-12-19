@@ -1,6 +1,7 @@
 package com.etherloom.modules.weaving;
 
 import com.etherloom.core.compat.AccessoryCompat;
+import com.etherloom.modules.lantern.client.LanternClientHandlers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -42,6 +43,12 @@ public class WeaveGogglesItem extends Item implements Equipable {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (player.isShiftKeyDown()) {
+            if (level.isClientSide()) {
+                LanternClientHandlers.openWeaveVisionScreen();
+            }
+            return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        }
         return swapWithEquipmentSlot(this, level, player, hand);
     }
 
@@ -64,6 +71,7 @@ public class WeaveGogglesItem extends Item implements Equipable {
         tooltip.add(Component.translatable("tooltip.etherloom.weave_goggles.desc").withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable(
                 "tooltip.etherloom.weave_goggles.key",
+                Component.keybind("key.etherloom.toggle_weave_vision").withStyle(ChatFormatting.YELLOW),
                 Component.keybind("key.etherloom.toggle_weave_vision").withStyle(ChatFormatting.YELLOW)
         ).withStyle(ChatFormatting.GRAY));
     }

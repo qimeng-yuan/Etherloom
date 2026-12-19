@@ -319,6 +319,48 @@ public final class SmoothVectorGui {
         endColorMesh(buf);
     }
 
+    /**
+     * Crisp anti-aliased vector Eye icon for Weave Vision visibility toggles (open eye or slashed hidden eye).
+     */
+    public static void drawEyeIcon(GuiGraphics graphics, float cx, float cy, float halfWidth, boolean open, int argb) {
+        if (((argb >>> 24) & 0xFF) == 0 || halfWidth <= 0.5f) {
+            return;
+        }
+        float t = Math.max(0.75f, pixelUnit() * 1.35f);
+        float halfH = halfWidth * 0.56f;
+        beginColorMesh(graphics);
+        Matrix4f mat = graphics.pose().last().pose();
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+        // Smooth almond eye contour (8 segments top + 8 segments bottom)
+        int segs = 8;
+        float prevTx = cx - halfWidth, prevTy = cy;
+        float prevBx = cx - halfWidth, prevBy = cy;
+        for (int i = 1; i <= segs; i++) {
+            float u = i / (float) segs;
+            float px = Mth.lerp(u, cx - halfWidth, cx + halfWidth);
+            float arch = (float) Math.sin(Math.PI * u) * halfH;
+            float ty = cy - arch;
+            float by = cy + arch;
+            appendLine(buf, mat, prevTx, prevTy, px, ty, t, argb);
+            appendLine(buf, mat, prevBx, prevBy, px, by, t, argb);
+            prevTx = px;
+            prevTy = ty;
+            prevBx = px;
+            prevBy = by;
+        }
+
+        // Pupil dot (filled when open, smaller muted center + diagonal slash when closed)
+        appendFillCircle(buf, mat, cx, cy, Math.max(0.95f, halfWidth * (open ? 0.34f : 0.24f)), argb);
+        if (!open) {
+            appendLine(buf, mat,
+                    cx - halfWidth * 0.82f, cy + halfH * 1.05f,
+                    cx + halfWidth * 0.82f, cy - halfH * 1.05f,
+                    t * 1.15f, argb);
+        }
+        endColorMesh(buf);
+    }
+
     // ==================== FROSTED ACRYLIC GLASS & BENTO PRIMITIVES ====================
 
     /**

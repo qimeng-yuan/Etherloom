@@ -83,14 +83,20 @@ public final class LawWeaveOverlayRenderer {
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
 
-        // Collect nearby woven blocks within 24 blocks
+        int visibleMask = EtherloomConfig.getWeaveVisionMask() & LawTrait.allTraitsBitMask();
+
+        // Collect nearby woven blocks within 24 blocks matching selected vision types
         List<WovenVisual> wovenVisuals = new ArrayList<>();
-        if (showNearbyWoven) {
+        if (showNearbyWoven && visibleMask != 0) {
             Map<Long, Integer> snapshot = LawWeaveManager.getClientCacheSnapshot();
             if (!snapshot.isEmpty()) {
                 for (Map.Entry<Long, Integer> entry : snapshot.entrySet()) {
                     int mask = entry.getValue();
                     if (mask == 0 || LawWeaveManager.isClientHidden(entry.getKey())) {
+                        continue;
+                    }
+                    int filteredMask = mask & visibleMask;
+                    if (filteredMask == 0) {
                         continue;
                     }
                     BlockPos pos = BlockPos.of(entry.getKey());
@@ -100,7 +106,7 @@ public final class LawWeaveOverlayRenderer {
                     if (!level.isLoaded(pos)) {
                         continue;
                     }
-                    List<LawTrait> traits = LawTrait.fromMask(mask);
+                    List<LawTrait> traits = LawTrait.fromMask(filteredMask);
                     if (!traits.isEmpty()) {
                         boolean veiledVisible = LawWeaveManager.isClientVeiledVisible(entry.getKey());
                         wovenVisuals.add(new WovenVisual(pos, traits, veiledVisible));
@@ -136,14 +142,15 @@ public final class LawWeaveOverlayRenderer {
         }
 
         boolean hasContraptionVisuals = showNearbyWoven
+                && visibleMask != 0
                 && CreateWeavingCompat.isLoaded()
-                && CreateWeavingClientCompat.hasVisibleContraptionOverlays(level, camPos, MAX_OVERLAY_DIST_SQ);
+                && CreateWeavingClientCompat.hasVisibleContraptionOverlays(level, camPos, MAX_OVERLAY_DIST_SQ, visibleMask);
 
         if (wovenVisuals.isEmpty() && previewTargets.isEmpty() && !hasContraptionVisuals) {
             return;
         }
 
-        renderBatched(event, level, camPos, wovenVisuals, previewTargets, previewRgb, hasContraptionVisuals);
+        renderBatched(event, level, camPos, wovenVisuals, previewTargets, previewRgb, hasContraptionVisuals, visibleMask);
     }
 
     private static void renderBatched(
@@ -153,7 +160,8 @@ public final class LawWeaveOverlayRenderer {
             List<WovenVisual> wovenVisuals,
             List<BlockPos> previewTargets,
             int previewRgb,
-            boolean hasContraptionVisuals
+            boolean hasContraptionVisuals,
+            int visibleMask
     ) {
         float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         Matrix4fStack mvStack = RenderSystem.getModelViewStack();
@@ -191,7 +199,7 @@ public final class LawWeaveOverlayRenderer {
             }
             if (hasContraptionVisuals) {
                 hasFaces |= CreateWeavingClientCompat.emitContraptionOverlayFaces(
-                        level, faceBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ
+                        level, faceBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ, visibleMask
                 );
             }
 
@@ -221,7 +229,7 @@ public final class LawWeaveOverlayRenderer {
             }
             if (hasContraptionVisuals) {
                 CreateWeavingClientCompat.emitContraptionOverlayLines(
-                        level, lineBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ
+                        level, lineBuf, camPos, partialTicks, MAX_OVERLAY_DIST_SQ, visibleMask
                 );
             }
 
