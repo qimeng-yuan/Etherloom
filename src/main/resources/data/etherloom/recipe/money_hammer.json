@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "etherloom:fake_emerald_block"
+    },
+    "E": {
+      "item": "minecraft:emerald"
+    }
+  },
+  "pattern": [
+    "BBB",
+    " E ",
+    " E "
+  ],
+  "result": {
+    "count": 1,
+    "id": "etherloom:money_hammer"
+  }
+}

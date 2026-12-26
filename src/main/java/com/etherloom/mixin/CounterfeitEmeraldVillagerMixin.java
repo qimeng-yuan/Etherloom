@@ -35,6 +35,11 @@ public abstract class CounterfeitEmeraldVillagerMixin implements VillagerPriceRe
         CounterfeitEmeraldTradeHandler.applyPersistentPricePenalty((Villager) (Object) this, player);
     }
 
+    @Inject(method = "updateTrades", at = @At("TAIL"))
+    private void etherloom$applyMoneyHammerStockLimitOnLevelUp(CallbackInfo ci) {
+        CounterfeitEmeraldTradeHandler.onVillagerTradesUpdated((Villager) (Object) this);
+    }
+
     @Override
     public void etherloom$refreshPricesAndSync(ServerPlayer player) {
         this.resetSpecialPrices();

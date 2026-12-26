@@ -22,6 +22,7 @@ public final class WeavingModule implements ModModule {
     @Override
     public void register(IEventBus modEventBus) {
         WeavingComponents.register(modEventBus);
+        WeavingBlocks.register(modEventBus);
         WeavingItems.register(modEventBus);
         WeavingRecipes.register(modEventBus);
     }
@@ -29,6 +30,7 @@ public final class WeavingModule implements ModModule {
     @Override
     public void registerGameEvents(IEventBus gameEventBus) {
         LawWeaveManager.registerGameEvents(gameEventBus);
+        CounterfeitEmeraldTradeHandler.registerGameEvents(gameEventBus);
     }
 
     @Override
@@ -53,7 +55,9 @@ public final class WeavingModule implements ModModule {
                 WeavingItems.FIREPROOF_LAW_THREAD,
                 WeavingItems.UPDRAFT_LAW_THREAD,
                 WeavingItems.EMERALD_LAW_THREAD,
-                WeavingItems.FAKE_EMERALD
+                WeavingItems.FAKE_EMERALD,
+                WeavingItems.FAKE_EMERALD_BLOCK,
+                WeavingItems.MONEY_HAMMER
         );
     }
 }

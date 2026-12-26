@@ -1,6 +1,7 @@
 package com.etherloom.modules.weaving;
 
 import com.etherloom.core.ModConstants;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.bus.api.IEventBus;
@@ -102,6 +103,16 @@ public final class WeavingItems {
     public static final DeferredItem<FakeEmeraldItem> FAKE_EMERALD = ITEMS.register(
             "fake_emerald",
             () -> new FakeEmeraldItem(new Item.Properties().stacksTo(64).rarity(Rarity.COMMON))
+    );
+
+    public static final DeferredItem<BlockItem> FAKE_EMERALD_BLOCK = ITEMS.register(
+            "fake_emerald_block",
+            () -> new BlockItem(WeavingBlocks.FAKE_EMERALD_BLOCK.get(), new Item.Properties().rarity(Rarity.COMMON))
+    );
+
+    public static final DeferredItem<MoneyHammerItem> MONEY_HAMMER = ITEMS.register(
+            "money_hammer",
+            () -> new MoneyHammerItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE))
     );
 
     private WeavingItems() {

@@ -15,6 +15,7 @@
     "LawWeaveFallingBlockEntityMixin",
     "LawWeaveLevelChunkMixin",
     "CounterfeitEmeraldItemCostMixin",
+    "CounterfeitEmeraldMerchantOfferMixin",
     "CounterfeitEmeraldMerchantResultSlotMixin",
     "CounterfeitEmeraldVillagerMixin",
     "compat.create.CreateContraptionMixin",
