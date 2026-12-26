@@ -35,6 +35,9 @@ public final class EtherloomConfig {
 
     private static final ModConfigSpec.ConfigValue<String> GUI_THEME_MODE;
 
+    private static final ModConfigSpec.ConfigValue<Double> FAKE_EMERALD_DETECTION_CHANCE;
+    private static final ModConfigSpec.ConfigValue<Double> MONEY_HAMMER_DISCOUNT_CHANCE;
+
     public static final String PRIORITY_COMPRESSED_FIRST = "compressed_first";
     public static final String PRIORITY_FEATHER_FIRST = "feather_first";
 
@@ -49,7 +52,9 @@ public final class EtherloomConfig {
             int lv2,
             int lv3,
             int lv4,
-            boolean amethystDetectUpgradeOres
+            boolean amethystDetectUpgradeOres,
+            double fakeEmeraldDetectionChance,
+            double moneyHammerDiscountChance
     ) {
     }
 
@@ -98,6 +103,11 @@ public final class EtherloomConfig {
         GUI_THEME_MODE = builder.define("mode", GUI_THEME_AUTO, EtherloomConfig::isValidGuiThemeMode);
         builder.pop();
 
+        builder.push("fake_emerald");
+        FAKE_EMERALD_DETECTION_CHANCE = builder.define("detection_chance", 3.0, EtherloomConfig::isValidChancePercent);
+        MONEY_HAMMER_DISCOUNT_CHANCE = builder.define("money_hammer_discount_chance", 50.0, EtherloomConfig::isValidChancePercent);
+        builder.pop();
+
         SPEC = builder.build();
     }
 
@@ -130,19 +140,30 @@ public final class EtherloomConfig {
                 && (GUI_THEME_AUTO.equals(s) || GUI_THEME_DAY.equals(s) || GUI_THEME_NIGHT.equals(s));
     }
 
+    private static boolean isValidChancePercent(Object value) {
+        return value instanceof Number n
+                && Double.isFinite(n.doubleValue())
+                && n.doubleValue() >= 0.0
+                && n.doubleValue() <= 100.0;
+    }
+
     public static void applyRemoteServerSync(
             int lv1,
             int lv2,
             int lv3,
             int lv4,
-            boolean amethystDetectUpgradeOres
+            boolean amethystDetectUpgradeOres,
+            double fakeEmeraldDetectionChance,
+            double moneyHammerDiscountChance
     ) {
         remoteServerSnapshot = new RemoteServerSnapshot(
                 Mth.clamp(lv1, 1, 6400),
                 Mth.clamp(lv2, 1, 6400),
                 Mth.clamp(lv3, 1, 6400),
                 Mth.clamp(lv4, 1, 6400),
-                amethystDetectUpgradeOres
+                amethystDetectUpgradeOres,
+                clampChancePercent(fakeEmeraldDetectionChance),
+                clampChancePercent(moneyHammerDiscountChance)
         );
     }
 
@@ -433,6 +454,88 @@ public final class EtherloomConfig {
         return next;
     }
 
+    private static double clampChancePercent(double value) {
+        if (!Double.isFinite(value)) {
+            return 0.0;
+        }
+        double clamped = Math.max(0.0, Math.min(100.0, value));
+        return Math.round(clamped * 100.0) / 100.0;
+    }
+
+    public static String formatPercent(double percent) {
+        double rounded = clampChancePercent(percent);
+        long whole = Math.round(rounded);
+        if (Math.abs(rounded - whole) < 1.0e-6) {
+            return Long.toString(whole);
+        }
+        String text = String.format(java.util.Locale.ROOT, "%.2f", rounded);
+        while (text.endsWith("0")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        if (text.endsWith(".")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text;
+    }
+
+    public static double getFakeEmeraldDetectionChancePercent() {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return remote.fakeEmeraldDetectionChance();
+        }
+        if (!SPEC.isLoaded()) {
+            return 3.0;
+        }
+        Number val = FAKE_EMERALD_DETECTION_CHANCE.get();
+        return val != null ? clampChancePercent(val.doubleValue()) : 3.0;
+    }
+
+    public static float getFakeEmeraldDetectionChance() {
+        return (float) (getFakeEmeraldDetectionChancePercent() / 100.0);
+    }
+
+    public static void setFakeEmeraldDetectionChancePercent(double percent) {
+        double clamped = clampChancePercent(percent);
+        if (SPEC.isLoaded()) {
+            Number cur = FAKE_EMERALD_DETECTION_CHANCE.get();
+            if (cur == null || Math.abs(cur.doubleValue() - clamped) > 1.0e-6) {
+                FAKE_EMERALD_DETECTION_CHANCE.set(clamped);
+                SPEC.save();
+            }
+        }
+    }
+
+    public static double getMoneyHammerDiscountChancePercent() {
+        RemoteServerSnapshot remote = remoteServerSnapshot;
+        if (remote != null) {
+            return remote.moneyHammerDiscountChance();
+        }
+        if (!SPEC.isLoaded()) {
+            return 50.0;
+        }
+        Number val = MONEY_HAMMER_DISCOUNT_CHANCE.get();
+        return val != null ? clampChancePercent(val.doubleValue()) : 50.0;
+    }
+
+    public static double getMoneyHammerSurgeChancePercent() {
+        return clampChancePercent(100.0 - getMoneyHammerDiscountChancePercent());
+    }
+
+    public static float getMoneyHammerDiscountChance() {
+        return (float) (getMoneyHammerDiscountChancePercent() / 100.0);
+    }
+
+    public static void setMoneyHammerDiscountChancePercent(double percent) {
+        double clamped = clampChancePercent(percent);
+        if (SPEC.isLoaded()) {
+            Number cur = MONEY_HAMMER_DISCOUNT_CHANCE.get();
+            if (cur == null || Math.abs(cur.doubleValue() - clamped) > 1.0e-6) {
+                MONEY_HAMMER_DISCOUNT_CHANCE.set(clamped);
+                SPEC.save();
+            }
+        }
+    }
+
     public static void resetServerGameplayConfigs() {
         if (!SPEC.isLoaded()) {
             return;
@@ -443,6 +546,8 @@ public final class EtherloomConfig {
         UPGRADE_COST_LV4.set(32);
         DEV_AMETHYST_DETECT_UPGRADE_ORES.set(false);
         WEAVE_VEIL_AFFECTS_OPS.set(false);
+        FAKE_EMERALD_DETECTION_CHANCE.set(3.0);
+        MONEY_HAMMER_DISCOUNT_CHANCE.set(50.0);
         SPEC.save();
     }
 }

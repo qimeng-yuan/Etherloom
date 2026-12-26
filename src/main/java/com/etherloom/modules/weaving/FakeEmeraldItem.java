@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.config.EtherloomConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -21,7 +22,8 @@ public class FakeEmeraldItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        String detectPct = EtherloomConfig.formatPercent(EtherloomConfig.getFakeEmeraldDetectionChancePercent());
         tooltip.add(Component.translatable("tooltip.etherloom.fake_emerald.desc").withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.translatable("tooltip.etherloom.fake_emerald.risk").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("tooltip.etherloom.fake_emerald.risk", detectPct).withStyle(ChatFormatting.GOLD));
     }
 }

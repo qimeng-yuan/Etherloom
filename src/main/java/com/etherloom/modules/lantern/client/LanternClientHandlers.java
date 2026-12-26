@@ -127,7 +127,9 @@ public final class LanternClientHandlers {
                 payload.upgradeCostLv2(),
                 payload.upgradeCostLv3(),
                 payload.upgradeCostLv4(),
-                payload.amethystDetectUpgradeOres()
+                payload.amethystDetectUpgradeOres(),
+                payload.fakeEmeraldDetectionChance(),
+                payload.moneyHammerDiscountChance()
         );
     }
 }

@@ -5,6 +5,7 @@ import com.etherloom.core.network.ServerConfigSyncPayload;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -88,6 +89,20 @@ public final class EtherloomCommands {
                                         .executes(ctx -> setAmethystUpgradeOres(
                                                 ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "enabled")
+                                        ))))
+                        .then(Commands.literal("fakeEmeraldDetectChance")
+                                .executes(ctx -> queryFakeEmeraldDetectChance(ctx.getSource()))
+                                .then(Commands.argument("percent", DoubleArgumentType.doubleArg(0.0, 100.0))
+                                        .executes(ctx -> setFakeEmeraldDetectChance(
+                                                ctx.getSource(),
+                                                DoubleArgumentType.getDouble(ctx, "percent")
+                                        ))))
+                        .then(Commands.literal("moneyHammerDiscountChance")
+                                .executes(ctx -> queryMoneyHammerDiscountChance(ctx.getSource()))
+                                .then(Commands.argument("percent", DoubleArgumentType.doubleArg(0.0, 100.0))
+                                        .executes(ctx -> setMoneyHammerDiscountChance(
+                                                ctx.getSource(),
+                                                DoubleArgumentType.getDouble(ctx, "percent")
                                         )))))
         );
     }
@@ -109,6 +124,15 @@ public final class EtherloomCommands {
         source.sendSuccess(() -> Component.translatable(
                 "command.etherloom.config.list.amethyst_ores",
                 boolLabel(EtherloomConfig.isAmethystDetectUpgradeOres())
+        ).withStyle(ChatFormatting.AQUA), false);
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.list.fake_emerald_detect",
+                EtherloomConfig.formatPercent(EtherloomConfig.getFakeEmeraldDetectionChancePercent())
+        ).withStyle(ChatFormatting.AQUA), false);
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.list.money_hammer_chance",
+                EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerDiscountChancePercent()),
+                EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerSurgeChancePercent())
         ).withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
@@ -205,6 +229,50 @@ public final class EtherloomCommands {
         source.sendSuccess(() -> Component.translatable(
                 "command.etherloom.config.amethyst_ores.set",
                 boolLabel(enabled)
+        ).withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int queryFakeEmeraldDetectChance(CommandSourceStack source) {
+        double pct = EtherloomConfig.getFakeEmeraldDetectionChancePercent();
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.fake_emerald_detect.current",
+                EtherloomConfig.formatPercent(pct)
+        ).withStyle(ChatFormatting.AQUA), false);
+        return (int) Math.round(pct);
+    }
+
+    private static int setFakeEmeraldDetectChance(CommandSourceStack source, double percent) {
+        EtherloomConfig.setFakeEmeraldDetectionChancePercent(percent);
+        syncServerConfig(source.getServer());
+        String formatted = EtherloomConfig.formatPercent(EtherloomConfig.getFakeEmeraldDetectionChancePercent());
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.fake_emerald_detect.set",
+                formatted
+        ).withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    private static int queryMoneyHammerDiscountChance(CommandSourceStack source) {
+        double discount = EtherloomConfig.getMoneyHammerDiscountChancePercent();
+        double surge = EtherloomConfig.getMoneyHammerSurgeChancePercent();
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.money_hammer_chance.current",
+                EtherloomConfig.formatPercent(discount),
+                EtherloomConfig.formatPercent(surge)
+        ).withStyle(ChatFormatting.AQUA), false);
+        return (int) Math.round(discount);
+    }
+
+    private static int setMoneyHammerDiscountChance(CommandSourceStack source, double percent) {
+        EtherloomConfig.setMoneyHammerDiscountChancePercent(percent);
+        syncServerConfig(source.getServer());
+        String discount = EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerDiscountChancePercent());
+        String surge = EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerSurgeChancePercent());
+        source.sendSuccess(() -> Component.translatable(
+                "command.etherloom.config.money_hammer_chance.set",
+                discount,
+                surge
         ).withStyle(ChatFormatting.GREEN), true);
         return 1;
     }

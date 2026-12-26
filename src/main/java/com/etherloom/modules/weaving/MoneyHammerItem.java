@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.config.EtherloomConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -23,8 +24,10 @@ public class MoneyHammerItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        String discountPct = EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerDiscountChancePercent());
+        String surgePct = EtherloomConfig.formatPercent(EtherloomConfig.getMoneyHammerSurgeChancePercent());
         tooltip.add(Component.translatable("tooltip.etherloom.money_hammer.desc").withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.translatable("tooltip.etherloom.money_hammer.gamble").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("tooltip.etherloom.money_hammer.gamble", discountPct, surgePct).withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.etherloom.money_hammer.limit").withStyle(ChatFormatting.GRAY));
     }
 }

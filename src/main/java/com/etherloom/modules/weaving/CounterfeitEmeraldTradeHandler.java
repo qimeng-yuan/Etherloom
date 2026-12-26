@@ -1,6 +1,7 @@
 package com.etherloom.modules.weaving;
 
 import com.etherloom.core.advancement.EtherloomTriggers;
+import com.etherloom.core.config.EtherloomConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -32,11 +33,11 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
  */
 public final class CounterfeitEmeraldTradeHandler {
 
-    public static final float DETECTION_CHANCE = 0.03F;
     private static final float TRADE_LIMIT_KEEP_RATIO = 0.70F;
 
     private static final String CAUGHT_MAP_TAG = "EtherloomFakeEmeraldCaught";
     private static final String HAMMER_USED_TAG = "EtherloomMoneyHammerUsed";
+    private static final String HAMMER_STOCK_NERFED_TAG = "EtherloomMoneyHammerStockNerfed";
     private static final String HAMMER_PRICE_MODE_MAP_TAG = "EtherloomMoneyHammerPriceMode";
     private static final String HAMMER_SCALED_OFFERS_TAG = "EtherloomMoneyHammerScaledOffers";
 
@@ -116,10 +117,15 @@ public final class CounterfeitEmeraldTradeHandler {
         CompoundTag data = merchant.getPersistentData();
         data.putBoolean(HAMMER_USED_TAG, true);
 
-        // Permanently reduce daily trade stock by 30% on all existing (and future level-up) offers
-        applyTradeLimitReduction(merchant);
+        float discountChance = EtherloomConfig.getMoneyHammerDiscountChance();
+        boolean lucky = discountChance >= 1.0F
+                || (discountChance > 0.0F && player.getRandom().nextFloat() < discountChance);
 
-        boolean lucky = player.getRandom().nextBoolean();
+        // -30% daily trade stock penalty applies ONLY on the 1.5x price surge outcome
+        if (!lucky) {
+            data.putBoolean(HAMMER_STOCK_NERFED_TAG, true);
+            applyTradeLimitReduction(merchant);
+        }
 
         if (merchant instanceof Villager villager) {
             if (lucky) {
@@ -225,7 +231,9 @@ public final class CounterfeitEmeraldTradeHandler {
             return;
         }
         EtherloomTriggers.award(serverPlayer, EtherloomTriggers.FAKE_EMERALD_TRADE);
-        if (serverPlayer.getRandom().nextFloat() >= DETECTION_CHANCE) {
+        float detectionChance = EtherloomConfig.getFakeEmeraldDetectionChance();
+        if (detectionChance <= 0.0F
+                || (detectionChance < 1.0F && serverPlayer.getRandom().nextFloat() >= detectionChance)) {
             return;
         }
         EtherloomTriggers.award(serverPlayer, EtherloomTriggers.FAKE_EMERALD_CAUGHT);
@@ -304,7 +312,7 @@ public final class CounterfeitEmeraldTradeHandler {
      * villager already hit by "Money? Money!" also receive the 30% daily stock reduction once.
      */
     public static void onVillagerTradesUpdated(Villager villager) {
-        if (isMoneyHammerUsed(villager)) {
+        if (villager.getPersistentData().getBoolean(HAMMER_STOCK_NERFED_TAG)) {
             applyTradeLimitReduction(villager);
         }
     }
