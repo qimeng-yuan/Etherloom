@@ -799,5 +799,9 @@
   "advancement.etherloom.money_hammer_lucky.title": "Art of the Deal",
   "advancement.etherloom.money_hammer_lucky.desc": "Crit a price-doubled merchant with Money? Money! and trigger the discount to halve original prices",
   "advancement.etherloom.money_hammer_unlucky.title": "Paying Extra for That",
-  "advancement.etherloom.money_hammer_unlucky.desc": "Crit a price-doubled merchant with Money? Money! and trigger the 1.5x markup with -30% daily stock"
+  "advancement.etherloom.money_hammer_unlucky.desc": "Crit a price-doubled merchant with Money? Money! and trigger the 1.5x markup with -30% daily stock",
+  "advancement.etherloom.money_hammer_kill_lucky.title": "Biting the Hand",
+  "advancement.etherloom.money_hammer_kill_lucky.desc": "Finish off a merchant with Money? Money! even after they halved their prices",
+  "advancement.etherloom.money_hammer_kill_surge.title": "Out of Business",
+  "advancement.etherloom.money_hammer_kill_surge.desc": "Finish off a merchant with Money? Money! after they hiked their prices by 1.5x"
 }

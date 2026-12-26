@@ -47,6 +47,8 @@ public final class EtherloomTriggers {
     public static final String FAKE_EMERALD_CAUGHT = "fake_emerald_caught";
     public static final String MONEY_HAMMER_LUCKY = "money_hammer_lucky";
     public static final String MONEY_HAMMER_UNLUCKY = "money_hammer_unlucky";
+    public static final String MONEY_HAMMER_KILL_LUCKY = "money_hammer_kill_lucky";
+    public static final String MONEY_HAMMER_KILL_SURGE = "money_hammer_kill_surge";
 
     public static final DeferredRegister<CriterionTrigger<?>> TRIGGERS =
             DeferredRegister.create(Registries.TRIGGER_TYPE, ModConstants.MOD_ID);

@@ -799,5 +799,9 @@
   "advancement.etherloom.money_hammer_lucky.title": "商道酬勤",
   "advancement.etherloom.money_hammer_lucky.desc": "用「钱？钱！」暴击涨价商人，成功触发降价将价格腰斩至原价一半",
   "advancement.etherloom.money_hammer_unlucky.title": "越砸越贵",
-  "advancement.etherloom.money_hammer_unlucky.desc": "用「钱？钱！」暴击涨价商人，触发提价使价格再翻 1.5 倍且每日可交易次数下降 30%"
+  "advancement.etherloom.money_hammer_unlucky.desc": "用「钱？钱！」暴击涨价商人，触发提价使价格再翻 1.5 倍且每日可交易次数下降 30%",
+  "advancement.etherloom.money_hammer_kill_lucky.title": "过河拆桥",
+  "advancement.etherloom.money_hammer_kill_lucky.desc": "在触发「钱？钱！」降价一半后，依然用「钱？钱！」亲手终结该商人",
+  "advancement.etherloom.money_hammer_kill_surge.title": "黑店倒闭",
+  "advancement.etherloom.money_hammer_kill_surge.desc": "在触发「钱？钱！」提价 1.5 倍后，用「钱？钱！」亲手终结该商人"
 }

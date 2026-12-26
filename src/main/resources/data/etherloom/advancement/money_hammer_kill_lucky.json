@@ -1,0 +1,26 @@
+{
+  "parent": "etherloom:money_hammer_lucky",
+  "display": {
+    "icon": {
+      "id": "etherloom:money_hammer"
+    },
+    "title": {
+      "translate": "advancement.etherloom.money_hammer_kill_lucky.title"
+    },
+    "description": {
+      "translate": "advancement.etherloom.money_hammer_kill_lucky.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "etherloom:action",
+      "conditions": {
+        "action": "money_hammer_kill_lucky"
+      }
+    }
+  }
+}

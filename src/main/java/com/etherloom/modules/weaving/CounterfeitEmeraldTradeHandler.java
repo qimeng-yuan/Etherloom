@@ -23,6 +23,7 @@ import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 
 /**
@@ -38,6 +39,7 @@ public final class CounterfeitEmeraldTradeHandler {
     private static final String CAUGHT_MAP_TAG = "EtherloomFakeEmeraldCaught";
     private static final String HAMMER_USED_TAG = "EtherloomMoneyHammerUsed";
     private static final String HAMMER_STOCK_NERFED_TAG = "EtherloomMoneyHammerStockNerfed";
+    private static final String HAMMER_LAST_OUTCOME_TAG = "EtherloomMoneyHammerOutcome";
     private static final String HAMMER_PRICE_MODE_MAP_TAG = "EtherloomMoneyHammerPriceMode";
     private static final String HAMMER_SCALED_OFFERS_TAG = "EtherloomMoneyHammerScaledOffers";
 
@@ -50,6 +52,33 @@ public final class CounterfeitEmeraldTradeHandler {
 
     public static void registerGameEvents(IEventBus gameEventBus) {
         gameEventBus.addListener(CounterfeitEmeraldTradeHandler::onAttackEntity);
+        gameEventBus.addListener(CounterfeitEmeraldTradeHandler::onMerchantDeath);
+    }
+
+    private static void onMerchantDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof AbstractVillager merchant)) {
+            return;
+        }
+        if (merchant.level().isClientSide() || !isMoneyHammerUsed(merchant)) {
+            return;
+        }
+        if (!(event.getSource().getEntity() instanceof ServerPlayer killer)
+                || event.getSource().getDirectEntity() != killer) {
+            return;
+        }
+        if (!killer.getMainHandItem().is(WeavingItems.MONEY_HAMMER.get())) {
+            return;
+        }
+
+        int outcome = getHammerPriceMode(merchant, killer);
+        if (outcome == HAMMER_MODE_NONE) {
+            outcome = merchant.getPersistentData().getInt(HAMMER_LAST_OUTCOME_TAG);
+        }
+        if (outcome == HAMMER_MODE_HALF) {
+            EtherloomTriggers.award(killer, EtherloomTriggers.MONEY_HAMMER_KILL_LUCKY);
+        } else if (outcome == HAMMER_MODE_SURGE) {
+            EtherloomTriggers.award(killer, EtherloomTriggers.MONEY_HAMMER_KILL_SURGE);
+        }
     }
 
     private static void onAttackEntity(AttackEntityEvent event) {
@@ -63,17 +92,13 @@ public final class CounterfeitEmeraldTradeHandler {
             return;
         }
 
-        // Prevent harming, killing, angering gossip, or triggering Iron Golems when using Money? Money!
-        event.setCanceled(true);
-
+        // Once Money? Money! has already been used on this merchant, allow normal lethal attacks with +6 damage
         if (isMoneyHammerUsed(merchant)) {
-            serverPlayer.displayClientMessage(
-                    Component.translatable("message.etherloom.weaving.money_hammer_already_used")
-                            .withStyle(ChatFormatting.GOLD),
-                    true
-            );
             return;
         }
+
+        // Prevent harming, killing, angering gossip, or triggering Iron Golems before/during the gamble hit
+        event.setCanceled(true);
 
         int caughtCount = getCaughtCount(merchant, serverPlayer);
         if (caughtCount <= 0) {
@@ -120,6 +145,7 @@ public final class CounterfeitEmeraldTradeHandler {
         float discountChance = EtherloomConfig.getMoneyHammerDiscountChance();
         boolean lucky = discountChance >= 1.0F
                 || (discountChance > 0.0F && player.getRandom().nextFloat() < discountChance);
+        data.putInt(HAMMER_LAST_OUTCOME_TAG, lucky ? HAMMER_MODE_HALF : HAMMER_MODE_SURGE);
 
         // -30% daily trade stock penalty applies ONLY on the 1.5x price surge outcome
         if (!lucky) {
