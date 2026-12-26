@@ -113,7 +113,7 @@ public final class WeavingItems {
     public static final DeferredItem<MoneyHammerItem> MONEY_HAMMER = ITEMS.register(
             "money_hammer",
             () -> new MoneyHammerItem(new Item.Properties()
-                    .stacksTo(1)
+                    .durability(10)
                     .rarity(Rarity.RARE)
                     .attributes(MoneyHammerItem.createAttributes()))
     );

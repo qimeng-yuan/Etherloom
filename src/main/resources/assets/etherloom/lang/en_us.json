@@ -584,7 +584,7 @@
   "tooltip.etherloom.emerald_law_thread_craft": "Craft with a Law Shuttle and any item to make a Fake Emerald, costing 1 durability",
   "tooltip.etherloom.fake_emerald.desc": "Accepted by Villagers and Wandering Traders as Emerald payment",
   "tooltip.etherloom.fake_emerald.risk": "%s%% chance per trade to be discovered, doubling that merchant's prices",
-  "tooltip.etherloom.money_hammer.desc": "Land a critical hit on a price-doubled merchant to consume and trigger",
+  "tooltip.etherloom.money_hammer.desc": "Land a critical hit on a price-doubled merchant, costing 2 durability to trigger",
   "tooltip.etherloom.money_hammer.gamble": "%s%% chance to halve original prices · %s%% chance for 1.5x markup and -30%% daily stock",
   "tooltip.etherloom.money_hammer.limit": "Usable once per merchant",
   "tooltip.etherloom.law_shuttle_mode": "Mode: %s",

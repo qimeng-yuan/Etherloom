@@ -584,7 +584,7 @@
   "tooltip.etherloom.emerald_law_thread_craft": "与织法梭及任意物品在工作台合成假绿宝石，消耗 1 点耐久",
   "tooltip.etherloom.fake_emerald.desc": "可用于村民与流浪商人交易，替代绿宝石支付",
   "tooltip.etherloom.fake_emerald.risk": "每次交易有 %s%% 概率被识破，导致该商人交易价格翻倍",
-  "tooltip.etherloom.money_hammer.desc": "对因假绿宝石而涨价的商人发动暴击后消耗生效",
+  "tooltip.etherloom.money_hammer.desc": "对因假绿宝石而涨价的商人发动暴击后消耗 2 点耐久生效",
   "tooltip.etherloom.money_hammer.gamble": "%s%% 概率降为原价的 50%% · %s%% 概率再翻 1.5 倍且每日可交易次数下降 30%%",
   "tooltip.etherloom.money_hammer.limit": "每个交易对象仅可使用一次",
   "tooltip.etherloom.law_shuttle_mode": "当前模式：%s",

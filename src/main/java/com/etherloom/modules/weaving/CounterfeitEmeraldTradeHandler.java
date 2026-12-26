@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -136,7 +137,7 @@ public final class CounterfeitEmeraldTradeHandler {
     private static void executeMoneyHammerCrit(ServerPlayer player, AbstractVillager merchant, ItemStack hammerStack) {
         player.resetAttackStrengthTicker();
         if (!player.isCreative()) {
-            hammerStack.shrink(1);
+            hammerStack.hurtAndBreak(2, player, EquipmentSlot.MAINHAND);
         }
 
         CompoundTag data = merchant.getPersistentData();
