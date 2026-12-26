@@ -1,0 +1,30 @@
+{
+    "parent":  "etherloom:upgrade_ore_mine",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:soulstone_charm"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.soulstone_charm_craft.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.soulstone_charm_craft.desc"
+                                    },
+                    "frame":  "goal",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_item":  {
+                                      "trigger":  "minecraft:inventory_changed",
+                                      "conditions":  {
+                                                         "items":  [
+                                                                       {
+                                                                           "items":  "etherloom:soulstone_charm"
+                                                                       }
+                                                                   ]
+                                                     }
+                                  }
+                 }
+}

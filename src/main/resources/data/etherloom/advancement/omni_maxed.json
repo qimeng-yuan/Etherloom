@@ -1,0 +1,29 @@
+{
+    "parent":  "etherloom:omni_all_four",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:omni_pedestal_core"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.omni_maxed.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.omni_maxed.desc"
+                                    },
+                    "frame":  "challenge",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "omni_maxed"
+                                                 }
+                              }
+                 },
+    "rewards":  {
+                    "experience":  150
+                }
+}

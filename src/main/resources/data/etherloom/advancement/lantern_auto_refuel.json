@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:auto_refuel_core"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.lantern_auto_refuel.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.lantern_auto_refuel.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "lantern_auto_refuel"
+                                                 }
+                              }
+                 }
+}

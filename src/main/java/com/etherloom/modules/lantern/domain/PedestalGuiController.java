@@ -1,7 +1,9 @@
 package com.etherloom.modules.lantern.domain;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.block.LanternPedestalBlockEntity;
+import com.etherloom.modules.lantern.item.DomainLanternItem;
 import com.etherloom.modules.lantern.item.PedestalPowerCoreItem;
 import com.etherloom.modules.lantern.network.PedestalControlPayload;
 import com.etherloom.modules.lantern.network.PedestalGuiSyncPayload;
@@ -94,6 +96,14 @@ public final class PedestalGuiController {
             player.getInventory().placeItemBackInInventory(previous);
         }
         playSound(player, EtherloomSounds.LANTERN_IGNITE.get(), 0.7f, 1.05f);
+        if (toMount.getItem() instanceof DomainLanternItem dl
+                && dl.hasVerdantModule(toMount)
+                && DomainLanternItem.getVerdantData(toMount).hasBoundChest()) {
+            EtherloomTriggers.award(player, EtherloomTriggers.VERDANT_PEDESTAL_CHEST);
+        }
+        if (be.hasCore()) {
+            EtherloomTriggers.award(player, EtherloomTriggers.PEDESTAL_ETERNAL);
+        }
         return be.hasMatchingPermanentCore()
                 ? "gui.etherloom.pedestal.feedback.mounted_permanent"
                 : "gui.etherloom.pedestal.feedback.mounted";
@@ -128,6 +138,7 @@ public final class PedestalGuiController {
             player.getInventory().placeItemBackInInventory(previous);
         }
         playSound(player, EtherloomSounds.LANTERN_UPGRADE.get(), 0.7f, 1.08f);
+        EtherloomTriggers.award(player, EtherloomTriggers.PEDESTAL_ETERNAL);
         if (be.hasLantern()) {
             return be.hasMatchingPermanentCore()
                     ? "gui.etherloom.pedestal.feedback.core_active"

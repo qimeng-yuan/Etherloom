@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -208,6 +209,10 @@ public final class CounterfeitEmeraldTradeHandler {
                         .withStyle(lucky ? ChatFormatting.GREEN : ChatFormatting.RED),
                 true
         );
+        EtherloomTriggers.award(
+                player,
+                lucky ? EtherloomTriggers.MONEY_HAMMER_LUCKY : EtherloomTriggers.MONEY_HAMMER_UNLUCKY
+        );
     }
 
     public static void onTradeCompletedWithFakeEmerald(
@@ -219,9 +224,11 @@ public final class CounterfeitEmeraldTradeHandler {
         if (!(player instanceof ServerPlayer serverPlayer) || merchant.isClientSide()) {
             return;
         }
+        EtherloomTriggers.award(serverPlayer, EtherloomTriggers.FAKE_EMERALD_TRADE);
         if (serverPlayer.getRandom().nextFloat() >= DETECTION_CHANCE) {
             return;
         }
+        EtherloomTriggers.award(serverPlayer, EtherloomTriggers.FAKE_EMERALD_CAUGHT);
 
         if (merchant instanceof Villager villager) {
             incrementCaughtCount(villager, serverPlayer);

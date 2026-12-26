@@ -1,5 +1,6 @@
 package com.etherloom.modules.lantern.domain;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.config.EtherloomConfig;
@@ -350,7 +351,7 @@ public final class LanternGuiController {
             LanternFuelType fuelType,
             boolean pedestalPermanentCore
     ) {
-        return switch (action) {
+        String result = switch (action) {
             case TOGGLE_POWER -> handleTogglePower(player, lanternStack, lanternItem, pedestalPermanentCore);
             case ADD_ONE -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), false);
             case FILL_MAX -> handleAddFuel(player, equippedSlot, lanternItem, fuelType, payload.arg1(), true);
@@ -387,6 +388,11 @@ public final class LanternGuiController {
             case CLEAR_VERDANT_CHEST -> handleClearVerdantChest(player, lanternStack, lanternItem);
             default -> "";
         };
+        if (action == Action.ADD_ONE || action == Action.FILL_MAX || action == Action.REPLACE_FUEL
+                || action == Action.UPGRADE_DOMAIN || action == Action.ADD_POTION_SLOT) {
+            EtherloomTriggers.checkLanternAdvancements(player, equippedSlot.get());
+        }
+        return result;
     }
 
     private static String handleTogglePower(

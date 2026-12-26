@@ -1,0 +1,29 @@
+{
+    "parent":  "etherloom:law_trinity",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:speedy_law_thread"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.physics_enraged.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.physics_enraged.desc"
+                                    },
+                    "frame":  "challenge",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  true
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "physics_enraged"
+                                                 }
+                              }
+                 },
+    "rewards":  {
+                    "experience":  50
+                }
+}

@@ -1,0 +1,30 @@
+{
+    "parent":  "etherloom:law_extract",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:fake_emerald"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.fake_emerald_craft.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.fake_emerald_craft.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_item":  {
+                                      "trigger":  "minecraft:inventory_changed",
+                                      "conditions":  {
+                                                         "items":  [
+                                                                       {
+                                                                           "items":  "etherloom:fake_emerald"
+                                                                       }
+                                                                   ]
+                                                     }
+                                  }
+                 }
+}

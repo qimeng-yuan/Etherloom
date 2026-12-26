@@ -1,0 +1,153 @@
+{
+    "parent":  "etherloom:law_extract",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:updraft_law_thread"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.all_law_threads.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.all_law_threads.desc"
+                                    },
+                    "frame":  "challenge",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_bouncy_law_thread":  {
+                                                   "trigger":  "minecraft:inventory_changed",
+                                                   "conditions":  {
+                                                                      "items":  [
+                                                                                    {
+                                                                                        "items":  "etherloom:bouncy_law_thread"
+                                                                                    }
+                                                                                ]
+                                                                  }
+                                               },
+                     "has_slippery_law_thread":  {
+                                                     "trigger":  "minecraft:inventory_changed",
+                                                     "conditions":  {
+                                                                        "items":  [
+                                                                                      {
+                                                                                          "items":  "etherloom:slippery_law_thread"
+                                                                                      }
+                                                                                  ]
+                                                                    }
+                                                 },
+                     "has_blastproof_law_thread":  {
+                                                       "trigger":  "minecraft:inventory_changed",
+                                                       "conditions":  {
+                                                                          "items":  [
+                                                                                        {
+                                                                                            "items":  "etherloom:blastproof_law_thread"
+                                                                                        }
+                                                                                    ]
+                                                                      }
+                                                   },
+                     "has_glowing_law_thread":  {
+                                                    "trigger":  "minecraft:inventory_changed",
+                                                    "conditions":  {
+                                                                       "items":  [
+                                                                                     {
+                                                                                         "items":  "etherloom:glowing_law_thread"
+                                                                                     }
+                                                                                 ]
+                                                                   }
+                                                },
+                     "has_thorns_law_thread":  {
+                                                   "trigger":  "minecraft:inventory_changed",
+                                                   "conditions":  {
+                                                                      "items":  [
+                                                                                    {
+                                                                                        "items":  "etherloom:thorns_law_thread"
+                                                                                    }
+                                                                                ]
+                                                                  }
+                                               },
+                     "has_phantom_law_thread":  {
+                                                    "trigger":  "minecraft:inventory_changed",
+                                                    "conditions":  {
+                                                                       "items":  [
+                                                                                     {
+                                                                                         "items":  "etherloom:phantom_law_thread"
+                                                                                     }
+                                                                                 ]
+                                                                   }
+                                                },
+                     "has_climbable_law_thread":  {
+                                                      "trigger":  "minecraft:inventory_changed",
+                                                      "conditions":  {
+                                                                         "items":  [
+                                                                                       {
+                                                                                           "items":  "etherloom:climbable_law_thread"
+                                                                                       }
+                                                                                   ]
+                                                                     }
+                                                  },
+                     "has_speedy_law_thread":  {
+                                                   "trigger":  "minecraft:inventory_changed",
+                                                   "conditions":  {
+                                                                      "items":  [
+                                                                                    {
+                                                                                        "items":  "etherloom:speedy_law_thread"
+                                                                                    }
+                                                                                ]
+                                                                  }
+                                               },
+                     "has_sticky_law_thread":  {
+                                                   "trigger":  "minecraft:inventory_changed",
+                                                   "conditions":  {
+                                                                      "items":  [
+                                                                                    {
+                                                                                        "items":  "etherloom:sticky_law_thread"
+                                                                                    }
+                                                                                ]
+                                                                  }
+                                               },
+                     "has_cushion_law_thread":  {
+                                                    "trigger":  "minecraft:inventory_changed",
+                                                    "conditions":  {
+                                                                       "items":  [
+                                                                                     {
+                                                                                         "items":  "etherloom:cushion_law_thread"
+                                                                                     }
+                                                                                 ]
+                                                                   }
+                                                },
+                     "has_fireproof_law_thread":  {
+                                                      "trigger":  "minecraft:inventory_changed",
+                                                      "conditions":  {
+                                                                         "items":  [
+                                                                                       {
+                                                                                           "items":  "etherloom:fireproof_law_thread"
+                                                                                       }
+                                                                                   ]
+                                                                     }
+                                                  },
+                     "has_updraft_law_thread":  {
+                                                    "trigger":  "minecraft:inventory_changed",
+                                                    "conditions":  {
+                                                                       "items":  [
+                                                                                     {
+                                                                                         "items":  "etherloom:updraft_law_thread"
+                                                                                     }
+                                                                                 ]
+                                                                   }
+                                                },
+                     "has_emerald_law_thread":  {
+                                                    "trigger":  "minecraft:inventory_changed",
+                                                    "conditions":  {
+                                                                       "items":  [
+                                                                                     {
+                                                                                         "items":  "etherloom:emerald_law_thread"
+                                                                                     }
+                                                                                 ]
+                                                                   }
+                                                }
+                 },
+    "rewards":  {
+                    "experience":  100
+                }
+}

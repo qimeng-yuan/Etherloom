@@ -1,5 +1,6 @@
 package com.etherloom.modules.general;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.registry.EtherloomSounds;
@@ -323,6 +324,7 @@ public final class SoulstoneCharmHandler {
                             .withStyle(ChatFormatting.AQUA),
                     true
             );
+            EtherloomTriggers.award(player, EtherloomTriggers.SOULSTONE_CHARM_SAVE);
             return true;
         } finally {
             RESCUE_IN_PROGRESS.remove(playerId);

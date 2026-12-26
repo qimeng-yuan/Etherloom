@@ -9,6 +9,7 @@ import com.etherloom.core.config.EtherloomConfig;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.weaving.LawTrait;
 import com.etherloom.modules.weaving.WeavingItems;
+import com.etherloom.modules.weaving.network.WeaveVisionFilterNotifyPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,6 +17,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -94,6 +96,12 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(EtherloomSounds.UI_CLICK.get(), pitch, 0.42f)
         );
+    }
+
+    private static void notifyFilterChanged() {
+        if (Minecraft.getInstance().getConnection() != null) {
+            PacketDistributor.sendToServer(WeaveVisionFilterNotifyPayload.INSTANCE);
+        }
     }
 
     @Override
@@ -326,16 +334,19 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
 
         drawQuickPill(graphics, mouseX, mouseY, allX, btnY, allW, btnH, allLbl, visibleMask == allMask, () -> {
             EtherloomConfig.setWeaveVisionMask(allMask);
+            notifyFilterChanged();
             playUiClick(1.15f);
             invalidateGuiCache();
         });
         drawQuickPill(graphics, mouseX, mouseY, noneX, btnY, noneW, btnH, noneLbl, visibleMask == 0, () -> {
             EtherloomConfig.setWeaveVisionMask(0);
+            notifyFilterChanged();
             playUiClick(0.88f);
             invalidateGuiCache();
         });
         drawQuickPill(graphics, mouseX, mouseY, invX, btnY, invW, btnH, invLbl, false, () -> {
             EtherloomConfig.setWeaveVisionMask((~visibleMask) & allMask);
+            notifyFilterChanged();
             playUiClick(1.06f);
             invalidateGuiCache();
         });
@@ -487,6 +498,7 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
                 int cur = EtherloomConfig.getWeaveVisionMask() & allMask;
                 int next = cur ^ bit;
                 EtherloomConfig.setWeaveVisionMask(next);
+                notifyFilterChanged();
                 playUiClick((next & bit) != 0 ? 1.15f : 0.88f);
                 invalidateGuiCache();
             };
@@ -494,6 +506,7 @@ public class WeaveVisionFilterScreen extends ThrottledScreen {
                 int cur = EtherloomConfig.getWeaveVisionMask() & allMask;
                 int next = (cur == bit) ? allMask : bit;
                 EtherloomConfig.setWeaveVisionMask(next);
+                notifyFilterChanged();
                 playUiClick(next == bit ? 1.24f : 1.02f);
                 invalidateGuiCache();
             };

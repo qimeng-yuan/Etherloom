@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
 import com.etherloom.core.registry.EtherloomSounds;
 import com.etherloom.modules.lantern.client.LanternClientHandlers;
@@ -137,6 +138,7 @@ public class LawShuttleItem extends Item {
                         .withStyle(Style.EMPTY.withColor(extracted.colorRgb())),
                 true
         );
+        EtherloomTriggers.award(player, EtherloomTriggers.LAW_EXTRACT);
         return InteractionResult.CONSUME;
     }
 
@@ -164,6 +166,14 @@ public class LawShuttleItem extends Item {
                     }
                     wovenCount++;
                     LawThreadItem.spawnTraitParticles(level, targetPos, trait, targets.size() > 1 ? 6 : 14);
+                    int updatedMask = LawWeaveManager.getServerMaskFast(level, targetPos);
+                    if (Integer.bitCount(updatedMask) >= LawTrait.MAX_TRAITS_PER_BLOCK) {
+                        EtherloomTriggers.award(player, EtherloomTriggers.LAW_TRINITY);
+                    }
+                    int chaosMask = LawTrait.BOUNCY.bitMask() | LawTrait.SLIPPERY.bitMask() | LawTrait.SPEEDY.bitMask();
+                    if ((updatedMask & chaosMask) == chaosMask) {
+                        EtherloomTriggers.award(player, EtherloomTriggers.PHYSICS_ENRAGED);
+                    }
                 }
                 case ALREADY_PRESENT -> alreadyCount++;
                 case MAX_TRAITS_REACHED -> fullCount++;
@@ -173,6 +183,7 @@ public class LawShuttleItem extends Item {
         }
 
         if (wovenCount > 0) {
+            EtherloomTriggers.award(player, EtherloomTriggers.LAW_WEAVE);
             level.playSound(null, clickedPos, EtherloomSounds.LANTERN_UPGRADE.get(), SoundSource.BLOCKS, 0.8F, 1.12F);
             if (wovenCount == 1) {
                 player.displayClientMessage(
@@ -243,6 +254,7 @@ public class LawShuttleItem extends Item {
         }
 
         if (totalThreads > 0) {
+            EtherloomTriggers.award(player, EtherloomTriggers.LAW_STRIP);
             level.playSound(null, clickedPos, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 0.85F, 1.15F);
             player.displayClientMessage(
                     Component.translatable("message.etherloom.weaving.stripped", totalThreads, blocksStripped)

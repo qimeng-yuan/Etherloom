@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:law_weave",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:phantom_law_thread"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.law_trinity.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.law_trinity.desc"
+                                    },
+                    "frame":  "goal",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "law_trinity"
+                                                 }
+                              }
+                 }
+}

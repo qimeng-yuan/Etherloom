@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:law_weave",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:weave_veil"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.weave_veil_hide.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.weave_veil_hide.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "weave_veil_hide"
+                                                 }
+                              }
+                 }
+}

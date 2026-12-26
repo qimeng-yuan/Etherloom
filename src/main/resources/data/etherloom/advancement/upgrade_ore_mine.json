@@ -1,0 +1,43 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:raw_astral_crystal"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.upgrade_ore_mine.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.upgrade_ore_mine.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_item":  {
+                                      "trigger":  "minecraft:inventory_changed",
+                                      "conditions":  {
+                                                         "items":  [
+                                                                       {
+                                                                           "items":  [
+                                                                                         "etherloom:raw_astral_crystal",
+                                                                                         "etherloom:raw_ember_ore",
+                                                                                         "etherloom:raw_soulstone",
+                                                                                         "etherloom:raw_sky_crystal",
+                                                                                         "etherloom:astral_ore",
+                                                                                         "etherloom:deepslate_astral_ore",
+                                                                                         "etherloom:ember_ore",
+                                                                                         "etherloom:deepslate_ember_ore",
+                                                                                         "etherloom:soulstone_ore",
+                                                                                         "etherloom:deepslate_soulstone_ore",
+                                                                                         "etherloom:sky_ore",
+                                                                                         "etherloom:deepslate_sky_ore"
+                                                                                     ]
+                                                                       }
+                                                                   ]
+                                                     }
+                                  }
+                 }
+}

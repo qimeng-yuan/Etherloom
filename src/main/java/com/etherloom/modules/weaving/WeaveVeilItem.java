@@ -1,5 +1,6 @@
 package com.etherloom.modules.weaving;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -95,6 +96,7 @@ public class WeaveVeilItem extends Item {
         if (!LawWeaveManager.setVeilOwner(serverLevel, pos, player.getUUID())) {
             return InteractionResult.FAIL;
         }
+        EtherloomTriggers.award(player, EtherloomTriggers.WEAVE_VEIL_HIDE);
         if (!player.isCreative()) {
             context.getItemInHand().hurtAndBreak(1, player, LivingEntity.getSlotForHand(context.getHand()));
         }

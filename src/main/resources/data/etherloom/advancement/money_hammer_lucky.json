@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:money_hammer_craft",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:fake_emerald_block"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.money_hammer_lucky.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.money_hammer_lucky.desc"
+                                    },
+                    "frame":  "goal",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "money_hammer_lucky"
+                                                 }
+                              }
+                 }
+}

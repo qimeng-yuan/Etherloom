@@ -1,6 +1,7 @@
 package com.etherloom;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.command.EtherloomCommands;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
@@ -41,6 +42,8 @@ public final class EtherloomMod {
         // 1. Register configuration and initialize shared core services
         modContainer.registerConfig(ModConfig.Type.COMMON, EtherloomConfig.SPEC);
         EtherloomSounds.register(modEventBus);
+        EtherloomTriggers.register(modEventBus);
+        EtherloomTriggers.registerGameEvents(gameEventBus);
         AccessoryCompat.initialize();
         SophisticatedBackpackCompat.initialize();
         PlayerTickBus.initialize(gameEventBus);

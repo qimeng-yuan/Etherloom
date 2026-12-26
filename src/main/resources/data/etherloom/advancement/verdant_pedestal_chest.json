@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:verdant_domain_lantern"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.verdant_pedestal_chest.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.verdant_pedestal_chest.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "verdant_pedestal_chest"
+                                                 }
+                              }
+                 }
+}

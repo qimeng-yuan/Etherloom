@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:shuttle_craft",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:weave_goggles"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.weave_goggles_filter.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.weave_goggles_filter.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "weave_goggles_filter"
+                                                 }
+                              }
+                 }
+}

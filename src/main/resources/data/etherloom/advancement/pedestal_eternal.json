@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:lantern_pedestal"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.pedestal_eternal.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.pedestal_eternal.desc"
+                                    },
+                    "frame":  "goal",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "pedestal_eternal"
+                                                 }
+                              }
+                 }
+}

@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:omni_domain_lantern"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.omni_all_four.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.omni_all_four.desc"
+                                    },
+                    "frame":  "goal",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "omni_all_four"
+                                                 }
+                              }
+                 }
+}

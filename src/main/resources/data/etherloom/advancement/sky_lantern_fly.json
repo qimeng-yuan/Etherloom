@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_auto_refuel",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:sky_domain_lantern"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.sky_lantern_fly.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.sky_lantern_fly.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "sky_lantern_fly"
+                                                 }
+                              }
+                 }
+}

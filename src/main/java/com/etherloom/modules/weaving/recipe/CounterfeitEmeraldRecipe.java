@@ -1,14 +1,17 @@
 package com.etherloom.modules.weaving.recipe;
 
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.modules.weaving.WeavingItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.CommonHooks;
 
 /**
  * Shapeless crafting recipe:
@@ -55,6 +58,11 @@ public class CounterfeitEmeraldRecipe extends CustomRecipe {
         if (nextDamage < thread.getMaxDamage()) {
             thread.setDamageValue(nextDamage);
             remaining.set(slots.threadSlot, thread);
+        } else {
+            Player crafter = CommonHooks.getCraftingPlayer();
+            if (crafter != null) {
+                EtherloomTriggers.award(crafter, EtherloomTriggers.EMERALD_THREAD_WORN_OUT);
+            }
         }
 
         // The 3rd arbitrary item is fully transmuted into the Fake Emerald (no container remainder)

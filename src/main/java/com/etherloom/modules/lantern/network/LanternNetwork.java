@@ -5,6 +5,7 @@ import com.etherloom.modules.weaving.network.LawShuttleBackpackSyncPayload;
 import com.etherloom.modules.weaving.network.LawShuttleControlPayload;
 import com.etherloom.modules.weaving.network.LawWeaveBlockSyncPayload;
 import com.etherloom.modules.weaving.network.LawWeaveChunkSyncPayload;
+import com.etherloom.modules.weaving.network.WeaveVisionFilterNotifyPayload;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -19,7 +20,7 @@ public final class LanternNetwork {
 
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, event -> {
-            PayloadRegistrar registrar = event.registrar("10");
+            PayloadRegistrar registrar = event.registrar("11");
 
             registrar.playToServer(
                     OpenLanternGuiPayload.TYPE,
@@ -97,6 +98,12 @@ public final class LanternNetwork {
                     SkyChargePrefsSyncPayload.TYPE,
                     SkyChargePrefsSyncPayload.STREAM_CODEC,
                     SkyChargePrefsSyncPayload::handleOnServer
+            );
+
+            registrar.playToServer(
+                    WeaveVisionFilterNotifyPayload.TYPE,
+                    WeaveVisionFilterNotifyPayload.STREAM_CODEC,
+                    WeaveVisionFilterNotifyPayload::handleOnServer
             );
         });
     }

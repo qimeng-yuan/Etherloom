@@ -1,0 +1,29 @@
+{
+    "parent":  "etherloom:sky_lantern_fly",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:sky_upgrade_core"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.sky_permanent.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.sky_permanent.desc"
+                                    },
+                    "frame":  "challenge",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "sky_permanent"
+                                                 }
+                              }
+                 },
+    "rewards":  {
+                    "experience":  75
+                }
+}

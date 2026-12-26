@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:lantern_attune",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:potion_domain_lantern"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.potion_lantern_brew.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.potion_lantern_brew.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "potion_lantern_brew"
+                                                 }
+                              }
+                 }
+}

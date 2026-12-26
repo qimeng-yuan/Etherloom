@@ -1,0 +1,26 @@
+{
+    "parent":  "etherloom:shuttle_craft",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:bouncy_law_thread"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.law_extract.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.law_extract.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "done":  {
+                                  "trigger":  "etherloom:action",
+                                  "conditions":  {
+                                                     "action":  "law_extract"
+                                                 }
+                              }
+                 }
+}

@@ -1,0 +1,30 @@
+{
+    "parent":  "etherloom:fake_emerald_craft",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:money_hammer"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.money_hammer_craft.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.money_hammer_craft.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_item":  {
+                                      "trigger":  "minecraft:inventory_changed",
+                                      "conditions":  {
+                                                         "items":  [
+                                                                       {
+                                                                           "items":  "etherloom:money_hammer"
+                                                                       }
+                                                                   ]
+                                                     }
+                                  }
+                 }
+}

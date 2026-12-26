@@ -1,0 +1,40 @@
+{
+    "parent":  "etherloom:root",
+    "display":  {
+                    "icon":  {
+                                 "id":  "etherloom:law_shuttle"
+                             },
+                    "title":  {
+                                  "translate":  "advancement.etherloom.shuttle_craft.title"
+                              },
+                    "description":  {
+                                        "translate":  "advancement.etherloom.shuttle_craft.desc"
+                                    },
+                    "frame":  "task",
+                    "show_toast":  true,
+                    "announce_to_chat":  true,
+                    "hidden":  false
+                },
+    "criteria":  {
+                     "has_shuttle":  {
+                                         "trigger":  "minecraft:inventory_changed",
+                                         "conditions":  {
+                                                            "items":  [
+                                                                          {
+                                                                              "items":  "etherloom:law_shuttle"
+                                                                          }
+                                                                      ]
+                                                        }
+                                     },
+                     "has_blank":  {
+                                       "trigger":  "minecraft:inventory_changed",
+                                       "conditions":  {
+                                                          "items":  [
+                                                                        {
+                                                                            "items":  "etherloom:blank_law_thread"
+                                                                        }
+                                                                    ]
+                                                      }
+                                   }
+                 }
+}

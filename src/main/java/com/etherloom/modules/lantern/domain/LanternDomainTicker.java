@@ -1,6 +1,7 @@
 package com.etherloom.modules.lantern.domain;
 
 import com.etherloom.core.ModConstants;
+import com.etherloom.core.advancement.EtherloomTriggers;
 import com.etherloom.core.compat.AccessoryCompat;
 import com.etherloom.core.compat.EquippedSlot;
 import com.etherloom.core.compat.SophisticatedBackpackCompat;
@@ -379,8 +380,11 @@ public final class LanternDomainTicker {
                 DomainLanternItem.setFuelData(skyStack, data.withSkyState(maxTicks, maxTicks, data.enabled()));
             }
             setFlightAttribute(player, skyEnabled);
-            if (skyEnabled && player.getAbilities().flying && data.ambientParticles() && serverTick % 4 == 0) {
-                emitSkyParticles(level, player);
+            if (skyEnabled && player.getAbilities().flying) {
+                EtherloomTriggers.award(player, EtherloomTriggers.SKY_LANTERN_FLY);
+                if (data.ambientParticles() && serverTick % 4 == 0) {
+                    emitSkyParticles(level, player);
+                }
             }
             return;
         }
@@ -408,6 +412,7 @@ public final class LanternDomainTicker {
                 setFlightAttribute(player, false);
                 return;
             }
+            EtherloomTriggers.award(player, EtherloomTriggers.SKY_LANTERN_FLY);
             int nextTicks = curTicks - 1;
             if (data.ambientParticles() && serverTick % 4 == 0) {
                 emitSkyParticles(level, player);
