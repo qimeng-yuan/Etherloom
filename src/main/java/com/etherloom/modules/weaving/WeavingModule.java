@@ -2,6 +2,7 @@ package com.etherloom.modules.weaving;
 
 import com.etherloom.core.module.ModModule;
 import com.etherloom.core.registry.CreativeTabManager;
+import com.etherloom.modules.weaving.recipe.WeavingRecipes;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 
@@ -22,6 +23,7 @@ public final class WeavingModule implements ModModule {
     public void register(IEventBus modEventBus) {
         WeavingComponents.register(modEventBus);
         WeavingItems.register(modEventBus);
+        WeavingRecipes.register(modEventBus);
     }
 
     @Override
@@ -50,7 +52,8 @@ public final class WeavingModule implements ModModule {
                 WeavingItems.CUSHION_LAW_THREAD,
                 WeavingItems.FIREPROOF_LAW_THREAD,
                 WeavingItems.UPDRAFT_LAW_THREAD,
-                WeavingItems.EMERALD_LAW_THREAD
+                WeavingItems.EMERALD_LAW_THREAD,
+                WeavingItems.FAKE_EMERALD
         );
     }
 }

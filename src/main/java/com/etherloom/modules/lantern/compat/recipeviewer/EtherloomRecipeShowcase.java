@@ -171,6 +171,23 @@ public final class EtherloomRecipeShowcase {
         out.add(fuelingEntry("verdant", LanternItems.VERDANT_DOMAIN_LANTERN.get(), List.of(new ItemStack(Items.BONE_MEAL))));
         out.add(fuelingEntry("omni", LanternItems.OMNI_DOMAIN_LANTERN.get(), List.of(EtherAmalgamItem.createStack(LanternFuelRegistry.allBaseFuelIds(), 46_800))));
 
+        // 9. Counterfeit Emerald synthesis (Emerald Law Thread + Law Shuttle + any item)
+        out.add(new DynamicCraftingEntry(
+                ModConstants.id("showcase/fake_emerald"),
+                List.of(
+                        List.of(new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())),
+                        List.of(new ItemStack(WeavingItems.LAW_SHUTTLE.get())),
+                        List.of(
+                                new ItemStack(Items.DIRT),
+                                new ItemStack(Items.COBBLESTONE),
+                                new ItemStack(Items.STICK),
+                                new ItemStack(Items.OAK_PLANKS),
+                                new ItemStack(Items.PAPER)
+                        )
+                ),
+                new ItemStack(WeavingItems.FAKE_EMERALD.get())
+        ));
+
         return out;
     }
 
@@ -381,7 +398,8 @@ public final class EtherloomRecipeShowcase {
                         new ItemStack(WeavingItems.CUSHION_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.FIREPROOF_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.UPDRAFT_LAW_THREAD.get()),
-                        new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())
+                        new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get()),
+                        new ItemStack(WeavingItems.FAKE_EMERALD.get())
                 ),
                 Component.translatable("rv.etherloom.info.law_weaving.title"),
                 List.of(

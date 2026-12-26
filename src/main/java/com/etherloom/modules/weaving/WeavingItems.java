@@ -96,7 +96,12 @@ public final class WeavingItems {
 
     public static final DeferredItem<LawThreadItem> EMERALD_LAW_THREAD = ITEMS.register(
             "emerald_law_thread",
-            () -> new LawThreadItem(LawTrait.EMERALD, new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+            () -> new LawThreadItem(LawTrait.EMERALD, new Item.Properties().durability(64).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final DeferredItem<FakeEmeraldItem> FAKE_EMERALD = ITEMS.register(
+            "fake_emerald",
+            () -> new FakeEmeraldItem(new Item.Properties().stacksTo(64).rarity(Rarity.COMMON))
     );
 
     private WeavingItems() {

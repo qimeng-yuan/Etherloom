@@ -521,6 +521,7 @@
   "item.etherloom.fireproof_law_thread": "Fireproof Law Thread",
   "item.etherloom.updraft_law_thread": "Updraft Law Thread",
   "item.etherloom.emerald_law_thread": "Emerald Law Thread",
+  "item.etherloom.fake_emerald": "Fake Emerald",
 
   "law_trait.etherloom.bouncy.name": "Bouncy",
   "law_trait.etherloom.bouncy.short": "Fall immunity & elastic bounce",
@@ -571,12 +572,15 @@
   "law_trait.etherloom.updraft.desc": "Creates a gentle rising air column up to 4 blocks above the block; hold Sneak to stop rising",
   "law_trait.etherloom.updraft.sources": "Source: Campfire / Soul Campfire / End Rod",
   "law_trait.etherloom.emerald.name": "Emerald",
-  "law_trait.etherloom.emerald.short": "Effect pending",
-  "law_trait.etherloom.emerald.desc": "Extracted from an Emerald Block; currently extractable, weavable, and strippable, with its active effect to be finalized",
+  "law_trait.etherloom.emerald.short": "Craft tradable Fake Emeralds",
+  "law_trait.etherloom.emerald.desc": "Combine with a Law Shuttle and any item in a crafting table to weave a Fake Emerald, consuming 1 of 64 durability",
   "law_trait.etherloom.emerald.sources": "Source: Emerald Block",
 
   "tooltip.etherloom.blank_law_thread": "Right-click source blocks with a Law Shuttle in Extract mode to infuse",
   "tooltip.etherloom.law_thread_use": "Cannot be woven directly; keep in inventory for the Law Shuttle",
+  "tooltip.etherloom.emerald_law_thread_craft": "Craft with a Law Shuttle and any item to make a Fake Emerald, costing 1 durability",
+  "tooltip.etherloom.fake_emerald.desc": "Accepted by Villagers and Wandering Traders as Emerald payment",
+  "tooltip.etherloom.fake_emerald.risk": "3% chance per trade to be discovered, doubling that merchant's prices",
   "tooltip.etherloom.law_shuttle_mode": "Mode: %s",
   "tooltip.etherloom.law_shuttle_trait": "Selected Law: %s",
   "tooltip.etherloom.law_shuttle_backpack_linked": "✦ Linked to Sophisticated Backpacks",
@@ -639,6 +643,7 @@
   "message.etherloom.weaving.vision_off": "Weave Goggles vision disabled",
   "message.etherloom.weaving.trait_switched": "✦ Selected Law: %s",
   "message.etherloom.weaving.mode_switched": "Law Shuttle Mode: %s",
+  "message.etherloom.weaving.fake_emerald_caught": "✦ Your Fake Emerald was spotted! This merchant's prices have doubled",
 
   "config.jade.plugin_etherloom.law_weaving": "Etherloom · Law Weaving",
   "config.jade.plugin_etherloom.lantern_pedestal": "Etherloom · Light-Domain Pedestal",

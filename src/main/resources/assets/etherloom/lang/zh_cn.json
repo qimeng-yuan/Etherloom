@@ -521,6 +521,7 @@
   "item.etherloom.fireproof_law_thread": "绝燃法则丝线",
   "item.etherloom.updraft_law_thread": "升流法则丝线",
   "item.etherloom.emerald_law_thread": "翡翠法则丝线",
+  "item.etherloom.fake_emerald": "假绿宝石",
 
   "law_trait.etherloom.bouncy.name": "弹跳",
   "law_trait.etherloom.bouncy.short": "免摔伤并弹性反弹",
@@ -571,12 +572,15 @@
   "law_trait.etherloom.updraft.desc": "在目标方块正上方 4 格内产生柔和上升风柱托起生物并免除摔伤，按住潜行可停止上升",
   "law_trait.etherloom.updraft.sources": "源：营火 / 灵魂营火 / 末地烛",
   "law_trait.etherloom.emerald.name": "翡翠",
-  "law_trait.etherloom.emerald.short": "效果待定",
-  "law_trait.etherloom.emerald.desc": "从绿宝石块抽离的法则丝线，当前仅支持抽取、织入与剥离，具体效果待后续实装",
+  "law_trait.etherloom.emerald.short": "工作台仿造可交易的假绿宝石",
+  "law_trait.etherloom.emerald.desc": "与织法梭及任意物品在工作台合成假绿宝石，每次消耗 1 点丝线耐久，共 64 点耐久",
   "law_trait.etherloom.emerald.sources": "源：绿宝石块",
 
   "tooltip.etherloom.blank_law_thread": "配合织法梭抽取模式右键源方块，可吸收其物理法则",
   "tooltip.etherloom.law_thread_use": "不可直接使用，携带在物品栏中供织法梭缝合消耗",
+  "tooltip.etherloom.emerald_law_thread_craft": "与织法梭及任意物品在工作台合成假绿宝石，消耗 1 点耐久",
+  "tooltip.etherloom.fake_emerald.desc": "可用于村民与流浪商人交易，替代绿宝石支付",
+  "tooltip.etherloom.fake_emerald.risk": "每次交易有 3% 概率被识破，导致该商人交易价格翻倍",
   "tooltip.etherloom.law_shuttle_mode": "当前模式：%s",
   "tooltip.etherloom.law_shuttle_trait": "选中法则：%s",
   "tooltip.etherloom.law_shuttle_backpack_linked": "✦ 已联动精妙背包丝线提取",
@@ -639,6 +643,7 @@
   "message.etherloom.weaving.vision_off": "织纹目镜透视已关闭",
   "message.etherloom.weaving.trait_switched": "✦ 选中法则：%s",
   "message.etherloom.weaving.mode_switched": "织法梭模式：%s",
+  "message.etherloom.weaving.fake_emerald_caught": "✦ 假绿宝石被识破了！该商人的交易价格已翻倍",
 
   "config.jade.plugin_etherloom.law_weaving": "灵织万象 · 织法法则",
   "config.jade.plugin_etherloom.lantern_pedestal": "灵织万象 · 光域基座",

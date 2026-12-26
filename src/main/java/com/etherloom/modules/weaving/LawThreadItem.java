@@ -58,6 +58,9 @@ public class LawThreadItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         if (trait == null) {
             tooltip.add(Component.translatable("tooltip.etherloom.blank_law_thread").withStyle(ChatFormatting.GRAY));
+        } else if (trait == LawTrait.EMERALD) {
+            tooltip.add(trait.description().copy().withStyle(Style.EMPTY.withColor(trait.colorRgb())));
+            tooltip.add(Component.translatable("tooltip.etherloom.emerald_law_thread_craft").withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(trait.description().copy().withStyle(Style.EMPTY.withColor(trait.colorRgb())));
             tooltip.add(Component.translatable("tooltip.etherloom.law_thread_use").withStyle(ChatFormatting.GRAY));
