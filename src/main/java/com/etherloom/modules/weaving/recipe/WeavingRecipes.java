@@ -19,6 +19,9 @@ public final class WeavingRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<CounterfeitEmeraldRecipe>> COUNTERFEIT_EMERALD =
             RECIPE_SERIALIZERS.register("counterfeit_emerald", () -> new SimpleCraftingRecipeSerializer<>(CounterfeitEmeraldRecipe::new));
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<EmeraldStringRecipe>> EMERALD_STRING_CRAFTING =
+            RECIPE_SERIALIZERS.register("emerald_string_crafting", () -> new SimpleCraftingRecipeSerializer<>(EmeraldStringRecipe::new));
+
     private WeavingRecipes() {
     }
 

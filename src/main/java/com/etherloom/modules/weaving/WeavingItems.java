@@ -118,6 +118,11 @@ public final class WeavingItems {
                     .attributes(MoneyHammerItem.createAttributes()))
     );
 
+    public static final DeferredItem<Item> EMERALD_STRING = ITEMS.register(
+            "emerald_string",
+            () -> new Item(new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
+    );
+
     private WeavingItems() {
     }
 

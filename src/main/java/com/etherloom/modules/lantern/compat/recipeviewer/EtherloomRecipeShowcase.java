@@ -188,6 +188,23 @@ public final class EtherloomRecipeShowcase {
                 new ItemStack(WeavingItems.FAKE_EMERALD.get())
         ));
 
+        // 10. Emerald String synthesis (4 Emerald Law Threads + 4 String + Law Shuttle)
+        out.add(new DynamicCraftingEntry(
+                ModConstants.id("showcase/emerald_string"),
+                List.of(
+                        List.of(new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())),
+                        List.of(new ItemStack(Items.STRING)),
+                        List.of(new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())),
+                        List.of(new ItemStack(Items.STRING)),
+                        List.of(new ItemStack(WeavingItems.LAW_SHUTTLE.get())),
+                        List.of(new ItemStack(Items.STRING)),
+                        List.of(new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get())),
+                        List.of(new ItemStack(Items.STRING)),
+                        List.of(new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get()))
+                ),
+                new ItemStack(WeavingItems.EMERALD_STRING.get())
+        ));
+
         return out;
     }
 
@@ -401,7 +418,8 @@ public final class EtherloomRecipeShowcase {
                         new ItemStack(WeavingItems.EMERALD_LAW_THREAD.get()),
                         new ItemStack(WeavingItems.FAKE_EMERALD.get()),
                         new ItemStack(WeavingItems.FAKE_EMERALD_BLOCK.get()),
-                        new ItemStack(WeavingItems.MONEY_HAMMER.get())
+                        new ItemStack(WeavingItems.MONEY_HAMMER.get()),
+                        new ItemStack(WeavingItems.EMERALD_STRING.get())
                 ),
                 Component.translatable("rv.etherloom.info.law_weaving.title"),
                 List.of(
