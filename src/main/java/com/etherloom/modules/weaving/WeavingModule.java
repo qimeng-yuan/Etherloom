@@ -58,7 +58,8 @@ public final class WeavingModule implements ModModule {
                 WeavingItems.FAKE_EMERALD,
                 WeavingItems.FAKE_EMERALD_BLOCK,
                 WeavingItems.MONEY_HAMMER,
-                WeavingItems.EMERALD_STRING
+                WeavingItems.EMERALD_STRING,
+                WeavingItems.EMERALD_FISHING_ROD
         );
     }
 }

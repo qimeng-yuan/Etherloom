@@ -526,6 +526,7 @@
   "item.etherloom.fake_emerald_block": "假绿宝石块",
   "item.etherloom.money_hammer": "钱？钱！",
   "item.etherloom.emerald_string": "翡翠线",
+  "item.etherloom.emerald_fishing_rod": "翡翠钓鱼竿",
 
   "law_trait.etherloom.bouncy.name": "弹跳",
   "law_trait.etherloom.bouncy.short": "免摔伤并弹性反弹",
@@ -585,6 +586,7 @@
   "tooltip.etherloom.emerald_law_thread_craft": "在工作台与织法梭及任意物品合成假绿宝石",
   "tooltip.etherloom.fake_emerald.desc": "可当作绿宝石交易，但似乎暗藏破绽",
   "tooltip.etherloom.money_hammer.desc": "对翻倍涨价的商人发动暴击，或许能让他改主意",
+  "tooltip.etherloom.emerald_fishing_rod.desc": "更易引鱼上钩，也更容易钓获稀世珍宝",
   "tooltip.etherloom.law_shuttle_mode": "当前模式：%s",
   "tooltip.etherloom.law_shuttle_trait": "选中法则：%s",
   "tooltip.etherloom.law_shuttle_backpack_linked": "✦ 已联动精妙背包丝线提取",

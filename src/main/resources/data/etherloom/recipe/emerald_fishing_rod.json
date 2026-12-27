@@ -1,0 +1,30 @@
+{
+  "type": "etherloom:emerald_fishing_rod_crafting",
+  "category": "equipment",
+  "key": {
+    "F": {
+      "item": "minecraft:fishing_rod"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "T": {
+      "item": "etherloom:emerald_string"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "E": {
+      "item": "minecraft:emerald"
+    }
+  },
+  "pattern": [
+    "  F",
+    " ST",
+    "I E"
+  ],
+  "result": {
+    "count": 1,
+    "id": "etherloom:emerald_fishing_rod"
+  }
+}

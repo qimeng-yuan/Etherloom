@@ -14,6 +14,7 @@ import com.etherloom.modules.lantern.network.ToggleLanternPayload;
 import com.etherloom.modules.weaving.LawWeaveManager;
 import com.etherloom.modules.weaving.ShuttleBackpackStockCache;
 import com.etherloom.modules.weaving.WeaveGogglesItem;
+import com.etherloom.modules.weaving.WeavingItems;
 import com.etherloom.modules.weaving.client.LawWeaveHudOverlay;
 import com.etherloom.modules.weaving.client.WeaveVisionFilterScreen;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -25,6 +26,8 @@ import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.FishingRodItem;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -73,11 +76,28 @@ public final class LanternClientSetup {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(
-                GeneralItems.SOULSTONE_CHARM.get(),
-                ModConstants.id("charged"),
-                (stack, level, entity, seed) -> SoulstoneCharmItem.isCharged(stack) ? 1.0f : 0.0f
-        ));
+        event.enqueueWork(() -> {
+            ItemProperties.register(
+                    GeneralItems.SOULSTONE_CHARM.get(),
+                    ModConstants.id("charged"),
+                    (stack, level, entity, seed) -> SoulstoneCharmItem.isCharged(stack) ? 1.0f : 0.0f
+            );
+            ItemProperties.register(
+                    WeavingItems.EMERALD_FISHING_ROD.get(),
+                    ResourceLocation.withDefaultNamespace("cast"),
+                    (stack, level, entity, seed) -> {
+                        if (entity == null) {
+                            return 0.0F;
+                        }
+                        boolean main = entity.getMainHandItem() == stack;
+                        boolean off = entity.getOffhandItem() == stack;
+                        if (entity.getMainHandItem().getItem() instanceof FishingRodItem) {
+                            off = false;
+                        }
+                        return (main || off) && entity instanceof Player player && player.fishing != null ? 1.0F : 0.0F;
+                    }
+            );
+        });
     }
 
     @SubscribeEvent

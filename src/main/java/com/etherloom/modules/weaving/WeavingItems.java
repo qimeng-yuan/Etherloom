@@ -123,6 +123,11 @@ public final class WeavingItems {
             () -> new Item(new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON))
     );
 
+    public static final DeferredItem<EmeraldFishingRodItem> EMERALD_FISHING_ROD = ITEMS.register(
+            "emerald_fishing_rod",
+            () -> new EmeraldFishingRodItem(new Item.Properties().durability(128).rarity(Rarity.UNCOMMON))
+    );
+
     private WeavingItems() {
     }
 

@@ -18,6 +18,7 @@
     "CounterfeitEmeraldMerchantOfferMixin",
     "CounterfeitEmeraldMerchantResultSlotMixin",
     "CounterfeitEmeraldVillagerMixin",
+    "EmeraldFishingRodHookMixin",
     "compat.create.CreateContraptionMixin",
     "compat.create.CreateContraptionWorldMixin",
     "compat.create.CreateContraptionColliderMixin"

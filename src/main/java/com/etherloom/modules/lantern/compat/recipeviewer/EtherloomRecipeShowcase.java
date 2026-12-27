@@ -419,7 +419,8 @@ public final class EtherloomRecipeShowcase {
                         new ItemStack(WeavingItems.FAKE_EMERALD.get()),
                         new ItemStack(WeavingItems.FAKE_EMERALD_BLOCK.get()),
                         new ItemStack(WeavingItems.MONEY_HAMMER.get()),
-                        new ItemStack(WeavingItems.EMERALD_STRING.get())
+                        new ItemStack(WeavingItems.EMERALD_STRING.get()),
+                        new ItemStack(WeavingItems.EMERALD_FISHING_ROD.get())
                 ),
                 Component.translatable("rv.etherloom.info.law_weaving.title"),
                 List.of(

@@ -526,6 +526,7 @@
   "item.etherloom.fake_emerald_block": "Fake Emerald Block",
   "item.etherloom.money_hammer": "Money? Money!",
   "item.etherloom.emerald_string": "Emerald String",
+  "item.etherloom.emerald_fishing_rod": "Emerald Fishing Rod",
 
   "law_trait.etherloom.bouncy.name": "Bouncy",
   "law_trait.etherloom.bouncy.short": "Fall immunity & elastic bounce",
@@ -585,6 +586,7 @@
   "tooltip.etherloom.emerald_law_thread_craft": "Craft with a Law Shuttle and any item to weave Fake Emeralds",
   "tooltip.etherloom.fake_emerald.desc": "Spends like an Emerald, though not without flaws",
   "tooltip.etherloom.money_hammer.desc": "Land a critical hit on a price-hiked merchant to renegotiate",
+  "tooltip.etherloom.emerald_fishing_rod.desc": "Draws bites faster and reels in rare treasure more often",
   "tooltip.etherloom.law_shuttle_mode": "Mode: %s",
   "tooltip.etherloom.law_shuttle_trait": "Selected Law: %s",
   "tooltip.etherloom.law_shuttle_backpack_linked": "✦ Linked to Sophisticated Backpacks",
